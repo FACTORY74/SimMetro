@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "test": "node --test src/camera.test.ts src/traffic.test.ts src/nature.test.ts src/buildings.test.ts src/sync.test.ts src/region.test.ts src/water.test.ts src/desirability.test.ts",
-    "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "dev": "vite --config config/vite.config.ts --host 127.0.0.1",
+    "build": "tsc --noEmit --project config/tsconfig.json && vite build --config config/vite.config.ts",
+    "preview": "vite preview --config config/vite.config.ts --host 127.0.0.1"
   },
   "dependencies": {
     "react": "^19.0.0",

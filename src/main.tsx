@@ -114,11 +114,28 @@ interface AutoplayStatus {
 function App() {
   const [saveName, setSaveName] = useState("city");
   const [savedNames, setSavedNames] = useState<string[]>([]);
+  const saveListGeneration = useRef(0);
+  const [saveListOpen, setSaveListOpen] = useState(false);
+  const saveListButton = useRef<HTMLButtonElement>(null);
+  const [saveManagerOpen, setSaveManagerOpen] = useState(false);
+  const saveDialog = useRef<HTMLDialogElement>(null);
   const [autosaveError, setAutosaveError] = useState<string | null>(null);
+  const [loadRecovery, setLoadRecovery] = useState<{ warnings: string[]; backup: string } | null>(null);
+  useEffect(() => {
+    if (saveManagerOpen && !saveDialog.current?.open) saveDialog.current?.showModal();
+  }, [saveManagerOpen]);
   useEffect(() => {
     let stopped = false;
-    const poll = () => request<{ saves: { name: string }[]; autosave: { error: string | null } }>("saves")
-      .then(data => { if (!stopped) { setSavedNames(data.saves.map(s => s.name)); setAutosaveError(data.autosave.error); } }).catch(() => {});
+    const poll = () => {
+      const generation = saveListGeneration.current;
+      return request<{ saves: { name: string }[]; autosave: { error: string | null } }>("saves")
+        .then(data => {
+          if (!stopped) {
+            if (generation === saveListGeneration.current) setSavedNames(data.saves.map(s => s.name));
+            setAutosaveError(data.autosave.error);
+          }
+        }).catch(() => {});
+    };
     void poll();
     const timer = setInterval(poll, 5000);
     return () => { stopped = true; clearInterval(timer); };
@@ -301,7 +318,7 @@ function App() {
       if (showcase && event.key === "Escape") { setShowcase(false); return; }
       if (event.target instanceof HTMLElement &&
           ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(event.target.tagName)) return;
-      if (powerReport) return;
+      if (powerReport || saveManagerOpen) return;
       if (event.key === "Escape") { setOpenMenu(null); return; }
       if (event.key.toLowerCase() === "g" && !showcase) {
         setChoice(c => ({ ...c, industrial: "landfill" }));
@@ -318,7 +335,7 @@ function App() {
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [city, action, accept, showcase, powerReport]);
+  }, [city, action, accept, showcase, powerReport, saveManagerOpen]);
 
   const active = tools.find(t => t.id === tool)!;
   const selectedMenu = menuGroups.find(group => group.id === openMenu);
@@ -334,26 +351,50 @@ function App() {
   const day = Math.floor(live.clock / 1440) % 30 + 1;
   const routine = tile && city && selected ? routines(tile, selected.z * city.size + selected.x, city, traffic) : [];
   const validSaveName = /^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/.test(saveName);
+  const closeSaveManager = () => {
+    saveDialog.current?.close();
+    setSaveListOpen(false);
+    setSaveManagerOpen(false);
+  };
   const save = () => void action(async () => {
     const result = await request<{ message: string }>("save", { name: saveName });
+    saveListGeneration.current++;
+    setSavedNames(names => [saveName, ...names.filter(name => name !== saveName)]);
     notify(result.message);
   });
+  const deleteSave = () => {
+    const automatic = /^autosave-[123]$/.test(saveName);
+    if (!confirm(`Permanently delete the save "${saveName}"? The current city and recovery backups are not affected.${automatic ? " This autosave slot may be recreated automatically." : ""}`)) return;
+    void action(async () => {
+      const result = await request<{ message: string }>("delete-save", { name: saveName });
+      saveListGeneration.current++;
+      setSavedNames(names => names.filter(name => name !== saveName));
+      notify(result.message);
+    });
+  };
   const load = () => {
     if (!confirm(`Load "${saveName}"? Unsaved changes in all districts will be lost.`)) return;
     void action(async () => {
-      accept(await requestState("load", { name: saveName }));
+      const { loadWarnings, loadBackup, ...state } = await request<RawCityState & {
+        loadWarnings: string[]; loadBackup: string | null;
+      }>("load", { name: saveName });
+      accept(decodeState(state));
+      setLoadRecovery(loadWarnings.length && loadBackup ? { warnings: loadWarnings, backup: loadBackup } : null);
       world.current?.centreDistrict();
       setSelected(null);
-      notify("Saved region restored.");
+      closeSaveManager();
+      if (!loadWarnings.length) notify("Saved region restored.");
     });
   };
   const newCity = () => {
     if (!confirm("Start a new city? Unsaved changes in all districts will be lost.")) return;
     void action(async () => {
       accept(await requestState("new", {}));
+      setLoadRecovery(null);
       world.current?.startingCity();
       setRegion(null);
       setSelected(null);
+      closeSaveManager();
       notify("New city started with a fresh landscape.");
     });
   };
@@ -368,9 +409,51 @@ function App() {
       <div className="city-name"><span className="live-dot" /> New Harbourside <small>YOUR CITY, TAKING SHAPE</small></div>
       <div className="top-stat"><span>TREASURY</span><strong>{city ? dollars(city.money) : "—"}</strong></div>
       <div className="top-stat population"><span>RESIDENTS</span><strong>{number(city?.population ?? 0)}</strong></div>
-      <div className="save-actions"><label className="save-name">Save slot<input aria-label="Save slot name" list="save-slots" value={saveName} maxLength={48}
-        onChange={e => setSaveName(e.target.value)} /><datalist id="save-slots">{savedNames.map(name => <option key={name} value={name} />)}</datalist></label><button onClick={save} disabled={!city || busy || !validSaveName || /^autosave-[123]$/.test(saveName)}>Save region</button><button onClick={load} disabled={!city || busy || !validSaveName}>Load</button><button onClick={newCity} disabled={!city || busy}>New City</button></div>
+      <button className="save-open" onClick={() => setSaveManagerOpen(true)} disabled={busy}>Save</button>
     </header>
+
+    {saveManagerOpen && <dialog ref={saveDialog} className="save-dialog panel" aria-labelledby="save-dialog-title"
+      onKeyDown={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); closeSaveManager(); }}>
+      <button className="close" aria-label="Close save manager" onClick={closeSaveManager}>×</button>
+      <div className="section-label">CITY WORKSHOP</div>
+      <h2 id="save-dialog-title">Manage saves</h2>
+      <p>Choose an existing save or enter a name for a new one.</p>
+      <div className="save-actions">
+        <div className="save-name" onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setSaveListOpen(false);
+        }} onKeyDown={event => {
+          if (event.key === "Escape" && saveListOpen) {
+            event.preventDefault();
+            event.stopPropagation();
+            setSaveListOpen(false);
+            saveListButton.current?.focus();
+          }
+        }}>
+          <label htmlFor="save-slot">Save slot</label>
+          <div className="save-picker-field">
+            <input id="save-slot" aria-label="Save slot name" value={saveName} maxLength={48}
+              onChange={e => setSaveName(e.target.value)} />
+            <button type="button" ref={saveListButton} aria-label="Show saved cities" aria-expanded={saveListOpen}
+              aria-controls="save-slots" onClick={() => setSaveListOpen(open => !open)}>▾</button>
+          </div>
+          {saveListOpen && <ul id="save-slots" className="save-slot-list" aria-label="Saved cities">
+            {savedNames.length ? savedNames.map(name => <li key={name}><button type="button"
+              className={name === saveName ? "selected" : ""} onClick={() => {
+                setSaveName(name); setSaveListOpen(false); saveListButton.current?.focus();
+              }}>{name}</button></li>) : <li className="save-slot-empty">No saved cities</li>}
+          </ul>}
+        </div>
+        <div className="save-buttons">
+          <button onClick={save} disabled={!city || busy || !validSaveName || /^autosave-[123]$/.test(saveName)}>Save region</button>
+          <button onClick={load} disabled={!city || busy || !validSaveName}>Load</button>
+          <button onClick={deleteSave} disabled={busy || !savedNames.includes(saveName)}>Delete save</button>
+          <button onClick={newCity} disabled={!city || busy}>New City</button>
+        </div>
+      </div>
+      <p className="muted">Autosaves rotate every two minutes. Manual saves remain until overwritten or deleted.</p>
+      {notice && <p className={`save-feedback ${notice.error ? "negative" : "positive"}`}
+        role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+    </dialog>}
 
     <aside className="tool-panel panel">
       <div className="section-label">BUILD YOUR CITY</div>
@@ -421,7 +504,7 @@ function App() {
 
     <aside className="dashboard">
       <section className="panel region-status">
-        <p className="muted">Autosave every two minutes; three rotating slots. Choose a saved slot above to load it.</p>
+        <p className="muted">Autosave every two minutes; three rotating slots. Open Save to load a slot.</p>
         {autosaveError && <p role="alert" className="negative">{autosaveError}</p>}
         <div className="section-label">REGION EXPLORER</div>
         <div className="budget-row"><span>Focused district</span><strong>{city?.district.join(", ") ?? "0, 0"}</strong></div>
@@ -576,7 +659,13 @@ function App() {
     {powerReport && <PowerReport onClose={() => setPowerReport(false)} />}
     <div className="navigation-hint">Scroll to zoom <span>·</span> Right-drag to orbit <span>·</span> Middle-drag or WASD to pan <span>·</span> Esc cancels
       <span className="coordinates">{hover ? `${hover.x}, ${hover.z}` : "—, —"}</span></div>
-    {notice && <div className={`toast ${notice.error ? "error" : ""}`} role={notice.error ? "alert" : "status"}>{notice.text}</div>}
+    {notice && !saveManagerOpen && <div className={`toast ${notice.error ? "error" : ""}`} role={notice.error ? "alert" : "status"}>{notice.text}</div>}
+    {loadRecovery && <div className="recovery-notice panel" role="alert">
+      <button className="close" onClick={() => setLoadRecovery(null)} aria-label="Dismiss recovery warning">×</button>
+      <strong>City loaded with recovery defaults</strong>
+      <p>Some information was missing. The original is preserved in the saves folder as {loadRecovery.backup}.</p>
+      <ul>{loadRecovery.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
+    </div>}
     {busy && <div className="working" role="status">Updating city…</div>}
     {connection && <div className="connection" role="alert">{connection}</div>}
     {(!city || renderError) && <div className="loading"><div className="panel"><div className="brand-mark">K<span>4</span></div><h2>{renderError ? "Renderer unavailable" : "Preparing your city"}</h2><p>{renderError ?? connection ?? "Connecting to the Python simulation…"}</p></div></div>}

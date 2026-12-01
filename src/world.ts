@@ -2,7 +2,7 @@ import { facilityLayout } from "./facilities";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CAMERA_OFFSET, createCityCamera, updateCityCameraDepth } from "./camera";
+import { CAMERA_OFFSET, createCityCamera, moveCityCamera, updateCityCameraDepth } from "./camera";
 import { LEVEL_HEIGHT, MIN_LEVEL, WATER_Y, TERRAIN_COLORS, createSurface, groundVariation, groundY, pickCell, surfaceY, writeVehicleTransform } from "./terrain";
 import type { Surface } from "./terrain";
 import { colors, roadType, subtype, zoneColor } from "./types";
@@ -1696,6 +1696,10 @@ export class CityWorld {
     const target = event.target;
     if (target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
     if (event.key === "Escape") { this.cancel(); return; }
+    if (event.shiftKey) this.keys.add("Shift");
+    else this.keys.delete("Shift");
+    if (event.altKey) this.keys.add("Alt");
+    else this.keys.delete("Alt");
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["w", "a", "s", "d", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
       this.keys.add(key);
@@ -1705,6 +1709,10 @@ export class CityWorld {
 
   private readonly keyUp = (event: KeyboardEvent) => {
     this.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
+    if (event.shiftKey) this.keys.add("Shift");
+    else this.keys.delete("Shift");
+    if (event.altKey) this.keys.add("Alt");
+    else this.keys.delete("Alt");
   };
 
   private readonly clearKeys = () => this.keys.clear();
@@ -1739,23 +1747,10 @@ export class CityWorld {
     }
   };
 
-  private panWithKeys(seconds: number) {
+  private moveWithKeys(seconds: number) {
     if (!this.keys.size) return;
-    const forward = new THREE.Vector3();
-    this.camera.getWorldDirection(forward);
-    forward.y = 0;
-    forward.normalize();
-    const right = new THREE.Vector3(-forward.z, 0, forward.x);
-    const move = new THREE.Vector3();
-    if (this.keys.has("w") || this.keys.has("ArrowUp")) move.add(forward);
-    if (this.keys.has("s") || this.keys.has("ArrowDown")) move.sub(forward);
-    if (this.keys.has("d") || this.keys.has("ArrowRight")) move.add(right);
-    if (this.keys.has("a") || this.keys.has("ArrowLeft")) move.sub(right);
-    if (!move.lengthSq()) return;
-    const speed = this.camera.position.distanceTo(this.controls.target) * .9;
-    move.normalize().multiplyScalar(speed * seconds);
-    this.controls.target.add(move);
-    this.camera.position.add(move);
+    if (document.querySelector("dialog[open]")) { this.keys.clear(); return; }
+    moveCityCamera(this.camera, this.controls.target, this.keys, seconds, this.controls);
     this.clampTarget();
   }
 
@@ -1893,7 +1888,7 @@ export class CityWorld {
     this.last = now;
     if (this.running) this.effectTime += seconds;
     this.swayTime.value = this.effectTime;
-    this.panWithKeys(seconds);
+    this.moveWithKeys(seconds);
     const clock = this.clock();
     if (this.showcase) this.tour(clock, this.running ? seconds : 0);
     else this.controls.update();

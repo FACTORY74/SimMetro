@@ -1,10 +1,83 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Ray, Vector3 } from "three";
-import { createCityCamera, updateCityCameraDepth } from "./camera.ts";
+import { Ray, Spherical, Vector3 } from "three";
+import { createCityCamera, moveCityCamera, updateCityCameraDepth } from "./camera.ts";
 import { createSurface, groundY, pickCell, WATER_Y, writeVehicleTransform } from "./terrain.ts";
 import { buildingModel } from "./buildings.ts";
 import { MAX_LEVEL, type Tile } from "./types.ts";
+
+const cameraLimits = { minDistance: 8, maxDistance: 900, minPolarAngle: 0, maxPolarAngle: 1.38 };
+
+test("WASD pans relative to the view, preserving the camera offset", () => {
+  const camera = createCityCamera();
+  const target = new Vector3(50, 0, 50);
+  const offset = camera.position.clone().sub(target);
+  const forward = camera.getWorldDirection(new Vector3()).setY(0).normalize();
+  moveCityCamera(camera, target, new Set(["w"]), .1, cameraLimits);
+  assert.ok(target.clone().sub(new Vector3(50, 0, 50)).dot(forward) > 0);
+  assert.ok(camera.position.clone().sub(target).distanceTo(offset) < 1e-10);
+});
+
+test("Shift A/D rotates around the target without panning or changing distance", () => {
+  for (const [key, sign] of [["a", -1], ["d", 1]] as const) {
+    const camera = createCityCamera();
+    const target = new Vector3(50, 0, 50);
+    const before = camera.position.clone().sub(target);
+    moveCityCamera(camera, target, new Set(["Shift", key]), .2, cameraLimits);
+    const after = camera.position.clone().sub(target);
+    assert.ok(Math.abs(after.length() - before.length()) < 1e-10);
+    assert.ok(new Vector3().crossVectors(before, after).y * sign > 0);
+    assert.deepEqual(target.toArray(), [50, 0, 50]);
+  }
+});
+
+test("Shift W/S tilts around the target within the polar limits", () => {
+  for (const [key, sign] of [["w", 1], ["s", -1]] as const) {
+    const camera = createCityCamera();
+    const target = new Vector3(50, 0, 50);
+    const before = new Spherical().setFromVector3(camera.position.clone().sub(target));
+    moveCityCamera(camera, target, new Set(["Shift", key]), .1, cameraLimits);
+    const after = new Spherical().setFromVector3(camera.position.clone().sub(target));
+    assert.ok((after.phi - before.phi) * sign > 0);
+    assert.ok(Math.abs(after.radius - before.radius) < 1e-10);
+    assert.ok(Math.abs(after.theta - before.theta) < 1e-10);
+    assert.deepEqual(target.toArray(), [50, 0, 50]);
+    moveCityCamera(camera, target, new Set(["Shift", key]), 20, cameraLimits);
+    const clamped = new Spherical().setFromVector3(camera.position.clone().sub(target));
+    assert.ok(clamped.phi >= cameraLimits.minPolarAngle && clamped.phi <= cameraLimits.maxPolarAngle);
+    assert.ok(Math.abs(clamped.phi - (key === "w" ? cameraLimits.maxPolarAngle : 0)) < 1e-5);
+  }
+});
+
+test("Alt W/S zooms along the view axis and respects distance limits", () => {
+  for (const [key, limit] of [["w", 8], ["s", 900]] as const) {
+    const camera = createCityCamera();
+    const target = new Vector3(50, 0, 50);
+    const before = camera.position.clone().sub(target);
+    moveCityCamera(camera, target, new Set(["Alt", key]), 20, cameraLimits);
+    const after = camera.position.clone().sub(target);
+    assert.ok(Math.abs(after.length() - limit) < 1e-10);
+    assert.ok(before.clone().normalize().distanceTo(after.clone().normalize()) < 1e-10);
+    assert.deepEqual(target.toArray(), [50, 0, 50]);
+  }
+});
+
+test("arrow keys still pan while Shift is held", () => {
+  const camera = createCityCamera();
+  const target = new Vector3(50, 0, 50);
+  moveCityCamera(camera, target, new Set(["Shift", "ArrowUp"]), .1, cameraLimits);
+  assert.ok(target.distanceTo(new Vector3(50, 0, 50)) > 0);
+});
+
+test("Alt takes precedence over Shift for W/S", () => {
+  const camera = createCityCamera();
+  const target = new Vector3(50, 0, 50);
+  const before = camera.position.clone().sub(target);
+  moveCityCamera(camera, target, new Set(["Shift", "Alt", "w"]), .1, cameraLimits);
+  const after = camera.position.clone().sub(target);
+  assert.ok(after.length() < before.length());
+  assert.ok(before.normalize().distanceTo(after.normalize()) < 1e-10);
+});
 
 test("distant objects appear smaller on screen", () => {
   const camera = createCityCamera(200);

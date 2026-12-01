@@ -18,7 +18,8 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.saves import AUTOSAVE_NAMES, autosave, save_path, write_save
+from backend.saves import AUTOSAVE_NAMES, RecoveryBackupError, autosave, backup_save, save_path, write_save
+from backend.recovery import prepare_save
 from backend.autoplay import AutoPlayer
 from backend.controller import CommandQueue
 from backend.simulation import SIZE, City
@@ -298,6 +299,10 @@ class SaveRequest(BaseModel):
     name: str = Field(default="city", pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
 
 
+class DeleteSaveRequest(SaveRequest):
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+
+
 @app.get("/api/saves")
 async def saves():
     entries = []
@@ -330,13 +335,36 @@ async def save(request: SaveRequest | None = Body(default=None)):
     return {"message": f"Region saved as {name}."}
 
 
+@app.post("/api/delete-save")
+async def delete_save(request: DeleteSaveRequest):
+    try:
+        await asyncio.to_thread(save_path(SAVE_PATH, request.name).unlink)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "That save no longer exists.") from exc
+    except OSError as exc:
+        logger.exception("Could not delete city save")
+        raise HTTPException(500, "Could not delete the save file. Check server logs.") from exc
+    return {"message": f"Save {request.name} deleted."}
+
+
 @app.post("/api/load")
 async def load(request: Request, payload: SaveRequest | None = Body(default=None)):
     def parse():
-        return Region.restore(json.loads(save_path(SAVE_PATH, payload.name if payload else "city").read_text(encoding="utf-8")))
+        path = save_path(SAVE_PATH, payload.name if payload else "city")
+        original = path.read_bytes()
+        data, warnings = prepare_save(json.loads(original))
+        restored = World.restore(data)
+        backup = backup_save(path, original) if warnings else None
+        if warnings:
+            logger.warning("Recovered save %s; original backed up as %s; %s",
+                           path.name, backup, "; ".join(warnings))
+        return restored, warnings, backup
     try:
         # Reading and validating the save needs no simulation state.
-        restored_region = await asyncio.to_thread(parse)
+        restored_region, warnings, backup = await asyncio.to_thread(parse)
+    except RecoveryBackupError as exc:
+        logger.exception("Could not back up city save before recovery")
+        raise HTTPException(500, "Could not back up the original save; the city was not loaded. Check server logs.") from exc
     except FileNotFoundError as exc:
         raise HTTPException(404, "No saved city yet. Save your city first.") from exc
     except (ValueError, TypeError) as exc:
@@ -358,7 +386,7 @@ async def load(request: Request, payload: SaveRequest | None = Body(default=None
         autoplayer.reason = "Stopped after loading a save"
         city = restored
         region = restored_region
-        return snapshot()
+        return {**snapshot(), "loadWarnings": warnings, "loadBackup": backup}
     return await sim_json(request, execute_command, "load", swap)
 
 

@@ -32,7 +32,7 @@ breakdowns, commute feedback, reachable parks, monthly service reliability,
 smoothed growth/decline/recovery, inspection/overlay and v8 persistence.
 **Next: R3b**, air/noise fields and water-quality/treatment.
 
-- Streamed 256 x 256 districts with seeded world-coordinate gradient-Perlin
+- Streamed 100 x 100 districts with seeded world-coordinate gradient-Perlin
   terrain, naturally generated from -12 to +32 levels and editable from -32 to +96:
   sea, lakes, beaches, hills, and peaks. Slopes are limited to one level per tile.
 - Raise and lower terrain tools with automatic slope cascades that protect

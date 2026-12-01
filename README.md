@@ -6,8 +6,9 @@ used.
 
 ![SimMetro city development progress](dev_progress/2026-11-14.png)
 
-See [the feature inventory and phased roadmap](ROADMAP.md) for the path from this
-prototype to a full-featured SC4-style city simulator, including completion gates.
+See [TODO.md](TODO.md) for upcoming work and [the feature inventory and phased
+roadmap](ROADMAP.md) for the full path to a city simulator, including completion
+gates.
 
 ## Run on Windows
 
@@ -102,6 +103,8 @@ verge in front of it, following the slope and staying clear of the lanes.
   disturb development. Lower land below sea level to dig lakes, or raise the
   seabed to reclaim it.
 - Scroll to zoom, right-drag to orbit, middle-drag or WASD/arrow keys to pan.
+  Hold Shift with A/D to rotate left/right or W/S to tilt up/down.
+  Hold Alt with W/S to zoom in/out.
   Escape cancels a stroke. Touch supports single-finger construction and
   two-finger camera navigation. Zoom out to see the whole region.
 - Use map layers to check zoning, power service, local road access,
@@ -447,10 +450,20 @@ pressure, extraction limits and pipe failures are future systems.
 
 ### Named saves and autosave
 
-Enter a slot name in the top bar, then **Save region** or **Load**. Names allow
+Open **Save** in the top-right to manage city saves. Enter a slot name or choose
+one from the list, then **Save region** or **Load**. Names allow
 1-48 letters, digits, underscores or hyphens. `city` retains the existing
 `saves/city.json` path; other slots use `saves/<name>.json`. Loading asks before
 replacing the current region. All writes use atomic replacement.
+**Delete save** permanently removes the selected slot after confirmation; it
+does not affect the running city or recovery backups. Autosave slots can also
+be deleted, but the autosave ring may create them again.
+
+When compatible save metadata is missing, loading makes a best effort to supply
+defaults and reports what was recovered. Before loading, it preserves the exact
+original as a `.backup` file in the save folder, including for autosaves. Missing
+or invalid essential map data and unsupported save formats are still rejected;
+the current region and original save remain untouched.
 
 The server autosaves every two real minutes into the oldest of three slots:
 `autosave-1`, `autosave-2`, `autosave-3`. They can be loaded from the slot list but
