@@ -553,6 +553,7 @@ class World:
                                   terrainRevision=city.terrain_revision if city else 0)
                     detail["stamp"] = self.render_id + ":" + str(hash((detail["terrainRevision"], tuple(tuple(lot) for lot in lots),
                         tuple(detail["trees"]) if detail["trees"] else (),
+                        tuple(city.demand.values()) if city else (),
                         tuple((f.id, f.rotation, round(f.stored, 2), city.water_network.facility_status[f.id]["reason"]) for f in city.facilities.values()) if city else (),
                         tuple(sorted(city.pipes)) if city else (),
                         tuple((i, r["score"]) for i, r in city.desirability_state.items()) if city else ())))

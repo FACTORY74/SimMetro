@@ -1,9 +1,9 @@
 export type Zone = "residential" | "commercial" | "industrial";
 export type Kind = Zone | "empty" | "road" | "power" | "park" | "landfill" | "powerline" | "waterworks" | "service";
 export type Tool = Exclude<Kind, "empty"> | "bulldoze" | "inspect" | "terrain" | "raise" | "lower" | "level" | "pipe" | "remove_pipe";
-export type Overlay = "normal" | "power" | "access" | "zones" | "elevation" | "traffic" | "water" | "desirability" | "pollution" | "trash";
+export type Overlay = "normal" | "power" | "access" | "zones" | "elevation" | "traffic" | "water" | "demand" | "desirability" | "pollution" | "trash";
 export type Speed = 0 | "day" | 1 | 3;
-export interface Weather { season: "winter" | "spring" | "summer" | "autumn"; condition: "sun" | "rain" | "snow"; happiness: number; day: number; sun: number; rain: number; snow: number }
+export interface Weather { wind?: { x: number; z: number; toward: string }; season: "winter" | "spring" | "summer" | "autumn"; condition: "sun" | "rain" | "snow"; happiness: number; day: number; sun: number; rain: number; snow: number }
 export interface Cell { x: number; z: number }
 export interface Tile extends Cell {
   height: number;
@@ -76,6 +76,9 @@ export function attachWater(tiles: Tile[], size: number, water?: WaterData) {
   return tiles;
 }
 export interface DesirabilityLot {
+  growth?: { state: "maximum" | "repairs" }
+         | { state: "workers" | "staff"; needed: number }
+         | { state: "ready" | "rezoning"; months: number | null };
   score: number; target: number; profile: string;
   components: { label: string; points: number; detail: string }[];
   powerReliability: number; waterReliability: number; poorMonths: number; commuteMinutes: number | null;
@@ -143,7 +146,7 @@ export interface RawCityState extends Omit<CitySummary, "trafficRevision" | "roa
     rezone_kind?: string; rezone_variant?: string; rezone_due?: number[];
     power_demand: number[]; power_supply: number[]; power_grid: number[]; battery_charge: number[]; installation_part?: number[] };
 }
-export interface UnchangedState { unchanged: true; session: string; revision: number; clock: number }
+export interface UnchangedState { weather?: Weather; unchanged: true; session: string; revision: number; clock: number }
 /** Daily trips, one column per field. Routes are N/E/S/W moves from the origin tile. */
 export interface TrafficData {
   revision: number;
@@ -206,6 +209,12 @@ export const tools: { id: Tool; label: string; key: string; icon: string; cost: 
   { id: "bulldoze", label: "Bulldoze", key: "8", icon: "x", cost: 5, hint: "Remove development before replacing it. There are no refunds." },
   { id: "terrain", label: "Terrain", key: "9", icon: "△", cost: 20, hint: "Raise, lower, or level empty terrain. Nearby slopes adjust automatically." },
 ];
+export const demandColors = {
+  residential: "#38df76",
+  commercial:  "#339bff",
+  industrial:  "#ffdb35",
+} as const;
+
 export const colors: Record<Kind, string> = {
   empty: "#789c78", road: "#46535b", residential: "#6dc991",
   commercial: "#72b7df", industrial: "#dfb85b", power: "#cb8370", park: "#8cbf64", landfill: "#8b795b", powerline: "#c5b88a", waterworks: "#59bad3", service: "#907bc5",

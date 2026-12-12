@@ -203,8 +203,9 @@ test("building diversity includes different silhouettes at every zone, subtype a
       }
     }
   }
-  assert.equal(names.size, 67);
-  assert.ok(shapes.size >= 67);
+  assert.ok(names.has("Garden terraces") && names.has("Cascade offices"));
+  assert.ok(names.size >= 69);
+  assert.ok(shapes.size >= 69);
 });
 
 test("derelict businesses have boarded glazing and debris without losing their building", () => {

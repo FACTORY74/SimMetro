@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { CAMERA_OFFSET, createCityCamera, moveCityCamera, updateCityCameraDepth } from "./camera";
 import { LEVEL_HEIGHT, MIN_LEVEL, WATER_Y, TERRAIN_COLORS, createSurface, groundVariation, groundY, pickCell, surfaceY, writeVehicleTransform } from "./terrain";
 import type { Surface } from "./terrain";
-import { colors, roadType, subtype, zoneColor } from "./types";
+import { colors, demandColors, roadType, subtype, zoneColor } from "./types";
 import { POWER_WIRE_HEIGHT, ROOMS, WIND_ROTOR, buildingModel, buildingModelLod, distanceLod, powerWireControlY, visualPowerLines, windowLit, type BuildingLod, type WindowUse } from "./buildings";
 import { DAY, LANE, TrafficSim, VehicleKind, buildFleet, isJunction, roadSides } from "./traffic";
 import type { Placement } from "./traffic";
@@ -24,6 +24,12 @@ const FOUNDATION = LEVEL_HEIGHT;
 const VERTICES_PER_TILE = 24;
 // Tile perimeter on the half-tile grid, traversed so the fan triangles face upwards.
 const RING_I = [0, 1, 2, 2, 2, 1, 0, 0], RING_J = [0, 0, 0, 1, 2, 2, 2, 1];
+const DEMAND_BASE = new THREE.Color("#445559");
+const DEMAND_HIGH = {
+  residential: new THREE.Color(demandColors.residential),
+  commercial:  new THREE.Color(demandColors.commercial),
+  industrial:  new THREE.Color(demandColors.industrial),
+};
 const SKY = "#b7cdd0";
 const DAY_SKY = new THREE.Color(SKY), NIGHT_SKY = new THREE.Color("#1c2a3d"), DUSK_SKY = new THREE.Color("#d9a382");
 const CAR_COLORS = ["#d84a3a", "#f2f0e8", "#3d6fb6", "#2f3438", "#e2b13c", "#7d8b92", "#4f8d5c", "#a3b8c9"]
@@ -45,8 +51,8 @@ const SWAY_VERTEX = /* glsl */ `
     float phase = dot(root, vec2(.73, 1.31));
     float gust = .55 + .45 * sin(swayTime * .31 + root.x * .045 + root.y * .03);
     float bend = transformed.y * transformed.y * length(instanceMatrix[1].xyz) * gust;
-    mvPosition.xz += vec2(.92, .4) * bend * (.025 + .035 * sin(swayTime * 1.6 + phase))
-      + vec2(-.4, .92) * bend * .012 * sin(swayTime * 2.3 + phase * 1.7);
+    mvPosition.xz += windDirection * bend * (.025 + .035 * sin(swayTime * 1.6 + phase))
+      + vec2(-windDirection.y, windDirection.x) * bend * .012 * sin(swayTime * 2.3 + phase * 1.7);
   #endif
   mvPosition = modelViewMatrix * mvPosition;
   gl_Position = projectionMatrix * mvPosition;
@@ -95,7 +101,7 @@ const NEON_CYCLE = 20;
 const SMOKE_DARK = new THREE.Color("#5f5b57"), SMOKE_LIGHT = new THREE.Color("#d9d7d1"), STEAM = new THREE.Color("#f4f5f4");
 /** Puffs per chimney and how long (game minutes) each drifts before dissolving. */
 const PUFFS = 7, PUFF_LIFE = 90;
-const WIND_X = .8, WIND_Z = .35;
+
 
 function ramp(stops: [number, THREE.Color][], height: number, target: THREE.Color) {
   const first = stops[0]!, last = stops[stops.length - 1]!;
@@ -132,6 +138,7 @@ function rectangle(a: Cell, b: Cell): Cell[] {
 export class CityWorld {
   enabled = true;
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly waterOrigin = new THREE.Vector2();
   private readonly scene = new THREE.Scene();
   private readonly detail = new THREE.Group();
   private readonly regionRenderer = new RegionRenderer();
@@ -161,6 +168,7 @@ export class CityWorld {
   private surface: Surface | null = null;
   private buildings: THREE.InstancedMesh;
   private cylinders: THREE.InstancedMesh;
+  private roofs: THREE.InstancedMesh;
   private serviceRings: THREE.InstancedMesh;
   private readonly crowns: THREE.InstancedMesh[][] = [[], [], []];
   private readonly trunks: THREE.InstancedMesh[] = [];
@@ -171,6 +179,15 @@ export class CityWorld {
   private readonly keys = new Set<string>();
   private readonly resize: ResizeObserver;
   private city: CityState | null = null;
+  private climate: CityState["weather"];
+  private readonly wind = { value: new THREE.Vector2(1, 0) };
+
+  setWeather(weather: CityState["weather"]) {
+    this.climate = weather;
+    const direction = weather?.wind;
+    if (direction) this.wind.value.set(direction.x, direction.z);
+  }
+
   private visualWeather = { sun: 1, rain: 0, snow: 0 };
   private weatherPaintAt = 0;
   private terrainKey = "";
@@ -188,7 +205,7 @@ export class CityWorld {
   private readonly swayTime = { value: 0 };
   private readonly stars: THREE.Points;
   private readonly starMaterial: THREE.ShaderMaterial;
-  private vehicles: THREE.InstancedMesh;
+  private vehicles: THREE.InstancedMesh[];
   private wheels: THREE.InstancedMesh;
   private lamps: THREE.InstancedMesh;
   private beams: THREE.InstancedMesh;
@@ -327,6 +344,15 @@ export class CityWorld {
     this.precipitation.frustumCulled = false;
     this.scene.add(this.precipitation);
     this.buildings = instanced(this.box, 1, material({}));
+    // Four eave corners and two ridge ends form a hipped roof, centred like the boxes.
+    const roof = new THREE.BufferGeometry();
+    roof.setAttribute("position", new THREE.Float32BufferAttribute([
+      -.5, -.5, -.5,   .5, -.5, -.5,   .5, -.5, .5,   -.5, -.5, .5,
+      -.36, .5,  0,   .36,  .5,  0,
+    ], 3));
+    roof.setIndex([0, 4, 5, 0, 5, 1, 1, 5, 2, 2, 5, 4, 2, 4, 3, 3, 4, 0, 0, 1, 2, 0, 2, 3]);
+    roof.computeVertexNormals();
+    this.roofs = instanced(roof, 1, material({ flatShading: true }));
     this.cylinders = instanced(new THREE.CylinderGeometry(.5, .5, 1, 12), 1, material({ flatShading: true }));
     this.serviceRings = instanced(new THREE.RingGeometry(.965, 1, 64).rotateX(-Math.PI / 2), 1,
       material({ transparent: true, opacity: .42, depthWrite: false }), false, false);
@@ -382,7 +408,8 @@ export class CityWorld {
     const sway = (target: THREE.Material) => {
       target.onBeforeCompile = shader => {
         shader.uniforms.swayTime = this.swayTime;
-        shader.vertexShader = "uniform float swayTime;\n"
+        shader.uniforms.windDirection = this.wind;
+        shader.vertexShader = "uniform vec2 windDirection; uniform float swayTime;\n"
           + shader.vertexShader.replace("#include <project_vertex>", SWAY_VERTEX);
       };
       target.customProgramCacheKey = () => "sway";
@@ -402,12 +429,32 @@ export class CityWorld {
       instanced(new THREE.CylinderGeometry(.5, .6, 1, 3).translate(0, .5, 0), 1, bark, false, false),
     );
     this.preview = instanced(this.box, MAX_STROKE * 3, material({ transparent: true, opacity: .6, depthWrite: false }), false, false);
-    // A small car built along +x: body plus a narrower cabin, merged into one instanced geometry.
-    const car = mergeGeometries([
-      new THREE.BoxGeometry(.3, .07, .15).translate(0, .075, 0),
-      new THREE.BoxGeometry(.16, .06, .13).translate(-.02, .14, 0),
-    ]);
-    this.vehicles = instanced(car, 1, material({}), true, false);
+    // Shared wheelbase and lamp mounts. Vertex colours shade glazing and trim under the fleet paint.
+    const body = (x: number, y: number, length: number, height: number, width: number, tint = "#ffffff", taper = 1) => {
+      const box = new THREE.BoxGeometry(length, height, width);
+      const pos = box.getAttribute("position"), rgb = new THREE.Color(tint);
+      const colors = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > 0) pos.setX(i, pos.getX(i) * taper);
+        rgb.toArray(colors, i * 3);
+      }
+      box.computeVertexNormals();
+      box.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      return box.translate(x, y, 0);
+    };
+    const chassis = body(0, .075, .30, .07, .15);
+    const carGlass = "#52677a";
+    const paint   = material({ vertexColors: true });
+    this.vehicles = [
+      [body(-.015, .137, .19, .054, .133, carGlass, .62), body(-.015, .169, .12, .01, .134)], // saloon
+      [body(-.032, .145, .22, .07, .14, carGlass, .88), body(-.032, .187, .20, .014, .145)], // estate
+      [body(.042, .142, .13, .064, .14, carGlass, .84), body(.042, .18, .115, .012, .14),
+       body(-.085, .113, .117, .008, .125, "#53585c")], // pickup
+      [body(.097, .139, .094, .058, .142, carGlass), body(.097, .175, .098, .014, .146),
+       body(-.055, .166, .187, .112, .15)], // box lorry
+      [body(.097, .139, .094, .058, .142, carGlass), body(.097, .175, .098, .014, .146),
+       body(-.055, .134, .19, .048, .15, "#969ea2")], // flatbed
+    ].map(parts => instanced(mergeGeometries([chassis, ...parts]), 1, paint, true, false));
     // Four tyres under the body, sharing each car's transform (trucks stretch to a longer wheelbase).
     const tyre = (x: number, z: number) =>
       new THREE.CylinderGeometry(.032, .032, .026, 10).rotateX(Math.PI / 2).translate(x, .032, z);
@@ -481,8 +528,25 @@ export class CityWorld {
       1, material({ flatShading: true, transparent: true, opacity: .6, depthWrite: false }), false, false);
     this.smoke.renderOrder = 2;
 
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2),
-      material({ color: "#3f8db0", transparent: true, opacity: .68, depthWrite: false }));
+    // One transparent plane, coloured by absolute square. Keep the seabed visible
+    // and fade subpixel variation at regional zoom to avoid shimmering.
+    const ocean = material({ color: "#368dc1", transparent: true, opacity: .66, depthWrite: false });
+    ocean.onBeforeCompile = shader => {
+      shader.uniforms.waterOrigin = { value: this.waterOrigin };
+      shader.vertexShader = "varying vec2 waterXZ;\n" + shader.vertexShader.replace(
+        "#include <begin_vertex>", "#include <begin_vertex>\nwaterXZ = position.xz;");
+      shader.fragmentShader = "varying vec2 waterXZ; uniform vec2 waterOrigin;\n" + shader.fragmentShader.replace(
+        "#include <color_fragment>", /* glsl */ `
+          #include <color_fragment>
+          uvec2 cell = uvec2(ivec2(floor(waterXZ) + waterOrigin));
+          uint h = (cell.x * 374761393u) ^ (cell.y * 668265263u) ^ 0x5bd1e995u;
+          h = (h ^ (h >> 13u)) * 1274126177u;
+          float shade = float(h ^ (h >> 16u)) / 4294967295.0 - .5;
+          float detail = 1.0 - smoothstep(.25, 1.0, length(fwidth(waterXZ)));
+          diffuseColor.rgb *= 1.0 + vec3(.13, .20, .15) * shade * detail;
+        `);
+    };
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), ocean);
     water.position.y = WATER_Y;
     water.renderOrder = 1;
     water.receiveShadow = true;
@@ -550,6 +614,8 @@ export class CityWorld {
       this.scheduled = "";
     }
     this.city = city;
+    this.waterOrigin.set(city.district[0] * city.size, city.district[1] * city.size);
+    this.setWeather(city.weather);
     this.regionRenderer.setWeather(this.visualWeather.snow,
       city.weather?.season === "summer" ? this.visualWeather.sun : city.weather?.season === "autumn" ? .4 : 0);
     if (resized && !this.shared) {
@@ -666,18 +732,19 @@ export class CityWorld {
   setOverlay(overlay: Overlay) {
     this.overlay = overlay;
     this.junctionCurves.visible = overlay === "normal";
+    this.fastTraffic.visible = overlay !== "demand" && (this.speed === 1 || this.speed === 3);
     if (this.city && this.detailed) {
       this.paintTerrain(this.city);
       this.buildDevelopment(this.city);
     }
-    const ghosted = overlay === "desirability" || overlay === "pollution" || overlay === "trash";
+    const ghosted = overlay === "demand" || overlay === "desirability" || overlay === "pollution" || overlay === "trash";
     this.setBuildingsGhosted(ghosted);
     this.regionRenderer.setBuildingsGhosted(ghosted);
     for (const neighbour of this.neighbours.values()) neighbour.world.setOverlay(overlay);
   }
 
   private setBuildingsGhosted(ghosted: boolean) {
-    for (const mesh of [this.buildings, this.cylinders, this.panes, this.windRotors]) {
+    for (const mesh of [this.buildings, this.cylinders, this.roofs, this.panes, this.windRotors]) {
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const material of materials) {
         material.transparent = ghosted;
@@ -697,7 +764,7 @@ export class CityWorld {
     this.clockAt = performance.now();
     this.speed = speed;
     this.running = speed !== 0;
-    this.fastTraffic.visible = speed === 1 || speed === 3;
+    this.fastTraffic.visible = this.overlay !== "demand" && (speed === 1 || speed === 3);
   }
 
   setTraffic(traffic: TrafficData) {
@@ -885,10 +952,20 @@ export class CityWorld {
 
   private drive(clock: number) {
     const sim = this.sim, surface = this.surface, size = this.city?.size ?? 0;
-    if (!this.detailed || !sim || !surface) { this.vehicles.count = this.wheels.count = this.lamps.count = this.beams.count = 0; return 0; }
+    for (const mesh of this.vehicles) mesh.count = 0;
+    this.wheels.count = this.lamps.count = this.beams.count = 0;
+    if (!this.detailed || !sim || !surface) return 0;
     sim.sync(clock);
-    this.vehicles = this.ensure(this.vehicles, sim.cars.length);
-    const mesh = this.vehicles, matrix = mesh.instanceMatrix.array as Float32Array, p = this.placement;
+    if (this.speed === 1 || this.speed === 3) return sim.cars.length;
+    const model = (car: typeof sim.cars[number]) => car.driver.kind === VehicleKind.Truck
+      ? 3 + (car.id >>> 0) % 2 : (car.id >>> 0) % 3;
+    for (const car of sim.cars) this.vehicles[model(car)]!.count++;
+    this.vehicles.forEach((mesh, index) => {
+      this.vehicles[index] = this.ensure(mesh, mesh.count);
+      this.vehicles[index]!.count = 0;
+    });
+    this.wheels = this.ensure(this.wheels, sim.cars.length);
+    const matrix = this.wheels.instanceMatrix.array as Float32Array, p = this.placement;
     sim.cars.forEach((car, i) => {
       sim.place(car, size, p);
       const roadTile = this.city?.tiles[car.route.tiles[car.stage]!];
@@ -903,18 +980,18 @@ export class CityWorld {
       const long = truck ? 1.7 : 1, tall = truck ? 1.5 : 1;
       writeVehicleTransform(surface, p.x, p.z, p.dx, p.dz, long, tall, matrix, i * 16);
       const palette = truck ? TRUCK_COLORS : kind === VehicleKind.Shopper ? SHOPPER_COLORS : CAR_COLORS;
-      mesh.setColorAt(i, palette[Math.floor(car.driver.shade * palette.length)]!);
+      const mesh = this.vehicles[model(car)]!, slot = mesh.count++;
+      (mesh.instanceMatrix.array as Float32Array).set(matrix.subarray(i * 16, i * 16 + 16), slot * 16);
+      mesh.setColorAt(slot, palette[Math.floor(car.driver.shade * palette.length)]!);
     });
-    const fast = this.speed === 1 || this.speed === 3;
-    mesh.count = fast ? 0 : sim.cars.length;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    this.wheels = this.ensure(this.wheels, sim.cars.length);
-    (this.wheels.instanceMatrix.array as Float32Array).set(matrix.subarray(0, sim.cars.length * 16));
-    this.wheels.count = fast ? 0 : sim.cars.length;
+    for (const mesh of this.vehicles) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    this.wheels.count = sim.cars.length;
     this.wheels.instanceMatrix.needsUpdate = true;
     // Lights share each car's transform; they are only drawn between dusk and dawn.
-    const lit = !fast && this.night > .05 ? sim.cars.length : 0;
+    const lit = this.night > .05 ? sim.cars.length : 0;
     this.lamps = this.ensure(this.lamps, lit);
     this.beams = this.ensure(this.beams, lit);
     for (const lights of [this.lamps, this.beams]) {
@@ -1077,6 +1154,8 @@ export class CityWorld {
   private terrainColor(tile: Tile) {
     const c = this.color;
     switch (this.overlay) {
+      case "demand":
+        return c.copy(DEMAND_BASE);
       case "desirability":
         return c.set("#647574");
       case "pollution":
@@ -1125,6 +1204,13 @@ export class CityWorld {
   private lotColor(tile: Tile) {
     if (tile.kind === "road" && ["g", "c"].includes(tile.variant) && this.overlay === "normal") return this.terrainColor(tile);
     const c = this.color.set(tile.kind === "road" ? roadType(tile).color : zoneColor({ kind: tile.rezoneKind ?? tile.kind, variant: tile.rezoneVariant ?? tile.variant }));
+    if (this.overlay === "demand") {
+      // The lot report carries its own district's demand, including across borders.
+      const { kind, desirability } = tile;
+      c.copy(DEMAND_BASE);
+      if (!desirability || (kind !== "residential" && kind !== "commercial" && kind !== "industrial")) return c;
+      return c.lerp(DEMAND_HIGH[kind], desirability.demand / 100);
+    }
     if (this.overlay === "desirability") {
       const score = tile.desirability?.score;
       return c.set(score === undefined ? "#647574" : score < 40 ? "#d55948" : score < 50 ? "#eacb66" : score < 70 ? "#91bd75" : "#42bcaa");
@@ -1158,8 +1244,10 @@ export class CityWorld {
     const powerLines = visualPowerLines(city.tiles, city.powerLines ?? []);
     const models = city.tiles.map((tile, i) => {
       if (tile.kind === "powerline" && !powerLines.supports.has(i)) return null;
-      const model = buildingModel(tile, city.seed);
-      return model ? buildingModelLod(model, tile, this.lodAt(tile.x + .5, tile.z + .5)) : null;
+      if (tile.kind === "empty" || tile.kind === "road" || tile.kind === "park") return null;
+      const lod   = this.lodAt(tile.x + .5, tile.z + .5);
+      const model = buildingModel(tile, city.seed, lod === 0);
+      return model ? buildingModelLod(model, tile, lod) : null;
     });
     const showsRadius = (tile: Tile) => {
       const selected = this.tool === "inspect" && this.selectedCell?.x === tile.x && this.selectedCell?.z === tile.z;
@@ -1170,10 +1258,16 @@ export class CityWorld {
         tile.kind === "power" && ["c", "n"].includes(tile.variant) && (tile.installationPart ?? -1) === 0);
     };
     this.serviceRings = this.ensure(this.serviceRings, Math.max(1, city.tiles.filter(showsRadius).length));
-    const required = models.reduce((sum, model) => sum + (model?.parts.filter(p => p.shape !== "cylinder").length ?? 0), 0);
-    const roundRequired = models.reduce((sum, model) => sum + (model?.parts.filter(p => p.shape === "cylinder").length ?? 0), 0);
-    this.buildings = this.ensure(this.buildings, required);
-    this.cylinders = this.ensure(this.cylinders, roundRequired);
+    let boxes = 0, round = 0, pitched = 0;
+    for (const model of models) if (model) for (const part of model.parts) {
+      if (part.shape === "cylinder") round++;
+      else if (part.shape) pitched++;
+      else boxes++;
+    }
+    this.buildings = this.ensure(this.buildings, boxes);
+    this.cylinders = this.ensure(this.cylinders, round);
+    this.roofs     = this.ensure(this.roofs, pitched);
+    this.roofs.count = 0;
     this.panes = this.ensure(this.panes, models.reduce((sum, model) => sum + (model?.windows.length ?? 0), 0));
     const capacity = this.panes.instanceMatrix.count;
     if ((this.paneGeometry.getAttribute("glow")?.count ?? 0) < capacity)
@@ -1182,10 +1276,10 @@ export class CityWorld {
     const uses: number[] = [];
     const walks: [number, number, number, number, number, number][] = [];  // edge centre x, z, direction, end extensions
     const surface = this.surface;
-    const place = (mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: THREE.Color) => {
+    const place = (mesh: THREE.InstancedMesh, index: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: THREE.Color, turn = false) => {
       this.dummy.position.set(x, y, z);
-      this.dummy.scale.set(sx, sy, sz);
-      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.scale.set(turn ? sz : sx, sy, turn ? sx : sz);
+      this.dummy.rotation.set(0, turn ? Math.PI / 2 : 0, 0);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(index, this.dummy.matrix);
       mesh.setColorAt(index, color);
@@ -1285,6 +1379,11 @@ export class CityWorld {
           if (this.overlay !== "normal") this.color.lerp(PALE, .55);
           const low = part.bottom === 0 ? bottom : base + part.bottom;
           const top = base + part.bottom + part.height;
+          if (part.shape === "roofX" || part.shape === "roofZ") {
+            place(this.roofs, this.roofs.count++, cx + part.x, (low + top) / 2, cz + part.z,
+              part.width, top - low, part.depth, this.color, part.shape === "roofZ");
+            continue;
+          }
           const mesh = part.shape === "cylinder" ? this.cylinders : this.buildings;
           const index = part.shape === "cylinder" ? cylinders++ : buildings++;
           place(mesh, index, cx + part.x, (low + top) / 2, cz + part.z,
@@ -1292,6 +1391,8 @@ export class CityWorld {
         }
       }
     }
+    this.roofs.instanceMatrix.needsUpdate = true;
+    if (this.roofs.instanceColor) this.roofs.instanceColor.needsUpdate = true;
     this.buildings.count = buildings;
     this.buildings.instanceMatrix.needsUpdate = true;
     if (this.buildings.instanceColor) this.buildings.instanceColor.needsUpdate = true;
@@ -1464,9 +1565,9 @@ export class CityWorld {
         const o = n * 16;
         matrix.fill(0, o, o + 16);
         matrix[o] = matrix[o + 5] = matrix[o + 10] = size;
-        matrix[o + 12] = stack.x + WIND_X * age * 1.6 + sway;
+        matrix[o + 12] = stack.x + this.wind.value.x * age * 1.6 + sway;
         matrix[o + 13] = stack.y + age * (stack.steam ? 1.6 : 1.2);
-        matrix[o + 14] = stack.z + WIND_Z * age * 1.6 - sway;
+        matrix[o + 14] = stack.z + this.wind.value.y * age * 1.6 - sway;
         matrix[o + 15] = 1;
         mesh.setColorAt(n++, stack.steam ? this.color.copy(STEAM)
           : this.color.copy(SMOKE_DARK).lerp(SMOKE_LIGHT, Math.min(1, age * 1.6)));
@@ -1916,7 +2017,8 @@ export class CityWorld {
       for (const { world } of this.neighbours.values()) {
         world.speed = this.speed;
         world.running = this.running;
-        world.fastTraffic.visible = fast;
+        world.fastTraffic.visible = fast && this.overlay !== "demand";
+        world.wind.value.copy(this.wind.value);
         world.swayTime.value = this.swayTime.value;
         world.night = this.night;
         world.lightWindows(visualClock);
@@ -1961,11 +2063,12 @@ export class CityWorld {
   }
 
   private blendWeather(seconds: number, now: number) {
-    const target = weatherStrengths(this.city?.weather);
+    const target = weatherStrengths(this.climate);
     const factor = 1 - Math.exp(-seconds / (this.speed === "day" ? 4 : .3));
     for (const kind of ["sun", "rain", "snow"] as const)
       this.visualWeather[kind] = Number.isFinite(this.visualWeather[kind])
         ? this.visualWeather[kind] + (target[kind] - this.visualWeather[kind]) * factor : target[kind];
+    if (this.climate?.season !== "winter") this.visualWeather.snow = 0;
     if (now - this.weatherPaintAt < 400) return;
     this.weatherPaintAt = now;
     const dry = this.city?.weather?.season === "summer" ? this.visualWeather.sun : this.city?.weather?.season === "autumn" ? .4 : 0;

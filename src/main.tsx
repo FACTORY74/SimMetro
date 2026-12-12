@@ -9,12 +9,13 @@ import { buildingModel } from "./buildings";
 import { PowerReport, PowerStatus } from "./power";
 import { StateCursor, retryUntilSuccess } from "./sync";
 import type { RegionView } from "./region";
-import { roadType, colors, decodeState, defaultVariant, JOBS, MAX_LEVEL, subtype, tools, variants } from "./types";
+import { roadType, demandColors, decodeState, defaultVariant, JOBS, MAX_LEVEL, subtype, tools, variants } from "./types";
 import type { Cell, CityState, Kind, Overlay, RawCityState, Speed, Tile, Tool, TrafficData, UnchangedState } from "./types";
 import "./style.css";
 
 const number = (value: number) => Math.round(value).toLocaleString("en-US");
 const dollars = (value: number) => `${value < 0 ? "-" : ""}$${number(Math.abs(value))}`;
+const DEMAND_ZONES = ["residential", "commercial", "industrial"] as const;
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const SPEEDS: { speed: Speed; label: string; title: string }[] = [
   { speed: 0, label: "Ⅱ", title: "Pause simulation" },
@@ -28,7 +29,7 @@ const menuGroups = [
   { id: "power", label: "Power", icon: "P", summary: "Generation and lines", tools: ["power", "powerline"] },
   { id: "water", label: "Water", icon: "W", summary: "Facilities and pipes", tools: ["waterworks", "pipe", "remove_pipe"] },
   { id: "services", label: "Services", icon: "S", summary: "Civic buildings and parks", tools: ["service", "park"] },
-  { id: "terrain", label: "Terrain", icon: "△", summary: "Landscape and demolition", tools: ["terrain", "bulldoze"] },
+  { id: "terrain", label: "Terrain", icon: "△", summary: "Raise, lower or level", tools: ["terrain"] },
 ] as const;
 type MenuGroup = typeof menuGroups[number]["id"];
 const menuForTool = (tool: Tool): MenuGroup | null =>
@@ -156,11 +157,15 @@ function App() {
   const rotationRef = useRef(0);
   rotationRef.current = facilityRotation;
   const [tool, setTool] = useState<Tool>("inspect");
+  const [report, setReport] = useState<"City" | "Advisers" | "Services" | "Region" | null>(null);
+  const [weather, setWeather] = useState<CityState["weather"]>();
   const [openMenu, setOpenMenu] = useState<MenuGroup | null>(null);
   const [overlay, setOverlay] = useState<Overlay>("normal");
   const [showTileBoundaries, setShowTileBoundaries] = useState(false);
   const [hover, setHover] = useState<Cell | null>(null);
   const [selected, setSelected] = useState<Cell | null>(null);
+  useEffect(() => { if (tool !== "inspect" || openMenu) setSelected(null); }, [tool, openMenu]);
+  useEffect(() => { if (selected) setReport(null); }, [selected]);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [connection, setConnection] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -199,6 +204,7 @@ function App() {
     if (next.speed !== 0) lastSpeed.current = next.speed;
     world.current?.setClock(next.clock, next.speed);
     world.current?.update(next);
+    setWeather(next.weather);
     setCity(next);
   }, []);
   const speedRef = useRef<Speed>(0);
@@ -239,7 +245,13 @@ function App() {
             updatesPerSecond: result.region.performance?.updatesPerSecond ?? value.updatesPerSecond,
             simulationMs: result.region.performance?.simulationMs ?? value.simulationMs }));
           if ("unchanged" in state) {
-            if (cursor.current.matches(state)) world.current?.setClock(state.clock, speedRef.current);
+            if (cursor.current.matches(state)) {
+              world.current?.setClock(state.clock, speedRef.current);
+              if (state.weather) {
+                setWeather(state.weather);
+                world.current?.setWeather(state.weather);
+              }
+            }
           }
           else accept(decodeState(state));
           if (cursor.current.matches(state) && district.current.toString() === result.region.focus.toString()) {
@@ -319,7 +331,7 @@ function App() {
       if (event.target instanceof HTMLElement &&
           ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(event.target.tagName)) return;
       if (powerReport || saveManagerOpen) return;
-      if (event.key === "Escape") { setOpenMenu(null); return; }
+      if (event.key === "Escape") { setOpenMenu(null); setReport(null); setSelected(null); return; }
       if (event.key.toLowerCase() === "g" && !showcase) {
         setChoice(c => ({ ...c, industrial: "landfill" }));
         setTool("industrial");
@@ -471,8 +483,12 @@ function App() {
           <span className={`tool-icon ${group.id}`}>{group.icon}</span>
           <span className="tool-label">{group.label}<small>{group.summary}</small></span><span className="menu-chevron">›</span>
         </button>)}
+        <button className={`tool ${tool === "bulldoze" && !openMenu ? "active" : ""}`}
+          onClick={() => { setTool("bulldoze"); setOpenMenu(null); }} aria-label="Bulldoze"
+          aria-pressed={tool === "bulldoze" && !openMenu} title="Bulldoze (8)">
+          <span className="tool-icon bulldoze">×</span><span className="tool-label">Bulldoze</span><kbd>8</kbd>
+        </button>
       </div>
-      <div className="tool-footer"><span className="tiny-dot" /> Original procedural models<br /><span className="muted">No textures. Just possibilities.</span></div>
     </aside>
     {selectedMenu && <aside className="tool-subpanel panel" id="tool-subpanel" aria-label={`${selectedMenu.label} options`}>
       <div className="tool-menu-header"><strong>{selectedMenu.label}</strong><button onClick={() => setOpenMenu(null)} aria-label="Close tool options">×</button></div>
@@ -502,48 +518,43 @@ function App() {
         </select></label>}
     </aside>}
 
-    <aside className="dashboard">
-      <section className="panel region-status">
-        <p className="muted">Autosave every two minutes; three rotating slots. Open Save to load a slot.</p>
-        {autosaveError && <p role="alert" className="negative">{autosaveError}</p>}
-        <div className="section-label">REGION EXPLORER</div>
-        <div className="budget-row"><span>Focused district</span><strong>{city?.district.join(", ") ?? "0, 0"}</strong></div>
-        <div className="budget-row"><span>Detailed simulation</span><span>{region?.detailed.length ?? 1} district(s)</span></div>
-        <div className="budget-row"><span>Cross-boundary commuters</span><span>{number(region?.mobility?.crossBoundary ?? 0)}</span></div>
-        <div className="budget-row"><span>Explored / developed</span><span>{region?.explored ?? 1} / {region?.inhabited ?? 1}</span></div>
-        <p className="muted">Pan beyond the edge to explore. Zoom out for the region; zoom in to build. Budget and services belong to the focused district.</p>
-        <div className="region-actions"><button disabled={!city} onClick={() => world.current?.overview()}>Region view</button>
-          <button disabled={!city} onClick={() => world.current?.startingCity()}>Starting city</button></div>
-      </section>
-      <section className="panel autoplay-panel">
-        <div className="section-label">AUTOPLAY / DEVELOPMENT HELPER</div>
-        <label>Mode <select value={autoMode} disabled={autoplay?.enabled} onChange={e => setAutoMode(e.target.value as "stress" | "growth")}>
-          <option value="stress">Continuous stress test</option><option value="growth">Targeted growth</option>
-        </select></label>
-        <p className="muted">{autoMode === "stress" ? "Continuously spends available construction funds on large serviced neighbourhoods and every implemented building type. No population cap. Uses the current game speed; pause stops construction." : "Expands towards a population target, preserving six months of projected deficit."}</p>
-        <label>Construction reserve <input type="number" min="0" max="10000000" value={autoReserve} disabled={autoplay?.enabled}
-          onChange={e => setAutoReserve(Number(e.target.value))} /></label>
-        {autoMode === "growth" && <label>Population target <input type="number" min="1" max="1000000" value={autoTarget} disabled={autoplay?.enabled}
-          onChange={e => setAutoTarget(Number(e.target.value))} /></label>}
-        <button disabled={!city || busy || !Number.isInteger(autoReserve) || autoReserve < 0 || !Number.isInteger(autoTarget) || autoTarget < 1}
-          onClick={() => void action(async () => setAutoplay(await request<AutoplayStatus>("autoplay", {
-            enabled: !autoplay?.enabled, reserve: autoReserve, target: autoTarget, mode: autoMode,
-          })))}>{autoplay?.enabled ? "Stop autoplay" : "Start autoplay"}</button>
-        <p role="status">{autoplay?.enabled && city?.speed === 0 ? "Paused with the simulation" : autoplay?.reason ?? "Connecting..."}</p>
-        <p className="muted">{autoplay?.actions ?? 0} actions / {autoplay?.blocksBuilt ?? 0} street blocks / {dollars(autoplay?.spent ?? 0)} spent. Stops on district change or load.</p>
-        {autoMode === "stress" && <p className="muted">{autoplay?.pendingActions ?? 0} queued commands. Construction {(autoplay?.workMs ?? 0).toFixed(1)} ms / simulation {(autoplay?.simulationMs ?? 0).toFixed(1)} ms per last update. Operating costs can spend below the construction reserve.</p>}
-        {autoMode === "stress" && !!autoplay?.actions && <p className="muted">{autoplay.missingTypes.length ? `Types still to build: ${autoplay.missingTypes.join(", ")}` : "All implemented construction types exercised."}</p>}
-        <details><summary>Recent actions</summary><ol>{autoplay?.log.slice(-8).reverse().map((entry, i) =>
-          <li key={i}>Month {entry.month}: {entry.tool} ({dollars(entry.cost)}) - {entry.reason}</li>)}</ol></details>
-      </section>
-      <DesirabilityStatus data={city?.desirability} onOverlay={() => setOverlay("desirability")} />
+    <aside className="dashboard" aria-label="District reports">
+      <nav className="report-switch panel">
+        {(["City", "Advisers", "Services", "Region"] as const).map(name =>
+          <button key={name} aria-pressed={report === name} onClick={() => setReport(report === name ? null : name)}>
+            {name}{name === "Region" && (autoplay?.enabled || autosaveError) ? " •" : ""}
+          </button>)}
+      </nav>
+      {report && <div className="report-body" key={report}>
+      {report === "Advisers" && <>
       <AdviserPanel city={city ?? undefined} onOverlay={setOverlay} />
+      </>}
+      {report === "Services" && <>
+      <DesirabilityStatus data={city?.desirability} onOverlay={() => setOverlay("desirability")} />
       <WaterStatus data={city?.water} onOverlay={() => setOverlay("water")} />
       <PowerStatus summary={city?.power} onOpen={() => setPowerReport(true)} />
+      </>}
+      {report === "City" && <>
+      <section className="panel demand">
+        <div className="section-label">DEVELOPMENT DEMAND <span>0–100</span></div>
+        {DEMAND_ZONES.map(zone => {
+          const score = city?.demand[zone] ?? 0;
+          return <div className="demand-row" key={zone}>
+            <span>{zone}</span>
+            <div className="meter" role="meter" aria-label={zone + " demand"} aria-valuemin={0}
+              aria-valuemax={100} aria-valuenow={Math.round(score)}>
+              <div style={{ width: `${score}%`, background: demandColors[zone] }} />
+            </div>
+            <small>{city ? Math.round(score) : "—"}</small>
+          </div>;
+        })}
+        <p className="layer-help">Population and available jobs drive district demand. Each lot still needs services and suitable land.</p>
+        <button aria-pressed={overlay === "demand"} onClick={() => setOverlay(overlay === "demand" ? "normal" : "demand")}>
+          {overlay === "demand" ? "Hide demand" : "Show demand"}
+        </button>
+      </section>
       <section className="panel overview">
         <div className="section-label">CITY PULSE <span className="badge">LIVE</span></div>
-        <h2>A place to call home.</h2>
-        <p className="muted intro">Connect roads. Power opportunity.<br />Watch your neighbourhoods grow.</p>
         <div className="metric-row"><span>Population</span><strong>{number(city?.population ?? 0)} <small>people</small></strong></div>
         <svg className="chart" viewBox="0 0 220 50" role="img" aria-label="Population history">
           <path d="M0 48H220" stroke="#394a4e" /><polyline points={points} fill="none" stroke="#9cdeb0" strokeWidth="2" />
@@ -565,47 +576,82 @@ function App() {
         <div className="budget-row"><span>Average commute</span><span>{city?.avgCommute ?? 0} min</span></div>
         <div className="budget-row"><span>Congested road tiles</span><span className={city?.congested ? "negative" : ""}>{number(city?.congested ?? 0)}</span></div>
       </section>
-      <section className="panel demand">
-        <div className="section-label">DEVELOPMENT DEMAND</div>
-        {(["residential", "commercial", "industrial"] as const).map(zone => <div className="demand-row" key={zone}>
-          <span>{zone}</span><div className="meter"><div style={{ width: `${city?.demand[zone] ?? 0}%`, background: colors[zone] }} /></div>
-          <small>{Math.round(city?.demand[zone] ?? 0)}%</small>
-        </div>)}
-      </section>
+      </>}
+      {report === "Region" && <>
+      <details className="panel region-status dashboard-disclosure"><summary>Region explorer</summary>
+        <p className="muted">Autosave every two minutes; three rotating slots. Open Save to load a slot.</p>
+        {autosaveError && <p role="alert" className="negative">{autosaveError}</p>}
+
+        <div className="budget-row"><span>Focused district</span><strong>{city?.district.join(", ") ?? "0, 0"}</strong></div>
+        <div className="budget-row"><span>Detailed simulation</span><span>{region?.detailed.length ?? 1} district(s)</span></div>
+        <div className="budget-row"><span>Cross-boundary commuters</span><span>{number(region?.mobility?.crossBoundary ?? 0)}</span></div>
+        <div className="budget-row"><span>Explored / developed</span><span>{region?.explored ?? 1} / {region?.inhabited ?? 1}</span></div>
+        <p className="muted">Pan beyond the edge to explore. Zoom out for the region; zoom in to build. Budget and services belong to the focused district.</p>
+        <div className="region-actions"><button disabled={!city} onClick={() => world.current?.overview()}>Region view</button>
+          <button disabled={!city} onClick={() => world.current?.startingCity()}>Starting city</button></div>
+      </details>
+      <details className="panel autoplay-panel dashboard-disclosure"><summary>Development helper</summary>
+
+        <label>Mode <select value={autoMode} disabled={autoplay?.enabled} onChange={e => setAutoMode(e.target.value as "stress" | "growth")}>
+          <option value="stress">Continuous stress test</option><option value="growth">Targeted growth</option>
+        </select></label>
+        <p className="muted">{autoMode === "stress" ? "Continuously spends available construction funds on large serviced neighbourhoods and every implemented building type. No population cap. Uses the current game speed; pause stops construction." : "Expands towards a population target, preserving six months of projected deficit."}</p>
+        <label>Construction reserve <input type="number" min="0" max="10000000" value={autoReserve} disabled={autoplay?.enabled}
+          onChange={e => setAutoReserve(Number(e.target.value))} /></label>
+        {autoMode === "growth" && <label>Population target <input type="number" min="1" max="1000000" value={autoTarget} disabled={autoplay?.enabled}
+          onChange={e => setAutoTarget(Number(e.target.value))} /></label>}
+        <button disabled={!city || busy || !Number.isInteger(autoReserve) || autoReserve < 0 || !Number.isInteger(autoTarget) || autoTarget < 1}
+          onClick={() => void action(async () => setAutoplay(await request<AutoplayStatus>("autoplay", {
+            enabled: !autoplay?.enabled, reserve: autoReserve, target: autoTarget, mode: autoMode,
+          })))}>{autoplay?.enabled ? "Stop autoplay" : "Start autoplay"}</button>
+        <p role="status">{autoplay?.enabled && city?.speed === 0 ? "Paused with the simulation" : autoplay?.reason ?? "Connecting..."}</p>
+        <p className="muted">{autoplay?.actions ?? 0} actions / {autoplay?.blocksBuilt ?? 0} street blocks / {dollars(autoplay?.spent ?? 0)} spent. Stops on district change or load.</p>
+        {autoMode === "stress" && <p className="muted">{autoplay?.pendingActions ?? 0} queued commands. Construction {(autoplay?.workMs ?? 0).toFixed(1)} ms / simulation {(autoplay?.simulationMs ?? 0).toFixed(1)} ms per last update. Operating costs can spend below the construction reserve.</p>}
+        {autoMode === "stress" && !!autoplay?.actions && <p className="muted">{autoplay.missingTypes.length ? `Types still to build: ${autoplay.missingTypes.join(", ")}` : "All implemented construction types exercised."}</p>}
+        <details><summary>Recent actions</summary><ol>{autoplay?.log.slice(-8).reverse().map((entry, i) =>
+          <li key={i}>Month {entry.month}: {entry.tool} ({dollars(entry.cost)}) - {entry.reason}</li>)}</ol></details>
+      </details>
+
+      <div className="performance-metrics" aria-label="Live performance">
+        <span title="Rendered frames per second"><strong>{Math.round(performanceMetrics.fps)}</strong><small>FPS</small></span>
+        <span title="Authoritative simulation updates per second"><strong>{performanceMetrics.updatesPerSecond.toFixed(1)}</strong><small>UPS</small></span>
+        <span title="Time spent on the latest simulation update"><strong>{performanceMetrics.simulationMs.toFixed(1)}</strong><small>SIM ms</small></span>
+        <span title="Latest complete region response time"><strong>{Math.round(performanceMetrics.latencyMs)}</strong><small>PING ms</small></span>
+      </div>
+      </>}
+      </div>}
       <section className="panel map-layers">
-        <div className="section-label">MAP LAYERS</div>
+
         <select aria-label="Map layer" value={overlay} onChange={event => setOverlay(event.target.value as Overlay)}>
           <option value="normal">City view</option><option value="zones">Land use</option>
+          <option value="demand">Development demand</option>
           <option value="desirability">Desirability</option><option value="pollution">Pollution</option><option value="trash">Trash &amp; landfill</option><option value="water">Water pipes &amp; supply</option><option value="power">Power grid</option><option value="access">Road access</option>
           <option value="elevation">Terrain elevation</option><option value="traffic">Traffic volume</option>
         </select>
         <label className="layer-toggle"><input type="checkbox" checked={showTileBoundaries}
-          onChange={event => setShowTileBoundaries(event.target.checked)} /> Show simulation tile boundaries</label>
-        {overlay !== "normal" && <p className="layer-help">{overlay === "trash" ? "Green: clear / yellow: growing backlog / red: severe / purple: full landfill. Road-connected landfill tiles collect trash." : overlay === "pollution" ? "Green: clean / yellow: elevated / orange: unhealthy / red and purple: severe. Buildings are ghosted so the concentration field remains visible." : overlay === "desirability" ? "Red: below 40 / yellow: 40-49 / green: 50-69 / teal: 70+. Grey: not zoned. Suitability only; essential services and demand still apply." : overlay === "water" ? "Cyan: underground pipe / green: supplied / yellow: partial / red: shortage / grey: no consumer. Pipe colour takes precedence; inspect for supply." : overlay === "zones" ? "Green: homes · Blue: shops · Gold: industry" :
+          onChange={event => setShowTileBoundaries(event.target.checked)} /> Tile boundaries</label>
+        {overlay === "demand" ? <div className="demand-legend">
+          {DEMAND_ZONES.map(zone => <div key={zone}>
+            <span>{zone}</span>
+            <i style={{ background: `linear-gradient(to right in srgb-linear, #445559, ${demandColors[zone]})` }} />
+            <strong>{city ? Math.round(city.demand[zone]) : "—"}</strong>
+          </div>)}
+          <p>Stronger colour means higher district demand. Grey marks other land uses. Scores show the focused district.</p>
+        </div> : overlay !== "normal" && <p className="layer-help">{overlay === "trash" ? "Green: clear / yellow: growing backlog / red: severe / purple: full landfill. Road-connected landfill tiles collect trash." : overlay === "pollution" ? "Green: clean / yellow: elevated / orange: unhealthy / red and purple: severe. Buildings are ghosted so the concentration field remains visible." : overlay === "desirability" ? "Red: below 40 / yellow: 40-49 / green: 50-69 / teal: 70+. Grey: not zoned. Suitability only; essential services and demand still apply." : overlay === "water" ? "Cyan: underground pipe / green: supplied / yellow: partial / red: shortage / grey: no consumer. Pipe colour takes precedence; inspect for supply." : overlay === "zones" ? "Green: homes · Blue: shops · Gold: industry" :
           overlay === "elevation" ? "Blue: below sea level · Sand: shore · Green to white: higher ground" :
           overlay === "traffic" ? "Daily peak: green quiet / yellow busy / red over each road type's capacity" :
           "Green: served · Red: not served"}</p>}
-      </section>
-      <section className="adviser">
-        <span className="adviser-icon">i</span><div><strong>From your city adviser</strong>
-          <p>{city?.unpowered ? `${city.unpowered} zoned tiles need power. Check grid connections and supply in Power grid & graphs.` :
-            city?.water && city.water.summary.unserved > .01 ? "Some lots lack water. Check pipes, facility entrances, power and production in Water supply." :
-            city?.disconnected ? `${city.disconnected} zoned tiles need local road access.` :
-            city?.distressed ? "Businesses are deteriorating. Add powered homes on the same road network to supply workers." :
-            city?.vacancies ? "Businesses need staff. Zone homes on their road network; only 55% of residents join the workforce." :
-            net < 0 ? "Upkeep exceeds taxes. Develop more serviced zones before adding infrastructure." :
-            "Your city is connected and powered. Paint more zones alongside roads to welcome new residents."}</p></div>
       </section>
     </aside>
 
     {tile && city && <TileInspectorDialog tile={tile} city={city} onClose={() => setSelected(null)} metrics={<>
       {tile.desirability && <DesirabilityInspector data={tile.desirability} />}
       {tile.pipe && <p>Underground water pipe. Use Remove pipes (K) to cut it.</p>}
-      {tile.waterService && <p>Water: {tile.waterService.served.toFixed(1)} / {tile.waterService.requested.toFixed(1)} m?/day<br />
+      {tile.waterService && <p>Water: {tile.waterService.served.toFixed(1)} / {tile.waterService.requested.toFixed(1)} m³/day<br />
         {tile.waterService.reason} / network {tile.waterService.network ?? "none"}</p>}
       {tile.facility && <p>Facility #{tile.facility.id}: {tile.facility.reason}<br />
         Entrance: {tile.facility.entrance.join(", ")} / pipe connector: {tile.facility.x}, {tile.facility.z}<br />
-        {tile.facility.variant === "t" ? `${tile.facility.stored.toFixed(1)} / ${tile.facility.storageCapacity} m? stored` : `${tile.facility.production} / ${tile.facility.capacity} m?/day`}<br />
+        {tile.facility.variant === "t" ? `${tile.facility.stored.toFixed(1)} / ${tile.facility.storageCapacity} m³ stored` : `${tile.facility.production} / ${tile.facility.capacity} m³/day`}<br />
         ${tile.facility.upkeep}/month. Bulldozing any footprint cell removes the whole facility for $5; pipes remain.</p>}
       {tileVariant && <p className="subtype-line">{tileVariant.label} · {tileVariant.detail}</p>}
       <p>{tile.water ? `Depth ${-tile.height} level${tile.height < -1 ? "s" : ""} below sea level` : `Elevation level ${tile.height}`}</p>
@@ -639,13 +685,7 @@ function App() {
     <div className="map-caption"><span className="compass">N ↑</span><span>NEW HARBOURSIDE<br /><small>{city?.size ?? 100} × {city?.size ?? 100} · COASTAL REGION</small></span></div>
     <footer className="bottom-bar panel">
       <div className="active-tool"><span className={`tool-icon ${active.id}`}>{active.icon}</span><div><strong>{active.label}{option ? ` · ${option.label}` : ""}</strong><p>{option ? `${option.detail}. ` : ""}{tool === "industrial" && choice.industrial === "landfill" || tool === "road" && ["h", "m", "x"].includes(choice.road ?? "") ? "" : active.hint}</p></div></div>
-      <div className="performance-metrics" aria-label="Live performance">
-        <span title="Rendered frames per second"><strong>{Math.round(performanceMetrics.fps)}</strong><small>FPS</small></span>
-        <span title="Authoritative simulation updates per second"><strong>{performanceMetrics.updatesPerSecond.toFixed(1)}</strong><small>UPS</small></span>
-        <span title="Time spent on the latest simulation update"><strong>{performanceMetrics.simulationMs.toFixed(1)}</strong><small>SIM ms</small></span>
-        <span title="Latest complete region response time"><strong>{Math.round(performanceMetrics.latencyMs)}</strong><small>PING ms</small></span>
-      </div>
-      <div className="time-controls"><span className="date">{date}<small>Day {city?.weather?.day ?? day} · {time(live.clock)}{city?.weather ? ` · ${city.weather.season} · ${city.weather.condition} (${city.weather.happiness > 0 ? "+" : ""}${city.weather.happiness} mood)` : ""}</small></span><div className="speed-buttons">
+      <div className="time-controls"><span className="date" title={weather && `Weather mood ${weather.happiness}`}>{date}<small>Day {weather?.day ?? day} · {time(live.clock)}{weather && ` · ${weather.season} · ${weather.condition}`}{weather?.wind && <span title="Direction smoke travels"> · Wind to {weather.wind.toward}</span>}</small></span><div className="speed-buttons">
         {SPEEDS.map(({ speed, label, title }) => <button key={speed} aria-label={title} title={title}
           style={speed === "day" ? { width: 58 } : undefined}
           aria-pressed={city?.speed === speed} className={city?.speed === speed ? "selected" : ""}

@@ -138,15 +138,15 @@ class BuildTests(unittest.TestCase):
         dump.kind = "landfill"
         city.recalculate()
         shop.workers = 12
-        city._advance_trash()
+        for city.tick in range(1, 13):
+            city._advance_trash()
         self.assertEqual((home.trash, shop.trash, dump.trash), (0, 0, 10))
         dump.trash = LANDFILL_CAPACITY - 2
-        shop.workers = 12
-        city._advance_trash()
+        for city.tick in range(13, 25):
+            city._advance_trash()
         self.assertEqual(dump.trash, LANDFILL_CAPACITY)
         self.assertGreater(home.trash + shop.trash, 0)
-        for _ in range(4):
-            shop.workers = 12
+        for city.tick in range(25, 61):
             city._advance_trash()
         self.assertLess(home.condition, 100)
         self.assertLess(shop.condition, 100)
@@ -163,6 +163,34 @@ class BuildTests(unittest.TestCase):
         self.assertGreater(city.at(51, 50).pollution, city.at(54, 50).pollution)
         self.assertGreater(city.at(54, 50).pollution, 0)
         self.assertEqual(city.at(55, 50).pollution, 0)
+
+    def test_winter_thaws_before_spring_and_wind_turns_over_several_days(self):
+        for seed in range(10):
+            for month in range(2, 11):
+                for day in range(30):
+                    self.assertEqual(weather(seed, month, day * 1440 + 720)["snow"], 0)
+        winds = [weather(42, 0, day * 1440)["wind"] for day in range(4)]
+        self.assertEqual(winds[0], winds[2])
+        self.assertNotEqual(winds[2], winds[3])
+
+    def test_wind_moves_stack_emissions_but_not_landfill_leakage(self):
+        for kind, variant in (("industrial", "m"), ("power", "c"), ("landfill", "")):
+            city = City(heights=(1,) * TILE_COUNT, starter=False)
+            source = city.at(50, 50)
+            source.kind, source.variant, source.level, source.trash = kind, variant, 1, 100
+            for sign in (-1, 1):
+                for tile in city.tiles:
+                    tile.pollution = 0.
+                climate = dict(rain=0, snow=0, wind=dict(x=sign, z=0))
+                with patch.object(City, "weather", return_value=climate):
+                    city._advance_pollution(POLLUTION_STEP_MINUTES)
+                down = city.at(50 + sign * 3, 50).pollution
+                up   = city.at(50 - sign * 3, 50).pollution
+                if kind == "landfill":
+                    self.assertEqual(down, up)
+                else:
+                    self.assertGreater(down, up * 2)
+                self.assertAlmostEqual(sum(t.pollution for t in city.tiles), city._emissions(source) / 4)
 
     def test_weather_follows_calendar_and_replays_from_save(self):
         winter = [weather(42, 0, day * 1440)["condition"] for day in range(30)]
@@ -615,6 +643,29 @@ class ApiTests(unittest.TestCase):
 
 
 class ClockTests(unittest.TestCase):
+    def test_fast_pollution_samples_each_front_independent_of_batch_size(self):
+        city = City(heights=(1,) * TILE_COUNT, starter=False)
+        source = city.at(50, 50)
+        source.kind, source.variant, source.level = "industrial", "m", 1
+        other = City.restore(city.save_data())
+        city.run(.8)
+        for _ in range(8):
+            other.run(.1)
+        self.assertGreater(city.at(53, 50).pollution, 0)
+        self.assertEqual([t.pollution for t in city.tiles], [t.pollution for t in other.tiles])
+
+    def test_calendar_survives_pause_save_and_speed_changes(self):
+        city = City()
+        city.run(1.1)
+        expected = city.weather()
+        for speed in (0, 3, 1, 0):
+            city.set_speed(speed)
+            city = City.restore(city.save_data())
+            self.assertEqual(city.weather(), expected)
+        city.set_speed("day")
+        self.assertEqual(city.weather()["day"], expected["day"])
+        City.restore(city.save_data())
+
     def test_day_mode_runs_one_day_per_minute_and_months_follow_the_calendar(self):
         city = City()
         city.set_speed("day")

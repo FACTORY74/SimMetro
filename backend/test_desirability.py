@@ -173,3 +173,40 @@ class DesirabilityTests(unittest.TestCase):
                 self.assertEqual(city.tick, other.tick)
                 self.assertEqual(city.desirability_state, other.desirability_state)
                 self.assertEqual(city.desirability_samples, other.desirability_samples)
+
+    def test_vacant_shop_recovers_after_long_water_outage(self):
+        city = self.city
+        city.at(23, 9).occupants = 48
+        city.build("commercial", [(24, 9)], "r")
+        city.build("remove_pipe", [(18, 10)])
+        shop = city.at(24, 9)
+        for _ in range(10):
+            city.advance()
+        self.assertEqual((shop.level, shop.condition), (0, 100))
+        shop.condition = 20  # A vacant site damaged under the old rules.
+        city.build("pipe", [(18, 10)])
+        for _ in range(24):
+            city.advance()
+            if shop.level:
+                break
+        self.assertEqual((shop.level, shop.condition), (1, 100))
+
+    def test_demand_has_spread_out_replayable_opportunities(self):
+        city = self.city
+        city.demand["residential"] = 56
+        months = set()
+        for tile in city.tiles[:1000]:
+            tile.kind, tile.level, tile.variant = "residential", 0, "h"
+            wait = city.growth_forecast(tile.z * SIZE + tile.x, tile)["months"]
+            self.assertTrue(1 <= wait <= 13)
+            months.add(wait)
+        self.assertGreater(len(months), 8)
+
+    def test_growth_report_distinguishes_cap_and_worker_shortfall(self):
+        city = self.city
+        self.assertEqual(city.desirability()["lots"][str(9*SIZE+23)]["growth"]["state"], "maximum")
+        city.build("commercial", [(24, 9)], "o")
+        city.at(23, 9).occupants = 2
+        city.recalculate()
+        growth = city.desirability()["lots"][str(9*SIZE+24)]["growth"]
+        self.assertEqual(growth, dict(state="workers", needed=2))

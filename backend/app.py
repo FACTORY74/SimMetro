@@ -210,7 +210,11 @@ async def view(request: Request,
             "updatesPerSecond": round(performance_status["updatesPerSecond"], 1),
             "simulationMs": round(performance_status["simulationMs"], 1),
         }
-        return {"state": _state(since, session), "region": view_data}
+        state_data = _state(since, session)
+        if "unchanged" in state_data:
+            # The calendar can move between tile revisions.
+            state_data["weather"] = city.weather()
+        return {"state": state_data, "region": view_data}
     return await sim_json(request, respond)
 
 

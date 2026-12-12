@@ -82,7 +82,7 @@ def evaluate(city, plan=None, *, monthly=False):
             continue
         installation = definition("power", source.subtype).get("installation")
         offset = (installation["width"] - 1) / 2 if installation and source.installation_part >= 0 else 0
-        land_impacts.append((source.x + offset, source.z + offset, impact))
+        land_impacts.append((source.x + offset, source.z + offset, source.subtype, impact))
     jobs, labor, vacant = {}, {}, {}
     district_of = {}
     for i, tile in enumerate(city.tiles):
@@ -94,9 +94,9 @@ def evaluate(city, plan=None, *, monthly=False):
                     if 0 <= a < size and 0 <= b < size and city._components[b*size+a] >= 0]
         district_of[i] = min(networks) if networks else None
         district = district_of[i]
-        if tile.kind == "residential":
+        if tile.kind == "residential" and tile.powered and tile.road_access:
             labor[district] = labor.get(district, 0) + tile.labor
-        elif tile.powered:
+        elif tile.kind != "residential" and tile.powered and tile.road_access:
             jobs[district] = jobs.get(district, 0) + tile.job_capacity
             vacant[district] = vacant.get(district, 0) + max(0, tile.job_capacity-tile.workers)
     trips = {}
@@ -153,11 +153,15 @@ def evaluate(city, plan=None, *, monthly=False):
             dict(label="Water reliability", points=0. if city.water_grace else round(-25*(1-water), 2),
                  detail=f"{water:.0%} served during last monthly sample" + (f"; {city.water_grace}-month migration grace" if city.water_grace else "")),
         ]
-        for ix, iz, impact in land_impacts:
+        for ix, iz, plant, impact in land_impacts:
             distance = math.hypot(tile.x - ix, tile.z - iz)
             affected = distance <= impact.get("radius", 0)
+            points = float(impact.get("points", 0) if affected else 0)
+            # Preserve the full nuisance near a coal station, then taper to its boundary.
+            if plant == "c" and affected and distance > 3:
+                points = round(points * ((impact["radius"] - distance) / (impact["radius"] - 3)) ** 2, 1)
             components.append(dict(label=impact.get("label", "Land-use impact"),
-                points=float(impact.get("points", 0) if affected else 0),
+                points=points,
                 detail=(f"Within {impact['radius']}-tile impact radius; source {distance:.1f} tiles away"
                         if affected else f"Outside {impact.get('radius', 0)}-tile impact radius")))
         for variant, service in SERVICES.items():
@@ -189,6 +193,8 @@ def evaluate(city, plan=None, *, monthly=False):
                             demand=city.demand[tile.kind], blockers=blockers,
                             eligible=not blockers, declining=score < DECLINE_SCORE and poor >= 3,
                             updatedMonth=city.tick if monthly else prior["month"] if prior else None)
+        if not monthly and not blockers:
+            rows[str(i)]["growth"] = city.growth_forecast(i, tile)
     return dict(version=VERSION, growthThreshold=GROWTH_SCORE, declineThreshold=DECLINE_SCORE,
                 recoveryThreshold=RECOVERY_SCORE, smoothing=SMOOTHING, lots=rows)
 

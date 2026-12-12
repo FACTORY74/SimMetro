@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ADVISERS, adviserReports, type AdviserId } from "./advisers";
-import { tileAdvice } from "./desirabilityAdvice";
+import { planningDiagnosis, tileAdvice } from "./desirabilityAdvice";
 import type { CityState, Tile } from "./types";
 
 interface Speech { headline: string; detail: string; actions: { action: string; reason: string }[] }
@@ -9,12 +9,7 @@ function tileSpeech(id: AdviserId, tile: Tile, city: CityState): Speech {
   if (id === "planning") {
     const desirability = tile.desirability;
     if (!desirability) return { headline: "This tile is not zoned for development", detail: "There is no location-suitability assessment here yet. Zone the land if you want a development report.", actions: [] };
-    const gap = Math.max(0, 50 - desirability.target);
-    return {
-      headline: gap ? `${desirability.profile.replaceAll("_", " ")} development is blocked here` : "This location is eligible for development",
-      detail: gap ? `Current conditions are ${gap.toFixed(1)} points short of the growth threshold. City-wide demand is ${Math.round(desirability.demand)}, but demand cannot override this local score.` : "The local threshold is met. Demand, staffing and the monthly development roll determine what happens next.",
-      actions: tileAdvice(desirability, tile),
-    };
+    return { ...planningDiagnosis(desirability, tile), actions: tileAdvice(desirability, tile) };
   }
   if (id === "finance") {
     const developed = tile.level > 0;
@@ -54,7 +49,7 @@ export function TileInspectorDialog({ tile, city, metrics, onClose }: { tile: Ti
       <aside className="tile-adviser-list" aria-label="Advisers">{ADVISERS.map(row => <button key={row.id} className={selected === row.id ? "selected" : ""} onClick={() => setSelected(row.id)}>
         <img src={row.image} alt="" /><span><strong>{row.name}</strong><small>{row.role}</small></span>
       </button>)}</aside>
-      <div className="tile-adviser-conversation">
+      <div className="tile-adviser-conversation" key={`${tile.x},${tile.z}:${selected}:${scope}`}>
         <div className="advice-scope"><button className={scope === "tile" ? "selected" : ""} onClick={() => setScope("tile")}>This tile</button><button className={scope === "city" ? "selected" : ""} onClick={() => setScope("city")}>General advice</button></div>
         <div className="conversation-speaker"><div className="large-adviser-portrait"><img src={adviser.image} alt={`${adviser.name}, ${adviser.role} adviser`} /></div><span><strong>{adviser.name}</strong><small>{adviser.role}</small></span></div>
         <div className="conversation-bubble"><div className="adviser-kicker">{scope === "tile" ? `TILE ${tile.x}, ${tile.z}` : "CITY REPORT"}</div><h4>{speech.headline}</h4><p>{speech.detail}</p>

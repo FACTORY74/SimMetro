@@ -3,7 +3,7 @@ import { subtype, type Tile, type Zone } from "./types.ts";
 export interface BuildingPart {
   x: number; z: number; bottom: number;
   width: number; depth: number; height: number; color: string;
-  shape?: "cylinder";
+  shape?: "cylinder" | "roofX" | "roofZ";
 }
 /**
  * Who is behind a pane, which decides when it lights up. Boarded-up panes never do.
@@ -204,7 +204,7 @@ interface Facade {
   roomWidth?: number;
 }
 
-export function buildingModel(tile: Tile, seed: number): BuildingModel | null {
+export function buildingModel(tile: Tile, seed: number, close = true): BuildingModel | null {
   const kind = tile.kind;
   if (kind === "landfill") {
     const fill = Math.min(1, (tile.trash ?? 0) / 300);
@@ -369,6 +369,14 @@ export function buildingModel(tile: Tile, seed: number): BuildingModel | null {
   const jut = (b: Block, face: number, along: number, bottom: number, width: number, depth: number, height: number, color: string) => {
     const at = onFace(b, face, along, depth / 2);
     add(at.x, at.z, bottom, face % 2 ? depth : width, face % 2 ? width : depth, height, color);
+    if (close && color === SHUTTER && face === 2) {
+      // Sectional loading door, lintel and two painted safety posts.
+      for (let slat = 1; slat < 4; slat++)
+        add(at.x, at.z + .005, bottom + slat * height / 4, width, .006, .008, DARK);
+      add(at.x, at.z + .012, bottom + height, width + .024, .032, .014, STEEL);
+      for (const side of [-1, 1])
+        add(at.x + side * width * .54, at.z + .027, bottom, .016, .016, .064, "#e2b13c");
+    }
   };
   /** Punched windows, one row per storey, with optional balconies and a front door. */
   const facade = (b: Block, o: Facade) => {
@@ -380,7 +388,17 @@ export function buildingModel(tile: Tile, seed: number): BuildingModel | null {
         for (let c = 0; c < columns; c++) {
           const at = ((c + .5) / columns - .5) * along * .9, id = room(floor, face, Math.floor(c / (o.roomWidth ?? 2)));
           if (f === 0 && face === o.door && c === columns >> 1) {
-            jut(b, face, at, floor, .075, .008, Math.min(.17, o.storey * .78), DOOR);
+            const lintel = Math.min(.17, o.storey * .78);
+            jut(b, face, at, floor,          .075, .008, lintel, DOOR);
+            jut(b, face, at, floor + lintel, .135, .055, .012,   TRIM);
+            jut(b, face, at, floor,          .115, .04,  .013,   PAVING);
+            if (close && kind === "residential") {
+              for (const side of [-1, 1]) {
+                const post = onFace(b, face, at + side * .055, .042);
+                add(post.x, post.z, floor, .012, .012, lintel, TRIM);
+              }
+              jut(b, face, at, floor + lintel * .54, .044, .012, .052, "#435866");
+            }
           } else if (f > 0 && o.balcony?.(face, c, columns)) {
             const tall = o.storey * .62;
             pane(b, face, at, floor + .016 + tall / 2, .07, tall, o.use, id);
@@ -401,6 +419,10 @@ export function buildingModel(tile: Tile, seed: number): BuildingModel | null {
     const floors = Math.max(1, Math.floor((b.h + .005) / storey));
     for (const face of faces) {
       const along = span(b, face), columns = Math.max(2, Math.round(along / .1)), w = along / columns;
+      if (close && floors >= 3) {
+        for (let c = 1; c < columns; c += 2)
+          jut(b, face, c * w - along / 2, b.bottom, .011, .024, b.h, STEEL);
+      }
       for (let f = 0; f < floors; f++) {
         const floor = b.bottom + f * storey;
         for (let c = 0; c < columns; c++)
@@ -413,14 +435,37 @@ export function buildingModel(tile: Tile, seed: number): BuildingModel | null {
     const along = span(b, face), columns = Math.max(1, Math.round(along / .2)), w = along / columns;
     for (let c = 0; c < columns; c++)
       pane(b, face, (c + .5) * w - along / 2, b.bottom + .03 + height / 2, w - .035, height, "shop", room(b.bottom, face, c));
-    if (cover) jut(b, face, 0, b.bottom + height + .04, along * .94, .07, .016, cover);
+    if (cover) {
+      jut(b, face, 0, b.bottom + height + .04, along * .94, .07, .016, cover);
+      if (close) {
+        for (let stripe = -2; stripe <= 2; stripe++)
+          jut(b, face, stripe * along * .18, b.bottom + height + .038, along * .074, .071, .02, TRIM);
+      }
+    }
   };
-  /** A pitched roof, stepped in three courses up to the ridge. */
+  /** A single pitched roof instance. Fascia, ridge caps and roof lights are close-up details. */
   const roof = (b: Block, ridgeAlongX = true, color = roofColor) => {
-    let y = b.bottom + b.h;
-    for (const [k, t] of [[1, .06], [.66, .06], [.32, .05]] as const) {
-      add(b.x, b.z, y, ridgeAlongX ? b.w + .04 : (b.w + .04) * k, ridgeAlongX ? (b.d + .04) * k : b.d + .04, t, color);
-      y += t;
+    const bottom = b.bottom + b.h;
+    const width  = b.w + .04, depth = b.d + .04;
+    const height = variation & 0x2000 ? .19 : .15;
+    const y      = bottom + height;
+    parts.push({ x: b.x, z: b.z, bottom, width, depth, height, color, shape: ridgeAlongX ? "roofX" : "roofZ" });
+    if (close) {
+      add(b.x, b.z, bottom - .014, width, depth, .014, TRIM);
+      add(b.x, b.z, y - .009, ridgeAlongX ? width * .74 : .024, ridgeAlongX ? .024 : depth * .74, .018, color);
+      if (b.w >= .46 && b.d >= .35 && (variation & 0x1000)) {
+        const x = b.x - (ridgeAlongX ? .09 : width * .24);
+        const z = b.z + (ridgeAlongX ? depth * .24 : .09);
+        add(x, z, bottom + height * .21, .11, .11, height * .56, accent);
+        add(x, z, bottom + height * .77, .13, .13, .014, color);
+        add(x - (ridgeAlongX ? 0 : .056), z + (ridgeAlongX ? .056 : 0), bottom + height * .44,
+          ridgeAlongX ? .067 : .006, ridgeAlongX ? .006 : .067, .043, "#435866");
+      }
+    }
+    if (kind === "residential" && b.w > .36 && b.d > .32 && (variation & 0x800)) {
+      const x = b.x + b.w * .23, z = b.z - b.d * .2;
+      add(x, z, y - .14, .062, .07, .21, BRICK);
+      add(x, z, y + .07, .078, .085, .018, TRIM);
     }
   };
   const parapet = (b: Block, color = TRIM) => add(b.x, b.z, b.bottom + b.h, b.w + .02, b.d + .02, .03, color);
@@ -913,6 +958,24 @@ export function buildingModel(tile: Tile, seed: number): BuildingModel | null {
         add(-.34, .2, 0, .14, .07, .08, "#c9372c");
       }
     }
+  } else if (level >= 3 && (kind === "residential" || kind === "commercial") && (variation >>> 19) % 4 === 0) {
+    // Offset terraces keep a broad silhouette even after distant LODs strip the railings.
+    const flats = kind === "residential";
+    name = flats ? "Garden terraces" : "Cascade offices";
+    const base = block(0, 0, .82, .76, 0, .24, accent);
+    if (flats) homes(base, { storey: .24, door: 2 });
+    else shopfront(base, 2, .16, awning);
+    const height = level === 3 ? .4 : .8;
+    for (let step = 0; step < 3; step++) {
+      const tier = block(-.055 * step, -.05 * step, .76 - .14 * step, .7 - .13 * step,
+                         .24 + step * height, height, step === 1 ? accent : wall);
+      if (flats) homes(tier, { storey: .2, balcony: face => face === 3 });
+      else curtain(tier, .2);
+      add(tier.x, tier.z, top(tier) - .012, tier.w + .028, tier.d + .028, .012, TRIM);
+      add(tier.x, tier.z + tier.d / 2 - .05, top(tier), tier.w * .85, .06, .039, GREEN);
+      jut(tier, 2, 0, top(tier), tier.w, .008, .052, RAIL);
+    }
+    add(-.18, -.16, .24 + height * 3, .19, .16, .1, PLANT);
   } else if (kind === "residential") {
     if (level === 1) {
       if (style === 0) {
@@ -1306,11 +1369,20 @@ export function buildingModel(tile: Tile, seed: number): BuildingModel | null {
     add(.3, .34, 0, .18, .16, .08, "#7b7160");
     add(-.31, .37, 0, .15, .12, .1, "#71685b");
   }
+  if (kind === "industrial" && sub === "m") {
+    for (const stack of chimneys) {
+      for (const drop of [.06, .15]) {
+        add(stack.x, stack.z, stack.top - drop, stack.width + .006, stack.width + .006, .035, TRIM);
+      }
+    }
+  }
   // Quarter turns diversify streetscapes without changing lot footprints.
   if ((variation >>> 8) % 2 && !(kind === "power" && (sub === "w" || sub === "c" && tile.installationPart === 0))) {
     for (const part of parts) {
       [part.x, part.z] = [-part.z, part.x];
       [part.width, part.depth] = [part.depth, part.width];
+      if (part.shape === "roofX") part.shape = "roofZ";
+      else if (part.shape === "roofZ") part.shape = "roofX";
     }
     for (const pane of windows) {
       [pane.x, pane.z] = [-pane.z, pane.x];

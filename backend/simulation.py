@@ -288,6 +288,8 @@ def _starter_layout():
         for x in (16, 24):
             yield x, z, "road", "", 0
     yield 29, 18, "power", "c", 0
+    for x in (29, 30, 31):
+        yield x, 21, "landfill", "", 0
     for x, zs, kind, variant in [
         (15, range(11, 20), "residential", "h"),
         (17, range(12, 20), "residential", "m"),
@@ -571,27 +573,32 @@ class City:
         if tile.kind == "landfill": return 30. * tile.trash / LANDFILL_CAPACITY
         return {"park": .02, "powerline": .01, "waterworks": .1, "service": .15}.get(tile.kind, 0.)
 
-    def _advance_pollution(self, minutes: float) -> bool:
+    def _advance_pollution(self, minutes: float, climate=None) -> bool:
         """Emit, diffuse and remove pollution without changing gameplay consumers yet."""
         days = minutes / DAY_MINUTES
-        climate = self.weather()
+        climate = self.weather() if climate is None else climate
         diffusion = POLLUTION_DIFFUSION * (1 + .25 * climate["rain"] - .2 * climate["snow"])
         weather_removal = .12 * climate["rain"] + .02 * climate["snow"]
         previous = [tile.pollution for tile in self.tiles]
+        wind = climate.get("wind", {"x": 0., "z": 0.})
         plume = [0.] * TILE_COUNT
         for source in self.tiles:
             coal = source.kind == "power" and source.subtype == "c"
             landfill = source.kind == "landfill" and source.trash > 0
-            if not (coal or landfill) or self._emissions(source) == 0:
+            factory = source.kind == "industrial" and source.subtype == "m" and source.level > 0
+            if not (coal or factory or landfill) or self._emissions(source) == 0:
                 continue
-            radius = COAL_PLUME_RADIUS if coal else LANDFILL_PLUME_RADIUS
-            share = COAL_PLUME_SHARE if coal else .7
+            radius = LANDFILL_PLUME_RADIUS if landfill else COAL_PLUME_RADIUS
+            share = COAL_PLUME_SHARE if coal else .55 if factory else .7
             weighted = []
             for z in range(max(0, source.z - radius), min(SIZE, source.z + radius + 1)):
                 for x in range(max(0, source.x - radius), min(SIZE, source.x + radius + 1)):
                     distance = math.hypot(x - source.x, z - source.z)
                     if 0 < distance <= radius:
-                        weighted.append((z * SIZE + x, 1 / (1 + distance) ** 2))
+                        # Bias stack emissions along the wind, retaining some turbulent spread.
+                        along = ((x - source.x) * wind["x"] + (z - source.z) * wind["z"]) / distance
+                        bias  = 1 if landfill else 1 + 1.25 * max(0., along) ** 4
+                        weighted.append((z * SIZE + x, bias / (1 + distance) ** 2))
             total = sum(weight for _, weight in weighted)
             for i, weight in weighted:
                 plume[i] += self._emissions(source) * days * share * weight / total
@@ -605,6 +612,8 @@ class City:
             emission = self._emissions(tile) * days
             if tile.kind == "power" and tile.subtype == "c":
                 emission *= 1 - COAL_PLUME_SHARE
+            elif tile.kind == "industrial" and tile.subtype == "m" and tile.level > 0:
+                emission *= .45
             elif tile.kind == "landfill":
                 emission *= .3
             value = min(100., max(0., mixed * retained + emission + plume[i]))
@@ -620,10 +629,14 @@ class City:
         dumps = [(tile, networks(i)) for i, tile in enumerate(self.tiles)
                  if tile.kind == "landfill" and tile.road_access and tile.trash < LANDFILL_CAPACITY]
         for i, tile in enumerate(self.tiles):
-            if tile.kind == "residential" and tile.residents:
-                tile.trash = min(1_000_000, tile.trash + max(1, tile.residents // 4))
-            elif tile.kind in BUSINESSES and tile.level and tile.workers:
-                tile.trash = min(1_000_000, tile.trash + max(1, tile.workers // 3))
+            # Annual waste per four residents or three employees. Stagger fractional
+            # loads by lot so a small household does not generate a whole unit monthly.
+            if tile.occupants or tile.workers:
+                people, divisor = (tile.residents, 48) if tile.residents else (tile.workers, 36)
+                phase = (i * 17 + self.tick * 13) % divisor
+                tile.trash = min(1_000_000, tile.trash + (people + phase) // divisor)
+            if tile.kind == "residential" and tile.level and not tile.trash and tile.powered and tile.road_access:
+                tile.condition = min(100, tile.condition + 4)
             if not tile.trash or tile.kind == "landfill":
                 continue
             if tile.road_access:
@@ -941,6 +954,43 @@ class City:
         self._changed(terrain=True)
         return cost
 
+    def growth_window(self, tile, month):
+        """Spread opportunities evenly through time without storing an RNG or queue.
+
+        A golden-ratio step avoids long losing streaks. Mix the starting phase
+        separately so adjacent lots do not all start construction together.
+        """
+        phase = (tile.x * 73856093 ^ tile.z * 19349663 ^ self.seed) & 0xffffffff
+        phase = ((phase ^ (phase >> 16)) * 0x85ebca6b) & 0xffffffff
+        step  = 0x9e3779b9
+        rate  = .0022 if tile.level == 0 else .0018
+        limit = self.demand[tile.kind] * rate * (1 << 32)
+        return ((phase + month * step) & 0xffffffff) < limit
+
+    def growth_status(self, i, tile):
+        """Additional gates after location eligibility, also shown by the inspector."""
+        if tile.rezone_kind:
+            return dict(state="rezoning", months=max(0, tile.rezone_due - self.tick))
+        if tile.level >= tile.max_level:
+            return dict(state="maximum")
+        if tile.kind in BUSINESSES:
+            if tile.level and tile.workers < tile.job_capacity * .8:
+                return dict(state="staff", needed=math.ceil(tile.job_capacity * .8) - tile.workers)
+            if tile.level and tile.condition < 60:
+                return dict(state="repairs")
+            available = self._labor_surplus.get(self._districts.get(i), 0)
+            if available < tile.jobs_per_level:
+                return dict(state="workers", needed=tile.jobs_per_level - available)
+        return dict(state="ready")
+
+    def growth_forecast(self, i, tile):
+        status = self.growth_status(i, tile)
+        if status["state"] == "ready":
+            # Report the next opportunity only, conditional on unchanged demand.
+            status["months"] = next((m for m in range(1, 25)
+                                     if self.growth_window(tile, self.tick + m)), None)
+        return status
+
     def advance(self):
         self.tick += 1
         if self.tick % 3 == 0:
@@ -949,12 +999,15 @@ class City:
         for i, tile in enumerate(self.tiles):
             if tile.kind not in ZONES:
                 continue
+            if not tile.level:
+                # Vacant sites have no structure to damage or repair (including old saves).
+                tile.condition = 100
             if self.water_network.supplied(i):
                 self.water_shortages.pop(i, None)
             else:
                 months = min(120, self.water_shortages.get(i, 0) + 1)
                 self.water_shortages[i] = months
-                if months >= 3:
+                if months >= 3 and tile.level:
                     if tile.kind == "residential":
                         tile.occupants = max(0, tile.occupants - max(1, tile.occupants // 10))
                     else:
@@ -974,25 +1027,22 @@ class City:
                     tile.occupants = max(0, tile.occupants - max(1, tile.occupants // 20))
                 elif tile.level:
                     tile.condition = max(0, tile.condition - 4)
-        # Stable integer noise makes saves replayable without serializing RNG state.
-        for tile in self.tiles:
-            if tile.kind not in ZONES or tile.rezone_kind or not tile.powered or not tile.road_access or not suitability[str(tile.z * SIZE + tile.x)]["eligible"]:
+        # Open sites get first claim on spare workers before existing employers expand.
+        # Sort by a rotating tie-breaker instead of always favouring north-west lots.
+        candidates = []
+        for key, row in suitability.items():
+            i = int(key)
+            tile = self.tiles[i]
+            if row["eligible"] and tile.level < tile.max_level and self.growth_window(tile, self.tick):
+                candidates.append(i)
+        candidates.sort(key=lambda i: (bool(self.tiles[i].level), self._tree_hash(i, self.tick, self.seed)))
+        for i in candidates:
+            tile = self.tiles[i]
+            if self.growth_status(i, tile)["state"] != "ready":
                 continue
+            tile.level += 1
             if tile.kind in BUSINESSES:
-                district = self._districts[tile.z * SIZE + tile.x]
-                needed = tile.jobs_per_level
-                if (self._labor_surplus.get(district, 0) < needed or
-                        tile.condition < 60 or
-                        (tile.level and tile.workers < tile.job_capacity * .8)):
-                    continue
-            else:
-                district = None
-            chance = ((tile.x * 73856093 ^ tile.z * 19349663 ^
-                       self.tick * 83492791 ^ self.seed) & 0xFFFFFFFF) % 100
-            if tile.level < tile.max_level and chance < self.demand[tile.kind] * .18:
-                tile.level += 1
-                if district is not None:
-                    self._labor_surplus[district] -= needed
+                self._labor_surplus[self._districts[i]] -= tile.jobs_per_level
         for tile in self.tiles:
             if tile.kind != "residential" or not tile.powered or not tile.road_access or not self.water_network.supplied(tile.z * SIZE + tile.x) or tile.occupants >= tile.level * tile.residents_per_level:
                 continue
@@ -1039,7 +1089,8 @@ class City:
         elapsed = seconds * CLOCK_MINUTES_PER_SECOND
         self.clock += elapsed
         self._power_accumulator += elapsed
-        self._pollution_accumulator += elapsed
+        if self.speed == "day":
+            self._pollution_accumulator += elapsed
         changed = False
         stepped = False
         while self._power_accumulator >= STEP_MINUTES - 1e-9:
@@ -1058,9 +1109,20 @@ class City:
         if changed:
             self.recalculate(refresh_power=False)
         pollution_changed = False
+        if self.speed != "day":
+            # One bounded dispersion pass per three-day front in fast-forward.
+            # Sample its midpoint even when one server update crosses several fronts.
+            front_seconds = FAST_MONTH_SECONDS / (10 * self.speed)
+            first = int((self._fast_seconds + 1e-9) / front_seconds)
+            stop  = int((self._fast_seconds + seconds + 1e-9) / front_seconds)
+            for front in range(first, stop):
+                climate = weather(self.seed, self.tick, (front + .5) * 3 * DAY_MINUTES)
+                pollution_changed |= self._advance_pollution(POLLUTION_STEP_MINUTES, climate)
         while self._pollution_accumulator >= POLLUTION_STEP_MINUTES - 1e-9:
             self._pollution_accumulator = max(0., self._pollution_accumulator - POLLUTION_STEP_MINUTES)
-            pollution_changed |= self._advance_pollution(POLLUTION_STEP_MINUTES)
+            sample = self.clock - self._pollution_accumulator
+            climate = weather(self.seed, self.tick, sample)
+            pollution_changed |= self._advance_pollution(POLLUTION_STEP_MINUTES, climate)
         if pollution_changed:
             stepped = True
         if stepped:
@@ -1082,8 +1144,17 @@ class City:
     def set_speed(self, speed):
         if speed not in SPEEDS:
             raise ValueError("Unknown speed.")
+        # Preserve the calendar through pause and fast speed changes. Day mode
+        # rejoins the calendar at the same hour, keeping power dispatch in sync.
+        fraction = self._calendar_clock() / MONTH_MINUTES
+        if speed == "day" and self.speed != "day":
+            shift = (min(29, int(fraction * 30 + 1e-10)) - int(self.clock // DAY_MINUTES)) * DAY_MINUTES
+            self.clock += shift
+            self.power_clock += shift
+            if self.power_clock < 0:
+                self.power_clock += MONTH_MINUTES
         self.speed = speed
-        self._fast_seconds = 0.0
+        self._fast_seconds = 0. if speed == "day" else fraction * FAST_MONTH_SECONDS / (speed or 1)
         self.revision += 1
 
     def traffic(self) -> TrafficPlan:
@@ -1148,11 +1219,13 @@ class City:
         # The clock moves continuously, so it is never served from the cache.
         return {**self._snapshot, "clock": round(self.clock, 2), "weather": self.weather()}
 
+    def _calendar_clock(self):
+        if self.speed == "day":
+            return self.clock
+        return self._fast_seconds * (self.speed or 1) / FAST_MONTH_SECONDS * MONTH_MINUTES
+
     def weather(self):
-        clock = self.clock
-        if self.speed in (1, 3):
-            clock = self._fast_seconds / (FAST_MONTH_SECONDS / self.speed) * MONTH_MINUTES
-        return weather(self.seed, self.tick, clock)
+        return weather(self.seed, self.tick, self._calendar_clock())
 
     def _build_snapshot(self):
         tiles = self.tiles

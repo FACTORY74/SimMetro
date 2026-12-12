@@ -16,6 +16,7 @@ export const ADVISERS: Adviser[] = [
 export function adviserReports(city: CityState): Record<AdviserId, AdviserReport> {
   const lots = Object.values(city.desirability?.lots ?? {});
   const unsuitable = lots.filter(lot => lot.score < 50).length, declining = lots.filter(lot => lot.declining).length;
+  const blocked = lots.filter(lot => !lot.eligible).length;
   const net = city.income - city.expenses;
   const pollution = city.tiles.reduce((sum, tile) => sum + tile.pollution, 0) / Math.max(1, city.tiles.length);
   const polluted = city.tiles.filter(tile => tile.pollution >= 20).length;
@@ -25,9 +26,9 @@ export function adviserReports(city: CityState): Record<AdviserId, AdviserReport
   const remaining = landfill.reduce((sum, tile) => sum + Math.max(0, 300 - (tile.trash ?? 0)), 0);
   return {
     planning: {
-      headline: declining ? `${declining} neighbourhoods are declining` : unsuitable ? `${unsuitable} zoned lots need attention` : "Development locations look healthy",
-      detail: declining ? "Inspect the lowest-scoring lots first. Essential services and large land-use penalties should be resolved before adding more zoning." : unsuitable ? "Demand alone cannot develop unsuitable land. Use the desirability map and inspect individual blockers." : "Serviced land is locally eligible; new development now depends on demand and monthly growth rolls.",
-      metric: `${unsuitable} below 50`, tone: declining ? "urgent" : unsuitable ? "watch" : "good", overlay: "desirability",
+      headline: declining ? `${declining} lots are declining` : blocked ? `${blocked} zoned lots need attention` : lots.length ? "Development locations look healthy" : "Start a neighbourhood",
+      detail: declining ? "Inspect the lowest-scoring lots first. Essential services and large land-use penalties should be resolved before adding more zoning." : blocked ? "Inspect individual lots for missing services or low suitability. Demand alone cannot overcome these blockers." : lots.length ? "Serviced land is locally eligible; new development also depends on demand, staffing and monthly growth rolls." : "Zone land beside a road, then connect power and water to support development.",
+      metric: `${unsuitable} below 50`, tone: declining ? "urgent" : blocked ? "watch" : "good", overlay: "desirability",
     },
     finance: {
       headline: net < 0 ? "The monthly budget is in deficit" : "The monthly budget is sustainable",
@@ -40,7 +41,7 @@ export function adviserReports(city: CityState): Record<AdviserId, AdviserReport
       metric: trash ? `${trash.toLocaleString()} backlog · ${remaining.toLocaleString()} capacity` : `${pollution.toFixed(1)} avg · ${trees.toLocaleString()} trees`, tone: trash ? "urgent" : polluted > 30 ? "urgent" : polluted ? "watch" : "good", overlay: trash ? "trash" : "pollution",
     },
     industry: {
-      headline: city.congested ? `${city.congested} road tiles are congested` : city.vacancies > city.workforce ? "Employers need a larger workforce" : "Industry and transport are moving",
+      headline: city.congested ? `${city.congested} road tiles are congested` : city.vacancies ? "Employers have vacant jobs" : "Industry and transport are moving",
       detail: city.congested ? "Inspect the traffic layer for overloaded corridors before adding more jobs to the same road network." : city.vacancies ? "Add occupied homes to employer road networks and keep commutes practical." : "Current networks are carrying workers and freight without recorded congestion.",
       metric: `${Math.round(city.demand.industrial)} demand · ${city.avgCommute.toFixed(1)} min`, tone: city.congested ? "urgent" : city.vacancies ? "watch" : "good", overlay: "traffic",
     },

@@ -389,7 +389,7 @@ charge/discharge rates and cannot create energy. Electrical time follows the
 visible day at all calendar speeds, with five-minute dispatch steps; pause
 freezes it. Stored energy persists through save/load.
 
-Open **Power grid & graphs** at the top of the dashboard for live demand,
+Open **Power grid & graphs** under **Services** for live demand,
 generation by source, shortages and storage; a 24-hour demand/generation
 projection; half-hour meter readings over the last 48 hours; and monthly
 city-wide average/peak demand versus road-served nameplate capacity. The daily
@@ -482,7 +482,20 @@ for development runs.
 
 ### Light, weather and nature
 
-These are purely visual and run in the browser; they don't change the simulation.
+Weather fronts last two days and blend into one another. Snow falls only in
+December, January and February. The last winter front thaws before March.
+The wind label shows where smoke travels. Wind holds for two days, then
+turns over the third. Coal plants and manufacturing send more pollution
+downwind, while landfill leakage spreads equally in all directions. Day
+mode updates pollution every six hours. Fast-forward samples each three-day
+wind front once, so it approximates the detailed simulation.
+
+Use **City**, **Advisers**, **Services** and **Region** to open individual
+reports. Select the active report again to close it. Performance readings
+and autoplay are under **Region**. Bulldoze is on the main tool rail.
+
+
+The browser renders the following visual effects.
 
 - **Sun and shadows.** The sun rises due east at 06:00, stands 45° above the
   southern horizon at noon and sets due west at 18:00. Buildings, trees and

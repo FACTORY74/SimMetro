@@ -94,3 +94,99 @@
 /* Optional world-space outlines for the streamed simulation districts. */
 .layer-toggle { display: flex; align-items: center; gap: .45rem; margin-top: .65rem; font-size: .78rem; }
 .layer-toggle input { accent-color: #d6b85b; }
+
+/* Keep the inspector focused on the diagnosis and its next steps. */
+.large-adviser-portrait{width:88px;height:88px;flex-basis:88px;border-radius:50%}
+.conversation-speaker{margin-bottom:14px}
+.dashboard-disclosure>summary{cursor:pointer;color:#d7e7db;font-size:11px;font-weight:700;letter-spacing:.04em}
+.dashboard-disclosure[open]>summary{margin-bottom:12px}
+@media(max-width:760px){.large-adviser-portrait{width:64px;height:64px;flex-basis:64px}}
+
+/* Compact construction rail and on-demand district reports */
+.app { --edge: 12px; --rail: 148px; --top: 68px; }
+.topbar { height: 56px; padding: 0 16px; gap: 22px; }
+.brand { min-width: 0; gap: 9px; }
+.brand-mark { width: 33px; height: 34px; font-size: 22px; }
+.brand h1 { font-size: 20px; letter-spacing: 1px; }
+.brand p, .city-name small, .tool-label small, .tool-panel > .section-label, .map-caption { display: none; }
+.city-name { font-size: 13px; }
+.top-stat strong { font-size: 18px; }
+.top-stat span { font-size: 8px; margin-bottom: 1px; }
+.save-open { margin-left: 0; padding: 7px 14px; }
+.tool-panel, .tool-subpanel, .dashboard { top: var(--top); max-height: calc(100dvh - 166px); }
+.tool-panel { left: var(--edge); width: var(--rail); padding: 6px; }
+.tools { gap: 2px; }
+.tool { padding: 4px; gap: 8px; }
+.tool-icon { width: 26px; height: 26px; font-size: 14px; }
+.tool-label { font-size: 12px; }
+.tool-subpanel { left: calc(var(--edge) + var(--rail) + 8px); width: min(245px, 100vw - var(--rail) - 32px); }
+.dashboard { right: var(--edge); width: min(272px, 100vw - var(--rail) - 34px); padding: 0; gap: 6px; display: flex; flex-direction: column; overflow: hidden; }
+.dashboard .report-switch { display: flex; padding: 4px; gap: 2px; }
+.report-switch button { flex: 1; background: transparent; border: 0; font-size: 11px; padding: 8px 4px; }
+.report-switch button[aria-pressed=true] { background: #bedaa5; color: #18342e; }
+.report-body { overflow-y: auto; scrollbar-width: thin; display: grid; gap: 6px; }
+.dashboard .panel:not(.report-switch) { padding: 12px !important; }
+.dashboard .map-layers { order: -1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; }
+.dashboard .panel.map-layers { padding: 6px 9px !important; }
+.map-layers select { padding: 5px; min-width: 0; }
+.layer-toggle { margin: 0; font-size: 10px; gap: 2px; }
+.layer-help { grid-column: 1/-1; margin: 0; font-size: 11px; }
+.report-body .budget-row { display: flex; font-size: 11px; }
+.report-body .performance-metrics { position: static; margin: 0; padding: 10px; gap: 8px; border-radius: 8px; background: #14252a; }
+.report-body .performance-metrics strong { font-size: 11px; }
+.adviser-board-speech p, .adviser-board-speech > strong { font-size: 11px; }
+.bottom-bar { left: var(--edge); right: var(--edge); bottom: 26px; min-height: 52px; padding: 8px 12px; gap: 12px; }
+.active-tool { gap: 8px; min-width: 0; }
+.active-tool p { margin-top: 2px; font-size: 10px; }
+.time-controls { gap: 10px; }
+.date { text-align: right; }
+.date small { letter-spacing: 0; }
+.navigation-hint { bottom: 6px; left: 18px; right: 18px; }
+.inspect-dialog { top: var(--top); left: calc(var(--rail) + 22px); min-width: 0; width: min(580px, 100vw - var(--rail) - 34px); height: min(510px, 100dvh - 170px); }
+@media(max-width: 940px) {
+  .app { --rail: 48px; --edge: 8px; }
+  .tool-label, .tool kbd, .menu-chevron, .active-tool p { display: none; }
+  .dashboard { width: min(250px, 100vw - 76px); }
+  .topbar { gap: 12px; padding: 0 10px; }
+  .app:has(.tool-subpanel, .inspect-dialog) .dashboard { display: none; }
+}
+@media(max-width: 760px) {
+  .bottom-bar { bottom: 7px; padding: 7px; }
+  .time-controls { flex: 1; flex-direction: row; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
+  .date, .date small { text-align: left; font-size: 10px; }
+  .active-tool, .navigation-hint { display: none; }
+  .brand h1 { font-size: 16px; }
+  .report-switch button { font-size: 10px; }
+  .inspect-dialog { left: 8px; width: calc(100vw - 16px); }
+}
+
+.demand .layer-help { margin: 12px 0 8px; font-size: 11px; }
+.demand .meter { height: 7px; }
+.demand-legend { grid-column: 1 / -1; padding: 3px 2px; font-size: 11px; }
+.demand-legend div { display: grid; grid-template-columns: 74px 1fr 24px; align-items: center; gap: 6px; text-transform: capitalize; }
+.demand-legend div + div { margin-top: 5px; }
+.demand-legend i { height: 7px; border-radius: 3px; }
+.demand-legend strong { text-align: right; font-variant-numeric: tabular-nums; }
+.demand-legend p { color: #aec4b7; line-height: 1.4; margin: 7px 0 0; }
+
+/* Match the scroll thumb to the sage selection borders, including native dialogs. */
+.app, .app * { scrollbar-width: thin; scrollbar-color: #70978b #162c30; }
+.app :is(.panel, .report-body, .tile-adviser-conversation, .inspect-metrics):hover {
+  scrollbar-color: #95b8a5 #162c30;
+}
+.app ::-webkit-scrollbar { width: 8px; height: 8px; }
+.app ::-webkit-scrollbar-track, .app ::-webkit-scrollbar-corner { background: #162c30; }
+.app ::-webkit-scrollbar-thumb { background: #70978b; border: 2px solid #162c30; border-radius: 8px; }
+.app ::-webkit-scrollbar-thumb:hover { background: #95b8a5; }
+.tile-adviser-list { overflow-y: auto; min-height: 0; }
+.tile-adviser-conversation, .inspect-metrics { scrollbar-gutter: stable; }
+.conversation-speaker { align-items: center; }
+.conversation-speaker small { margin-bottom: 0; }
+.conversation-bubble { margin-left: 12px; }
+.adviser-roster img { width: 45px; height: 45px; max-width: 100%; aspect-ratio: 1; }
+.adviser-board-report { grid-template-columns: 58px 1fr; }
+.adviser-board-heading img { width: 56px; height: 56px; }
+@media (min-width: 761px) {
+  .tile-adviser-list button { grid-template-columns: 52px 1fr; gap: 6px; padding: 6px 4px; }
+  .tile-adviser-list img { width: 52px; height: 52px; }
+}
