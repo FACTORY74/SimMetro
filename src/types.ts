@@ -23,6 +23,7 @@ export interface Tile extends Cell {
   /** Number of pollution-removing trees rooted on this square. */
   trees: number;
   trash?: number;
+  wasteProcessed?: number;
   rezoneKind?: Zone | undefined;
   rezoneVariant?: string | undefined;
   rezoneDue?: number | undefined;
@@ -38,7 +39,7 @@ export interface Tile extends Cell {
 }
 export interface PowerSummary {
   demand: number; generation: number; served: number; unserved: number;
-  charging: number; discharging: number; solar: number; wind: number;
+  charging: number; discharging: number; solar: number; wind: number; waste: number;
   coal: number; nuclear: number; capacity: number;
   storage: number; storageCapacity: number; grids: number; energizedGrids: number; windFactor: number;
 }
@@ -142,7 +143,7 @@ export interface RawCityState extends Omit<CitySummary, "trafficRevision" | "roa
   power_wind: number;
   power_lines: [number, number][];
   tiles: { height: number[]; kind: string; variant: string; level: string; powered: string; connected: string;
-    workers: number[]; residents: number[]; condition: number[]; traffic: number[]; pollution?: number[]; trees?: number[]; trash?: number[];
+    workers: number[]; residents: number[]; condition: number[]; traffic: number[]; pollution?: number[]; trees?: number[]; trash?: number[]; waste_processed?: number[];
     rezone_kind?: string; rezone_variant?: string; rezone_due?: number[];
     power_demand: number[]; power_supply: number[]; power_grid: number[]; battery_charge: number[]; installation_part?: number[] };
 }
@@ -183,6 +184,7 @@ export function decodeState(raw: RawCityState): CityState {
       pollution: tiles.pollution?.[i] ?? 0,
       trees: tiles.trees?.[i] ?? 0,
       trash: tiles.trash?.[i] ?? 0,
+      wasteProcessed: tiles.waste_processed?.[i] ?? 0,
       rezoneKind: tiles.rezone_kind?.[i] && tiles.rezone_kind[i] !== "." ? kindByCode[tiles.rezone_kind[i]!] as Zone : undefined,
       rezoneVariant: tiles.rezone_variant?.[i]?.replace(".", "") || undefined,
       rezoneDue: tiles.rezone_due?.[i] || undefined,
@@ -243,6 +245,7 @@ export const variants: Partial<Record<Kind | "terrain", Variant[]>> = {
     { id: "p", label: "Police station", detail: "10-tile coverage · strongest for commerce · $90/month", cost: 900 },
     { id: "e", label: "School", detail: "10-tile catchment · strongest for homes · $100/month", cost: 1000 },
     { id: "w", label: "Forester", detail: "8-tile planting radius · gradually grows woodland · $35/month", cost: 500 },
+    { id: "r", label: "Recycling centre", detail: "Processes up to 80 trash/month · needs road and 8 kW · $55/month", cost: 850 },
   ],
   waterworks: [
     { id: "p", label: "Groundwater pump", detail: "2 x 1 footprint / 1,200 m3 per day / 12 kW / $60 per month", cost: 1000 },
@@ -279,6 +282,7 @@ export const variants: Partial<Record<Kind | "terrain", Variant[]>> = {
     { id: "n", label: "Nuclear", detail: "4,000 kW steady output, $450/month", cost: 4000 },
     { id: "w", label: "Wind", detail: "120 kW rated, variable day and night, $25/month", cost: 450 },
     { id: "b", label: "Battery", detail: "1,200 kWh storage, 200 kW charge/discharge, $15/month", cost: 700 },
+    { id: "i", label: "Waste-to-energy", detail: "Burns up to 120 trash/month · up to 300 kW · $120/month", cost: 1400 },
   ],
 };
 export const defaultVariant: Partial<Record<Kind | "terrain", string>> = { terrain: "raise", service: "f", waterworks: "p", road: "r", residential: "h", commercial: "r", industrial: "m", power: "c" };

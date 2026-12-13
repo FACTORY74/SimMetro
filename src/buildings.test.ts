@@ -33,6 +33,15 @@ test("landfill piles grow as their finite storage fills", () => {
   assert.ok(full.parts.some(part => part.height > .4));
 });
 
+test("waste facilities have recognisable distinct models", () => {
+  const recycling = buildingModel(tile("service", 0, 3, 3, "r"), 42)!;
+  const incinerator = buildingModel(tile("power", 0, 3, 3, "i"), 42)!;
+  assert.equal(recycling.name, "Recycling centre");
+  assert.ok(recycling.parts.length > 5);
+  assert.equal(incinerator.name, "Waste-to-energy plant");
+  assert.ok(incinerator.windows.length > 0 && incinerator.chimneys.length === 1);
+});
+
 test("offices are lit through the working day and shops until the evening", () => {
   const office = (minute: number) => Array.from({ length: 4000 }, (_, id) => windowLit(id, 5, minute, "work")).filter(Boolean).length / 4000;
   const shop = (minute: number) => Array.from({ length: 4000 }, (_, id) => windowLit(id, 5, minute, "shop")).filter(Boolean).length / 4000;
@@ -94,6 +103,23 @@ test("homes have windows on every wall, towers have balconies, and factories hav
   }
   const office = buildingModel(tile("commercial", 3, 4, 7, "o"), 42)!;
   assert.ok(office.windows.some(w => w.use === "work") && office.windows.some(w => w.use === "shop"), office.name);
+});
+
+test("residential pitched roofs have varied, warm tile colors", () => {
+  const colors = new Set<string>();
+  for (let x = 0; x < 40; x++) {
+    const roofs = buildingModel(tile("residential", 1, x, 7), 42)!.parts
+      .filter(part => part.shape === "roofX" || part.shape === "roofZ");
+    assert.ok(roofs.length > 0);
+    for (const roof of roofs) {
+      colors.add(roof.color);
+      const red = parseInt(roof.color.slice(1, 3), 16);
+      const green = parseInt(roof.color.slice(3, 5), 16);
+      const blue = parseInt(roof.color.slice(5, 7), 16);
+      assert.ok(red > green && green > blue && red - blue >= 35, `${roof.color} is a warm tile color`);
+    }
+  }
+  assert.ok(colors.size >= 4, "roofs vary between homes");
 });
 
 test("building LODs remove facade detail while retaining structural silhouettes", () => {

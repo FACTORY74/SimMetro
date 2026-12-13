@@ -144,6 +144,8 @@ def prepare_save(data):
                 warnings.append(f"{label}: missing trees; woodland will be regenerated")
         if version >= 15:
             missing(state, "trash", [0] * TILE_COUNT, label)
+        if version >= 16:
+            missing(state, "waste_processed", [], label)
         if version == SAVE_VERSION:
             missing(state, "fast_seconds", 0., label)
 

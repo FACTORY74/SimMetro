@@ -540,7 +540,7 @@ class World:
                     city = self.cities.get(key)
                     lots = [[t.x, t.z, t.kind, t.variant, t.level, t.condition, t.workers,
                              t.powered, t.connected, t.residents, t.installation_part,
-                             t.rezone_kind, t.rezone_variant, t.rezone_due, t.trash]
+                             t.rezone_kind, t.rezone_variant, t.rezone_due, t.trash, t.waste_processed]
                             for t in city.tiles if t.kind != "empty"] if city else []
                     # Rendering data does not allocate simulations for pristine neighbours.
                     detail = dict(seed=self.seed, desirability=city.desirability() if city else None, water=city.water_network.data() if city else None,

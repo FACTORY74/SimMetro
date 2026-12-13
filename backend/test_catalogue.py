@@ -11,7 +11,8 @@ from backend.simulation import City, SIZE
 class BuildingCatalogueTests(unittest.TestCase):
     def test_every_definition_has_a_unique_kind_and_variant(self):
         rows = definitions()
-        self.assertEqual(len(rows), 19)
+        self.assertIn(("service", "r"), rows)
+        self.assertIn(("power", "i"), rows)
         self.assertEqual(len({row["id"] for row in rows.values()}), len(rows))
 
     def test_zone_limits_and_jobs_are_loaded_from_json(self):

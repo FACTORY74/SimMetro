@@ -1251,10 +1251,10 @@ export class CityWorld {
     });
     const showsRadius = (tile: Tile) => {
       const selected = this.tool === "inspect" && this.selectedCell?.x === tile.x && this.selectedCell?.z === tile.z;
-      if (selected) return tile.kind === "service" || tile.kind === "park" || tile.kind === "landfill" || tile.kind === "power" && ["c", "n"].includes(tile.variant);
+      if (selected) return tile.kind === "service" && tile.variant !== "r" || tile.kind === "park" || tile.kind === "landfill" || tile.kind === "power" && ["c", "n"].includes(tile.variant);
       if (tile.kind === "service" && tile.variant === "w") return this.overlay === "pollution";
       if (tile.kind === "landfill") return this.overlay === "pollution";
-      return this.overlay === "desirability" && (tile.kind === "service" || tile.kind === "park" ||
+      return this.overlay === "desirability" && (tile.kind === "service" && tile.variant !== "r" || tile.kind === "park" ||
         tile.kind === "power" && ["c", "n"].includes(tile.variant) && (tile.installationPart ?? -1) === 0);
     };
     this.serviceRings = this.ensure(this.serviceRings, Math.max(1, city.tiles.filter(showsRadius).length));
@@ -1368,6 +1368,7 @@ export class CityWorld {
         }
         for (const stack of model.chimneys) {
           if (!stack.always && !(tile.kind === "industrial" && tile.workers > 0)) continue;
+          if (tile.kind === "power" && tile.variant === "i" && (!tile.connected || !tile.wasteProcessed)) continue;
           if (tile.kind === "power" && (tile.variant === "" || tile.variant === "c" || tile.variant === "n") && !tile.powered) continue;
           const r = hash(tile.x, tile.z, 9);
           this.chimneys.push({ x: cx + stack.x, y: base + stack.top, z: cz + stack.z, width: stack.width, steam: !!stack.steam,
@@ -1715,13 +1716,18 @@ export class CityWorld {
         if (!tile) continue;
         const terraform = this.tool === "raise" || this.tool === "lower" || this.tool === "level";
         const isEntrance = entrance === cell;
+        const zoningTool = this.tool === "residential" || this.tool === "commercial" || this.tool === "industrial";
+        const reservedZone = tile.kind === "residential" || tile.kind === "commercial" || tile.kind === "industrial";
+        const reservesSurface = !zoningTool && this.tool !== "bulldoze" && this.tool !== "inspect" &&
+          this.tool !== "pipe" && this.tool !== "remove_pipe";
         const highwayBlocked = this.tool === "road" && ["h", "m", "x"].includes(this.roadVariant) &&
           tile.kind !== "empty" && tile.kind !== "road" && !(tile.kind === "residential" || tile.kind === "commercial" || tile.kind === "industrial") ||
           this.tool === "road" && ["h", "m", "x"].includes(this.roadVariant) && tile.level > 0 && tile.kind !== "road";
         const blocked = tile.water && !terraform && this.tool !== "inspect" || highwayBlocked ||
+          reservedZone && tile.level === 0 && reservesSurface && !isEntrance ||
           this.tool === "road" && ["h", "m", "x"].includes(this.roadVariant) && invalidFacility ||
           (this.tool === "waterworks" && !isEntrance || this.tool === "power" && ["c", "n"].includes(this.powerVariant)) && invalidFacility;
-        this.color.set(isEntrance ? (tile.kind === "road" ? "#8af595" : "#f0dc80") : blocked ? "#e0523d" : previewColors[this.tool] ?? colors[this.tool as keyof typeof colors] ?? "#ffffff");
+        this.color.set(blocked ? "#e0523d" : isEntrance ? (tile.kind === "road" ? "#8af595" : "#f0dc80") : previewColors[this.tool] ?? colors[this.tool as keyof typeof colors] ?? "#ffffff");
         // Tall enough to stay visible above the uphill edge of a sloped tile.
         this.dummy.position.set(cell.x + .5, surfaceY(tile.height) + .08, cell.z + .5);
         this.dummy.scale.set(this.tool === "inspect" ? 1.02 : .94, LEVEL_HEIGHT + .1, this.tool === "inspect" ? 1.02 : .94);

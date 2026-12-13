@@ -16,12 +16,13 @@ from backend.power import LINE_SPAN, PLANTS, STEP_MINUTES, PowerGrid
 from backend.terrain import SIZE, MIN_HEIGHT, MAX_HEIGHT, GENERATOR_VERSION, PERLIN_GENERATORS, world_heights
 from backend.catalogue import definitions
 from backend.weather import weather
+from backend.waste import INCINERATOR_CAPACITY, RECYCLING_CAPACITY
 
 
 TILE_COUNT = SIZE * SIZE
 ORIGIN = 20  # Offset of the starter-town layout within a district.
 MAX_TERRAFORM_TILES = 4000
-SAVE_VERSION = 15
+SAVE_VERSION = 16
 LANDFILL_CAPACITY = 300
 LANDFILL_PLUME_RADIUS = 4
 POLLUTION_STEP_MINUTES = 360
@@ -41,8 +42,8 @@ VARIANTS = {
     "residential": "hml",   # high, medium and low density
     "commercial": "roe",    # retail, office, entertainment
     "industrial": "mtf",    # manufacturing, high tech, farming
-    "power": "csnwb",       # coal, solar, nuclear, wind, battery
-    "service": "fpew",      # fire, police, education, forester
+    "power": "csnwbi",      # coal, solar, nuclear, wind, battery, waste
+    "service": "fpewr",     # fire, police, education, forester, recycling
 }
 # Highest development level and jobs per level, keyed by kind initial + variant.
 _BUILDINGS = definitions()
@@ -111,6 +112,7 @@ class Tile:
     pollution: float = 0.0
     trees: int = 0
     trash: int = 0
+    waste_processed: int = 0
     variant: str = ""
     facility_id: int = 0
     facility_root: bool = False
@@ -569,6 +571,8 @@ class City:
         if tile.kind == "industrial": return {"m": 16., "t": 1., "f": .35}.get(tile.subtype, 2.) * level
         if tile.kind == "power":
             if tile.installation_part > 0 and not tile.facility_root: return 0.
+            if tile.subtype == "i":
+                return 80. * tile.waste_processed / INCINERATOR_CAPACITY if tile.road_access else 0.
             return {"c": 240., "n": .6, "s": .08, "w": .04, "b": .08}.get(tile.subtype, .2)
         if tile.kind == "landfill": return 30. * tile.trash / LANDFILL_CAPACITY
         return {"park": .02, "powerline": .01, "waterworks": .1, "service": .15}.get(tile.kind, 0.)
@@ -583,7 +587,7 @@ class City:
         wind = climate.get("wind", {"x": 0., "z": 0.})
         plume = [0.] * TILE_COUNT
         for source in self.tiles:
-            coal = source.kind == "power" and source.subtype == "c"
+            coal = source.kind == "power" and source.subtype in ("c", "i")
             landfill = source.kind == "landfill" and source.trash > 0
             factory = source.kind == "industrial" and source.subtype == "m" and source.level > 0
             if not (coal or factory or landfill) or self._emissions(source) == 0:
@@ -610,7 +614,7 @@ class City:
             retained = math.exp(-days * (BACKGROUND_POLLUTION_REMOVAL + weather_removal +
                                          tile.trees * TREE_POLLUTION_REMOVAL))
             emission = self._emissions(tile) * days
-            if tile.kind == "power" and tile.subtype == "c":
+            if tile.kind == "power" and tile.subtype in ("c", "i"):
                 emission *= 1 - COAL_PLUME_SHARE
             elif tile.kind == "industrial" and tile.subtype == "m" and tile.level > 0:
                 emission *= .45
@@ -626,8 +630,17 @@ class City:
         def networks(i):
             return {self._components[j] for j in self._traffic_adj[i] if self._components[j] >= 0}
 
-        dumps = [(tile, networks(i)) for i, tile in enumerate(self.tiles)
-                 if tile.kind == "landfill" and tile.road_access and tile.trash < LANDFILL_CAPACITY]
+        processors = []
+        for i, tile in enumerate(self.tiles):
+            tile.waste_processed = 0
+            if tile.road_access and tile.kind == "service" and tile.subtype == "r" and tile.powered:
+                processors.append((0, tile, networks(i), RECYCLING_CAPACITY))
+            elif tile.road_access and tile.kind == "power" and tile.subtype == "i":
+                processors.append((1, tile, networks(i), INCINERATOR_CAPACITY))
+            elif tile.road_access and tile.kind == "landfill" and tile.trash < LANDFILL_CAPACITY:
+                processors.append((2, tile, networks(i), LANDFILL_CAPACITY - tile.trash))
+        processors.sort(key=lambda row: row[0])
+        remaining = [capacity for _, _, _, capacity in processors]
         for i, tile in enumerate(self.tiles):
             # Annual waste per four residents or three employees. Stagger fractional
             # loads by lot so a small household does not generate a whole unit monthly.
@@ -641,11 +654,15 @@ class City:
                 continue
             if tile.road_access:
                 source_networks = networks(i)
-                for dump, dump_networks in dumps:
-                    if not source_networks.intersection(dump_networks):
+                for n, (priority, processor, processor_networks, _) in enumerate(processors):
+                    if not remaining[n] or not source_networks.intersection(processor_networks):
                         continue
-                    moved = min(tile.trash, LANDFILL_CAPACITY - dump.trash)
-                    dump.trash += moved
+                    moved = min(tile.trash, remaining[n])
+                    remaining[n] -= moved
+                    if priority == 2:
+                        processor.trash += moved
+                    else:
+                        processor.waste_processed += moved
                     tile.trash -= moved
                     if not tile.trash:
                         break
@@ -708,7 +725,7 @@ class City:
             if not (0 <= x < SIZE and 0 <= z < SIZE):
                 raise ValueError("The highway footprint extends outside the city.")
             tile = self.at(x, z)
-            if tile.water or tile.kind not in {"empty", "road"} and not (tile.kind in ZONES and tile.level == 0):
+            if tile.water or tile.kind not in {"empty", "road"}:
                 raise ValueError("Highways need clear, dry ground across their full footprint.")
             if kind in {"b", "g"} and tile.kind == "road" and tile.variant in {"h", "v", "x", "j", "c", "m"}:
                 del layout[x, z]  # Keep lanes where corridors overlap.
@@ -804,6 +821,7 @@ class City:
                     t = self.at(x, z)
                     t.kind, t.variant, t.level, t.workers, t.occupants = "empty", "", 0, 0, 0
                     t.condition, t.facility_id, t.facility_root = 100, 0, False
+                    t.waste_processed = 0
                     self.water_shortages.pop(z * SIZE + x, None)
                     self.desirability_state.pop(z * SIZE + x, None)
                     self.desirability_samples.pop(z * SIZE + x, None)
@@ -823,6 +841,8 @@ class City:
                 if tool in ZONES or tool == "landfill":
                     continue
                 raise ValueError("Cannot build on water. Raise the terrain first.")
+            if tile.kind in ZONES and not tile.level and tool not in ZONES and tool != "bulldoze":
+                raise ValueError("Undeveloped zoning is reserved; bulldoze it before building here.")
             if (tool in ZONES or tool == "landfill") and tile.kind not in ZONES and tile.kind != "empty":
                 continue
             if tool == "landfill" and tile.kind in ZONES:
@@ -838,8 +858,6 @@ class City:
                 continue
             elif tool in ZONES and tile.kind in ZONES:
                 targets.append(tile)
-            elif tool == "road" and tile.kind in ZONES and not tile.level:
-                targets.append(tile)    # Reserved but undeveloped land is clear for a road.
             elif tile.kind == tool and (tool == "road" or tool in ZONES and not tile.level):
                 targets.append(tile)
             elif tile.kind != "empty":
@@ -865,6 +883,7 @@ class City:
             tile.workers = 0
             tile.occupants = 0
             tile.trash = 0
+            tile.waste_processed = 0
             tile.rezone_kind, tile.rezone_variant, tile.rezone_due = "", "", 0
             self.water_shortages.pop(tile.z * SIZE + tile.x, None)
             self.desirability_state.pop(tile.z * SIZE + tile.x, None)
@@ -1267,6 +1286,7 @@ class City:
                 "pollution": [round(t.pollution, 2) for t in tiles],
                 "trees": [t.trees for t in tiles],
                 "trash": [t.trash for t in tiles],
+                "waste_processed": [t.waste_processed for t in tiles],
                 "rezone_kind": "".join(CODES[t.rezone_kind] if t.rezone_kind else "." for t in tiles),
                 "rezone_variant": "".join(t.rezone_variant or "." for t in tiles),
                 "rezone_due": [t.rezone_due for t in tiles],
@@ -1286,6 +1306,7 @@ class City:
                 "pollution": [t.pollution for t in self.tiles],
                 "trees": [t.trees for t in self.tiles],
                 "trash": [t.trash for t in self.tiles],
+                "waste_processed": [[i, t.waste_processed] for i, t in enumerate(self.tiles) if t.waste_processed],
                 "rezoning": [[i, t.rezone_kind, t.rezone_variant, t.rezone_due] for i, t in enumerate(self.tiles) if t.rezone_kind],
                 "pollution_accumulator": self._pollution_accumulator,
                 "heights": [t.height for t in self.tiles],
@@ -1314,7 +1335,7 @@ class City:
         if data.get("version") == 1:
             raise ValueError("This save is from the earlier 40 × 40 map and is not compatible "
                              "with the 100 x 100 district map.")
-        if data.get("version") not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, SAVE_VERSION):
+        if data.get("version") not in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, SAVE_VERSION):
             raise ValueError("Unsupported save format.")
         if isinstance(data.get("heights"), list) and len(data["heights"]) == 200 * 200:
             data = expand_legacy_map(data)
@@ -1401,6 +1422,21 @@ class City:
             if kind == "landfill" and trash[i] > LANDFILL_CAPACITY:
                 raise ValueError("Landfill exceeds capacity.")
             tile.trash = trash[i]
+        waste_processed = data.get("waste_processed") if data["version"] >= 16 else []
+        if not isinstance(waste_processed, list):
+            raise ValueError("Invalid saved waste processing state.")
+        seen_waste = set()
+        for row in waste_processed:
+            if (not isinstance(row, list) or len(row) != 2 or type(row[0]) is not int or
+                    not 0 <= row[0] < TILE_COUNT or row[0] in seen_waste or type(row[1]) is not int):
+                raise ValueError("Invalid saved waste processing state.")
+            tile = city.tiles[row[0]]
+            capacity = (INCINERATOR_CAPACITY if tile.kind == "power" and tile.subtype == "i" else
+                        RECYCLING_CAPACITY if tile.kind == "service" and tile.subtype == "r" else 0)
+            if not 1 <= row[1] <= capacity:
+                raise ValueError("Invalid saved waste processing tile.")
+            seen_waste.add(row[0])
+            tile.waste_processed = row[1]
         roots = data.get("power_installations", [])
         if not isinstance(roots, list) or any(type(i) is not int or not 0 <= i < TILE_COUNT for i in roots):
             raise ValueError("Invalid power installations.")
@@ -1490,6 +1526,8 @@ class City:
                 raise ValueError("Invalid saved battery storage.")
             city.battery_storage = {int(i): float(v) for i, v in storage.items()}
             power_history = data.get("power_history")
+            if isinstance(power_history, list) and data["version"] < 16:
+                power_history = [{**p, "waste": 0.} if isinstance(p, dict) else p for p in power_history]
             fields = {*city.grid.summary, "time"}
             if (not isinstance(power_history, list) or len(power_history) > 96 or
                     any(not isinstance(p, dict) or set(p) != fields or

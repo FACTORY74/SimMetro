@@ -154,6 +154,72 @@ class BuildTests(unittest.TestCase):
         self.assertEqual((restored.at(50, 49).trash, restored.at(52, 49).trash, restored.at(54, 49).trash),
                          (home.trash, shop.trash, dump.trash))
 
+    def test_waste_facilities_process_before_landfill_and_power_tracks_fuel(self):
+        city = City(heights=(1,) * TILE_COUNT, starter=False)
+        city.money = 100_000
+        city.clock = city.power_clock = 720
+        city.build("road", [(x, 40) for x in range(20, 30)])
+        city.build("residential", [(20, 39)])
+        city.build("service", [(22, 39)], "r")
+        city.build("power", [(24, 39)], "i")
+        city.build("power", [(26, 39)], "s")
+        city.build("landfill", [(28, 39)])
+        source, recycler, plant, dump = (city.at(x, 39) for x in (20, 22, 24, 28))
+        self.assertTrue(recycler.powered)
+        self.assertEqual(city.grid.outputs[39 * SIZE + 24], 0)
+        source.trash = 350
+        city._advance_trash()
+        city.recalculate()
+        self.assertEqual((source.trash, recycler.waste_processed, plant.waste_processed, dump.trash),
+                         (0, 80, 120, 150))
+        self.assertEqual(city.grid.outputs[39 * SIZE + 24], 300)
+        self.assertEqual(city.grid.summary["waste"], 300)
+        self.assertEqual(city.grid.daily_profile(city.power_clock)[24]["generation"], 480)
+        self.assertGreater(city._emissions(plant), 0)
+        restored = City.restore(city.save_data())
+        self.assertEqual(restored.at(24, 39).waste_processed, 120)
+        self.assertEqual(restored.grid.outputs[39 * SIZE + 24], 300)
+
+        city._advance_trash()
+        city.recalculate()
+        self.assertEqual(plant.waste_processed, 0)
+        self.assertEqual(city.grid.outputs[39 * SIZE + 24], 0)
+        self.assertEqual(city._emissions(plant), 0)
+        self.assertEqual(dump.trash, 150)
+
+    def test_waste_processing_requires_access_and_recycling_needs_power(self):
+        city = City(heights=(1,) * TILE_COUNT, starter=False)
+        city.build("road", [(x, 40) for x in range(20, 24)])
+        city.build("residential", [(20, 39)])
+        city.build("service", [(22, 39)], "r")
+        city.build("power", [(30, 39)], "i")
+        source, recycler, plant = (city.at(x, 39) for x in (20, 22, 30))
+        source.trash = 40
+        city._advance_trash()
+        self.assertFalse(recycler.powered)
+        self.assertFalse(plant.road_access)
+        self.assertEqual((source.trash, recycler.waste_processed, plant.waste_processed), (40, 0, 0))
+        city.build("road", [(x, 40) for x in range(24, 31)])
+        city._advance_trash()
+        city.recalculate()
+        self.assertEqual((source.trash, plant.waste_processed), (0, 40))
+        self.assertEqual(city.grid.outputs[39 * SIZE + 30], 100)
+
+    def test_waste_processing_save_rejects_invalid_entries_and_migrates_old_saves(self):
+        city = City(heights=(1,) * TILE_COUNT, starter=False)
+        city.build("power", [(30, 39)], "i")
+        saved = city.save_data()
+        saved["waste_processed"] = [[39 * SIZE + 30, 121]]
+        with self.assertRaisesRegex(ValueError, "waste processing"):
+            City.restore(saved)
+        saved["version"] = 15
+        saved.pop("waste_processed")
+        for sample in saved["power_history"]:
+            sample.pop("waste")
+        restored = City.restore(saved)
+        self.assertEqual(restored.at(30, 39).waste_processed, 0)
+        self.assertEqual(restored.power_history[0]["waste"], 0)
+
     def test_landfill_leaks_pollution_within_its_radius(self):
         city = City(heights=(1,) * TILE_COUNT, starter=False)
         dump = city.at(50, 50)
@@ -356,15 +422,17 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(cost, 16)
         self.assertEqual(city.money, money - 16)
 
-    def test_roads_and_new_zone_rules_replace_undeveloped_zones(self):
+    def test_roads_preserve_undeveloped_zones_and_zoning_can_be_repainted(self):
         city = City()
         road_cell = (ORIGIN + 40, ORIGIN + 8)
         rezone_cell = (ORIGIN + 41, ORIGIN + 8)
         developed_cell = (ORIGIN + 42, ORIGIN + 8)
         city.build("residential", [road_cell, rezone_cell, developed_cell], "l")
 
-        city.build("road", [road_cell], "r")
-        self.assertEqual((city.at(*road_cell).kind, city.at(*road_cell).variant), ("road", "r"))
+        with self.assertRaisesRegex(ValueError, "zoning is reserved"):
+            city.build("road", [road_cell], "r")
+        self.assertEqual((city.at(*road_cell).kind, city.at(*road_cell).variant, city.at(*road_cell).level),
+                         ("residential", "l", 0))
 
         city.build("commercial", [rezone_cell], "o")
         self.assertEqual((city.at(*rezone_cell).kind, city.at(*rezone_cell).variant, city.at(*rezone_cell).level),
@@ -382,6 +450,38 @@ class BuildTests(unittest.TestCase):
             city.advance()
         self.assertEqual((city.at(*developed_cell).kind, city.at(*developed_cell).variant), ("industrial", "m"))
         self.assertEqual(city.at(*developed_cell).rezone_kind, "")
+
+    def test_other_construction_cannot_replace_undeveloped_zoning(self):
+        city = City(heights=(1,) * TILE_COUNT, starter=False)
+        cell = (40, 40)
+        city.build("residential", [cell], "l")
+        reserved = city.at(*cell)
+        original = (reserved.kind, reserved.variant, reserved.level)
+        open_cell = (39, 40)
+        money = city.money
+        with self.assertRaisesRegex(ValueError, "zoning is reserved"):
+            city.build("road", [open_cell, cell], "r")
+        self.assertEqual(city.at(*open_cell).kind, "empty")
+        self.assertEqual(city.money, money)
+
+        for tool, variant in (("park", ""), ("service", "f"), ("powerline", ""), ("landfill", "")):
+            with self.subTest(tool=tool), self.assertRaisesRegex(ValueError, "zoning is reserved"):
+                city.build(tool, [cell], variant)
+            self.assertEqual((reserved.kind, reserved.variant, reserved.level), original)
+
+        city.build("bulldoze", [cell])
+        self.assertEqual((reserved.kind, reserved.variant, reserved.level), ("empty", "", 0))
+
+    def test_highways_cannot_replace_undeveloped_zoning(self):
+        city = City(heights=(1,) * TILE_COUNT, starter=False)
+        cell = (30, 40)
+        city.build("residential", [cell], "l")
+        money = city.money
+        with self.assertRaisesRegex(ValueError, "Highways need clear"):
+            city.build("road", [(x, 40) for x in range(25, 36)], "h")
+        self.assertEqual((city.at(*cell).kind, city.at(*cell).variant, city.at(*cell).level),
+                         ("residential", "l", 0))
+        self.assertEqual(city.money, money)
 
     def test_rezoning_a_developed_block_is_staggered_and_can_be_changed_again(self):
         city = City(heights=(1,) * TILE_COUNT, starter=False)

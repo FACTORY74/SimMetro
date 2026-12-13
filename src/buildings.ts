@@ -182,7 +182,7 @@ const NX = [0, 1, 0, -1], NZ = [-1, 0, 1, 0];
 const TRIM = "#ebe7de", RAIL = "#f6f4ee", GREEN = "#6f9a5a", HEDGE = "#4e7a45", PAVING = "#aaa79f";
 const DARK = "#55595d", DOOR = "#6e5646", SHUTTER = "#8f9396", PLANT = "#9ea3a6", BRICK = "#947462";
 const SKYLIGHT = "#9fc3cf", STEEL = "#c9cdd2";
-const ROOF_COLORS = ["#896754", "#6f5a4e", "#8a4f3f", "#6a6d70"];
+const ROOF_COLORS = ["#b45f43", "#934a39", "#c27a4d", "#8b5844", "#a46d52", "#7d4a3e"];
 const AWNINGS = ["#b18455", "#638e78", "#b65c4f", "#4f6f9a", "#c9a34a"];
 const SIGNS = ["#c9372c", "#2f6fb0", "#e2b13c", "#3f8f5a", "#7a4f9a"];
 const PAINT = ["#d84a3a", "#f2f0e8", "#3d6fb6", "#2f3438", "#e2b13c", "#7d8b92"];
@@ -289,6 +289,18 @@ export function buildingModel(tile: Tile, seed: number, close = true): BuildingM
     const parts: BuildingPart[] = [];
     const add = (x: number, z: number, bottom: number, width: number, depth: number, height: number, color: string) =>
       parts.push({ x, z, bottom, width, depth, height, color });
+    if (variant === "r") {
+      add(0, 0, 0, .92, .86, .06, "#969e95");
+      add(-.05, -.12, .06, .76, .52, .4, "#b8c5b7");
+      add(-.05, -.12, .46, .8, .56, .06, "#568b6a");
+      add(-.05, .15, .1, .32, .025, .24, "#667a75");
+      add(-.05, .17, .36, .44, .03, .06, "#3b8659");
+      for (const [x, color] of [[-.3, "#4e8d6a"], [0, "#467caa"], [.3, "#b9a45a"]] as const) {
+        add(x, .32, .06, .2, .18, .16, color);
+        add(x, .32, .22, .21, .19, .025, "#dce2d8");
+      }
+      return { name: "Recycling centre", parts, windows: [], chimneys: [] };
+    }
     if (variant === "w") {
       add(0, 0, 0, .82, .72, .08, "#8c927a");
       add(0, .08, .08, .58, .45, .36, "#9b7954");
@@ -500,7 +512,18 @@ export function buildingModel(tile: Tile, seed: number, close = true): BuildingM
       add(x, z, .665, .024, .024, .028, "#d0cec1");
     add(0, 0, .69, .03, .03, .02, "#d0cec1");
   } else if (kind === "power") {
-    if (sub === "s") {
+    if (sub === "i") {
+      name = "Waste-to-energy plant";
+      add(0, 0, 0, .94, .9, .06, "#898f88");
+      const hall = block(-.12, -.08, .68, .68, .06, .55, "#b7c1bc");
+      work(hall, { storey: .27, faces: [0, 1, 3], spacing: .14 });
+      jut(hall, 2, -.12, .06, .28, .012, .32, SHUTTER);
+      add(-.12, -.08, .61, .7, .7, .06, "#638278");
+      add(.34, -.22, .06, .16, .16, .9, "#9fa9a4");
+      add(.34, -.22, .96, .19, .19, .04, "#d5d9d3");
+      add(.29, .3, .06, .24, .24, .24, "#577c67");
+      chimneys.push({ x: .34, z: -.22, top: 1, width: .15, always: true });
+    } else if (sub === "s") {
       name = "Solar farm";
       for (let row = 0; row < 6; row++) {
         const z = -.38 + row * .14;

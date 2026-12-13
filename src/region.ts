@@ -6,7 +6,7 @@ import { attachDesirability, type DesirabilityData, attachWater, type WaterData,
 
 export interface DistrictDetail {
   seed: number; heights: number[]; terrainRevision: number; stamp: string;
-  lots: [number, number, Kind, string, number, number, number, boolean, boolean, number, number?, string?, string?, number?, number?][];
+  lots: [number, number, Kind, string, number, number, number, boolean, boolean, number, number?, string?, string?, number?, number?, number?][];
   pollution?: number[] | null;
   trees?: number[] | null;
   trash?: number[] | null;
@@ -36,9 +36,9 @@ export function detailedCity(tile: RegionTile, focus: CityState): CityState {
     powerDemand: 0, powerSupply: 0, installationPart: -1,
     powerGrid: null, batteryCharge: 0,
   }));
-  for (const [x, z, kind, variant, level, condition, workers, powered, connected, residents, installationPart, rezoneKind, rezoneVariant, rezoneDue, trash] of data.lots)
+  for (const [x, z, kind, variant, level, condition, workers, powered, connected, residents, installationPart, rezoneKind, rezoneVariant, rezoneDue, trash, wasteProcessed] of data.lots)
     Object.assign(tiles[z * focus.size + x]!, { kind, variant, level, condition, workers, powered, connected, residents, installationPart,
-      rezoneKind: rezoneKind || undefined, rezoneVariant: rezoneVariant || undefined, rezoneDue: rezoneDue || undefined, trash: trash ?? 0 });
+      rezoneKind: rezoneKind || undefined, rezoneVariant: rezoneVariant || undefined, rezoneDue: rezoneDue || undefined, trash: trash ?? 0, wasteProcessed: wasteProcessed ?? 0 });
   return { ...focus, desirability: data.desirability, water: data.water, district: [tile.x, tile.z], seed: data.seed, tiles: attachDesirability(attachWater(tiles, focus.size, data.water), data.desirability),
     terrainRevision: data.terrainRevision, terrainEdges: data.edges ?? null, powerLines: data.powerLines, trafficRevision: -1 };
 }

@@ -74,6 +74,7 @@ export function PowerReport({ onClose }: { onClose: () => void }) {
       <div className="power-source-list">
         <span>Coal {value(s.coal)} kW</span><span>Nuclear {value(s.nuclear)} kW</span>
         <span>Solar {value(s.solar)} kW</span><span>Wind {value(s.wind)} kW</span>
+        <span>Waste-to-energy {value(s.waste ?? 0)} kW</span>
         <span>Battery charging {value(s.charging)} kW</span><span>Battery supplying {value(s.discharging)} kW</span>
       </div>
       <p className="muted">{s.energizedGrids} of {s.grids} electrical islands energized. Each island must meet its own demand;

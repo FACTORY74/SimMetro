@@ -369,6 +369,7 @@ still carry the connection and can be inspected or bulldozed.
 | Nuclear | 4,000 kW, constant | $4,000 | $450 |
 | Wind | 120 kW rated; weather-dependent day and night | $450 | $25 |
 | Battery | 1,200 kWh; 200 kW charge/discharge | $700 | $15 |
+| Waste-to-energy | Up to 300 kW, based on the previous month's waste | $1,400 | $120 |
 
 Facilities require an adjacent road to operate. Separate
 electrical islands balance independently: spare supply on a disconnected network
@@ -396,6 +397,19 @@ city-wide average/peak demand versus road-served nameplate capacity. The daily
 projection excludes storage dispatch and outages. Graphs include numeric data
 tables. Inspect lots for their grid ID, demand, output and stored energy.
 The power map layer shows actual service, not just proximity to a plant.
+
+### Waste and recycling
+
+Homes and businesses generate trash monthly. On each connected road network,
+powered recycling centres process up to 80 units per month each, followed by
+waste-to-energy plants at up to 120 units each, then landfill tiles with up
+to 300 units of storage each. Remaining trash accumulates and damages buildings.
+Each recycling centre costs $850, uses 8 kW and costs $55 per month.
+Each waste-to-energy plant costs $1,400 and $120 per month; it needs road access
+but can start without another power source. Its output for the next month is
+proportional to the trash burned, up to 300 kW, and it emits air pollution.
+Neither facility removes waste already stored in landfills. Inspect a facility
+to see its last monthly throughput; processing and generation survive saves.
 
 ### Water and underground infrastructure
 
@@ -472,9 +486,9 @@ region panel. Rotating autosaves are bounded recovery points, not permanent
 archives: make a named manual save for a milestone. Restarting still opens the
 demonstration region until you load a save.
 
-Region wrapper version 1 now contains district save version 8, including pipe
+Region wrapper version 1 contains district save version 16, including pipe
 layers, facility footprints/rotation, stored water, shortage duration and grace,
-as well as desirability/reliability history, occupancy, power and previous simulation state. Versions 2-7 migrate;
+as well as desirability/reliability history, occupancy, power, waste processing and previous simulation state. Versions 2-15 migrate;
 the old 40 x 40 format remains unsupported. Existing single-tile power plants
 keep their original schema. The save belongs to the server, not the browser;
 this is a local single-user app. `KSC_SAVE_DIR` can select an isolated save folder

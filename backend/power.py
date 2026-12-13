@@ -7,6 +7,7 @@ not the independently accelerated monthly economy.
 from backend.facilities import FACILITIES
 from backend.services import SERVICES
 from backend.catalogue import definition, definitions
+from backend.waste import INCINERATOR_CAPACITY
 from dataclasses import dataclass
 import math
 from typing import Protocol, Sequence
@@ -37,6 +38,8 @@ class PowerTile(Protocol):
     level: int
     road_access: bool
     powered: bool
+    installation_part: int
+    waste_processed: int
 
     @property
     def subtype(self) -> str: ...
@@ -151,7 +154,9 @@ class PowerGrid:
         tile = self.tiles[index]
         if tile.kind != "power" or not tile.road_access or tile.subtype == "b" or tile.installation_part > 0:
             return 0
-        factor = solar_factor(clock) if tile.subtype == "s" else wind_factor(clock, self.seed) if tile.subtype == "w" else 1
+        factor = (solar_factor(clock) if tile.subtype == "s" else
+                  wind_factor(clock, self.seed) if tile.subtype == "w" else
+                  tile.waste_processed / INCINERATOR_CAPACITY if tile.subtype == "i" else 1)
         return PLANTS[tile.subtype].capacity * factor
 
     def dispatch(self, clock: float, minutes: float = 0) -> bool:
@@ -161,7 +166,7 @@ class PowerGrid:
         self.outputs = {i: self.production(i, clock) for i in self.nodes if self.tiles[i].kind == "power"}
         hours = (minutes or STEP_MINUTES) / 60
         totals = dict(demand=0., generation=0., served=0., unserved=0., charging=0.,
-                      discharging=0., solar=0., wind=0., coal=0., nuclear=0., capacity=0.)
+                      discharging=0., solar=0., wind=0., coal=0., nuclear=0., waste=0., capacity=0.)
         energized = 0
         for members in self.members.values():
             plants = [i for i in members if self.tiles[i].kind == "power" and self.tiles[i].road_access
@@ -202,7 +207,7 @@ class PowerGrid:
             for i in plants:
                 variant = self.tiles[i].subtype
                 if variant != "b":
-                    totals[{"c": "coal", "n": "nuclear", "s": "solar", "w": "wind"}[variant]] += self.outputs[i]
+                    totals[{"c": "coal", "n": "nuclear", "s": "solar", "w": "wind", "i": "waste"}[variant]] += self.outputs[i]
                     totals["capacity"] += PLANTS[variant].capacity
             totals["demand"] += demand
             totals["generation"] += generation
@@ -228,6 +233,8 @@ class PowerGrid:
             if kind == "waterworks":
                 if tile.facility_root:
                     constant += FACILITIES[tile.subtype].power
+            elif kind == "service":
+                constant += SERVICES[tile.subtype].power
             elif kind in ("empty", "power", "powerline"):
                 continue
             elif kind in ("road", "park"):
@@ -251,6 +258,8 @@ class PowerGrid:
                 solar += capacity
             elif tile.subtype == "w":
                 wind += capacity
+            elif tile.subtype == "i":
+                steady += self.production(i, clock)
             else:
                 steady += capacity
         profile = []

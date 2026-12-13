@@ -637,7 +637,7 @@ function App() {
             <strong>{city ? Math.round(city.demand[zone]) : "—"}</strong>
           </div>)}
           <p>Stronger colour means higher district demand. Grey marks other land uses. Scores show the focused district.</p>
-        </div> : overlay !== "normal" && <p className="layer-help">{overlay === "trash" ? "Green: clear / yellow: growing backlog / red: severe / purple: full landfill. Road-connected landfill tiles collect trash." : overlay === "pollution" ? "Green: clean / yellow: elevated / orange: unhealthy / red and purple: severe. Buildings are ghosted so the concentration field remains visible." : overlay === "desirability" ? "Red: below 40 / yellow: 40-49 / green: 50-69 / teal: 70+. Grey: not zoned. Suitability only; essential services and demand still apply." : overlay === "water" ? "Cyan: underground pipe / green: supplied / yellow: partial / red: shortage / grey: no consumer. Pipe colour takes precedence; inspect for supply." : overlay === "zones" ? "Green: homes · Blue: shops · Gold: industry" :
+        </div> : overlay !== "normal" && <p className="layer-help">{overlay === "trash" ? "Green: clear / yellow: growing backlog / red: severe / purple: full landfill. Road-connected recycling, waste-to-energy and landfill collect trash." : overlay === "pollution" ? "Green: clean / yellow: elevated / orange: unhealthy / red and purple: severe. Buildings are ghosted so the concentration field remains visible." : overlay === "desirability" ? "Red: below 40 / yellow: 40-49 / green: 50-69 / teal: 70+. Grey: not zoned. Suitability only; essential services and demand still apply." : overlay === "water" ? "Cyan: underground pipe / green: supplied / yellow: partial / red: shortage / grey: no consumer. Pipe colour takes precedence; inspect for supply." : overlay === "zones" ? "Green: homes · Blue: shops · Gold: industry" :
           overlay === "elevation" ? "Blue: below sea level · Sand: shore · Green to white: higher ground" :
           overlay === "traffic" ? "Daily peak: green quiet / yellow busy / red over each road type's capacity" :
           "Green: served · Red: not served"}</p>}
@@ -669,6 +669,9 @@ function App() {
       <p>Pollution: {tile.pollution.toFixed(1)} / 100</p>
       {tile.kind === "landfill" ? <p>Trash stored: {tile.trash ?? 0} / 300 · {tile.connected ? "Collecting by road" : "No road connection"}</p> :
         tile.trash ? <p className="negative">Uncollected trash: {tile.trash} · damaging this building</p> : null}
+      {(tile.kind === "service" && subtype(tile) === "r" || tile.kind === "power" && subtype(tile) === "i") &&
+        <p>Processed last month: {tile.wasteProcessed ?? 0} / {tile.kind === "service" ? 80 : 120} trash
+          {tile.kind === "service" && !tile.powered ? " · needs power" : !tile.connected ? " · needs road access" : ""}</p>}
       <p>Trees: {tile.trees} · enhanced pollution removal</p>
       {tile.kind !== "empty" && <>
         <p>Electrical grid: {tile.powerGrid === null ? "Disconnected" : `#${tile.powerGrid + 1}`}</p>
