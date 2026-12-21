@@ -1,0 +1,165 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWeather} from '../src/environment/weather.js';
+import {transformFromKeys} from '../src/editor/transform.js';
+import {solarDirection,solarLighting,shadowFocus} from '../src/environment/solar.js';
+import {nearestStreetlights,streetlightBrightness} from '../src/environment/streetlights.js';
+import {cloudExtent,cloudDetail,cloudCoverage,cloudPosition,createCloudField,moveCloudField,overcastCoverage} from '../src/environment/cloud-field.js';
+
+test('sun follows a continuous day arc from sunrise to sunset',()=>{
+ let sunrise=solarDirection(6),morning=solarDirection(9),noon=solarDirection(12),evening=solarDirection(15),sunset=solarDirection(18),midnight=solarDirection(0),nextMidnight=solarDirection(24);
+ assert.ok(sunrise.x>.999&&Math.abs(sunrise.y)<1e-9);
+ assert.ok(sunset.x<-.999&&Math.abs(sunset.y)<1e-9);
+ assert.ok(morning.y>0&&noon.y>morning.y&&evening.y>0);
+ assert.ok(morning.x>0&&evening.x<0&&midnight.y<0);
+ for(let axis of ['x','y','z'])assert.ok(Math.abs(midnight[axis]-nextMidnight[axis])<1e-9);
+ for(let direction of [sunrise,morning,noon,evening,sunset,midnight])assert.ok(Math.abs(Math.hypot(direction.x,direction.y,direction.z)-1)<1e-9);
+});
+
+test('direct sun and its shadows are disabled at night and in overcast or rainy weather',()=>{
+ let clear=solarLighting(10,'clear',.2);
+ assert.ok(clear.visible&&clear.intensity>0);
+ for(let [time,weather,cloud] of [[10,'cloudy',.75],[10,'rain',1],[0,'clear',.2],[18,'clear',.2]]){
+  let lighting=solarLighting(time,weather,cloud);
+  assert.equal(lighting.visible,false);assert.equal(lighting.intensity,0);
+ }
+});
+
+test('direct sunlight fades with cloud cover rather than the selected weather mode',()=>{
+ const bright=solarLighting(10,'clear',.3),hazy=solarLighting(10,'rain',.6),overcast=solarLighting(10,'clear',.75);
+ assert.ok(bright.intensity>hazy.intensity&&hazy.intensity>0);
+ assert.equal(overcast.intensity,0);assert.equal(overcast.visible,false);
+});
+
+test('clear skies favour directional light while cloud cover increases diffuse fill and softens shadows',()=>{
+ const clear=solarLighting(10,'clear',.2),hazy=solarLighting(10,'cloudy',.6),overcast=solarLighting(10,'rain',1);
+ assert.ok(clear.intensity/clear.ambient>3,'sunlit surfaces should stand out from sky-lit shade');
+ assert.ok(clear.intensity>hazy.intensity&&hazy.intensity>overcast.intensity);
+ assert.ok(clear.ambient<hazy.ambient&&hazy.ambient<overcast.ambient);
+ assert.ok(clear.shadow>hazy.shadow);
+ const night=solarLighting(0,'clear',.2),dawn=solarLighting(6,'clear',.2);
+ assert.ok(night.ambient>0&&night.ambient<dawn.ambient&&dawn.ambient<clear.ambient);
+ assert.equal(night.intensity,0);
+});
+
+test('shadow focus stays on a world-anchored light-space texel grid as the camera moves',()=>{
+ for(const time of [6.1,9,12,16,17.9]){
+  const direction=solarDirection(time),texel=96/2048,h=Math.hypot(direction.x,direction.z);
+  for(const x of [103,103.002,103.006,359.4]){
+   const p=shadowFocus(x,4.2,-776,direction,texel);
+   const side=(p.x*direction.z-p.z*direction.x)/h;
+   const up=(-p.x*direction.y*direction.x-p.z*direction.y*direction.z)/h+p.y*h;
+   assert.ok(Math.abs(side/texel-Math.round(side/texel))<1e-8);
+   assert.ok(Math.abs(up/texel-Math.round(up/texel))<1e-8);
+   assert.ok(Math.hypot(p.x-x,p.y-4.2,p.z+776)<=texel/Math.SQRT2+1e-9);
+  }
+ }
+});
+
+test('weather changes automatically, can be overridden and returns to automatic',()=>{
+ let weather=createWeather(),state=weather.update(1);
+ assert.equal(state.weather,'clear');
+ state=weather.update(120);assert.equal(state.weather,'cloudy');
+ state=weather.update(120);assert.equal(state.weather,'rain');assert.ok(state.rain>.9);
+ weather.setWeather('clear');state=weather.update(30);assert.equal(state.weather,'clear');assert.ok(state.rain<.1);
+ weather.setWeather('auto');assert.equal(weather.update(1).weather,'rain');
+ assert.ok(Number.isFinite(state.windDegrees));assert.ok(Math.hypot(state.windX,state.windZ)>0);
+ assert.throws(()=>weather.setWeather('snow'));
+});
+
+test('rain only falls under substantial cloud cover during either transition',()=>{
+ const weather=createWeather();weather.setWeather('rain');
+ let raining=false;
+ for(let i=0;i<80;i++){
+  const state=weather.update(.5);
+  if(state.rain>0){raining=true;assert.ok(state.cloud>.7);assert.equal(overcastCoverage(state.cloud),1);}
+ }
+ assert.ok(raining);
+ weather.setWeather('clear');
+ for(let i=0;i<80;i++){
+  const state=weather.update(.5);
+  if(state.rain>0){assert.ok(state.cloud>.7);assert.equal(overcastCoverage(state.cloud),1);}
+ }
+ assert.equal(weather.update(1).rain,0);
+});
+
+test('overcast sky builds before rain and leaves clear skies uncovered',()=>{
+ assert.equal(overcastCoverage(.2),0);
+ assert.ok(overcastCoverage(.625)>0&&overcastCoverage(.625)<1);
+ assert.equal(overcastCoverage(.7),1);
+ assert.equal(overcastCoverage(1),1);
+});
+
+test('cloud layers follow the same wind, with faster drift aloft and coverage tied to weather',()=>{
+ const field=createCloudField(),eye={x:0,z:0},origin={x:0,y:0,z:0},wind={windX:3,windZ:-4};
+ const before=field.map(layer=>cloudPosition(layer,layer.clouds[0],eye,origin));
+ moveCloudField(field,wind,2);
+ const after=field.map(layer=>cloudPosition(layer,layer.clouds[0],eye,origin));
+ for(let i=0;i<field.length;i++){
+  assert.ok(Math.abs(after[i].x-before[i].x-wind.windX*2*field[i].speed)<1e-9);
+  assert.ok(Math.abs(after[i].z-before[i].z-wind.windZ*2*field[i].speed)<1e-9);
+ }
+ assert.ok(field[1].height>field[0].height&&field[1].speed>field[0].speed);
+ const clouds=field[0].clouds,shown=amount=>clouds.reduce((sum,c)=>sum+cloudCoverage(c,amount),0);
+ assert.ok(shown(.2)<shown(.75)&&shown(.75)<shown(1));
+ assert.ok(shown(.75)>clouds.length*.7);
+});
+
+test('wind bearing describes the shared velocity clockwise from north',()=>{
+ const weather=createWeather();
+ for(const dt of [0,90,120,240,480]){
+  const state=weather.update(dt),radians=state.windDegrees*Math.PI/180,speed=Math.hypot(state.windX,state.windZ);
+  assert.ok(Math.abs(Math.sin(radians)-state.windX/speed)<1e-12);
+  assert.ok(Math.abs(-Math.cos(radians)-state.windZ/speed)<1e-12);
+ }
+});
+
+test('manual time pauses and resumes the day/night cycle',()=>{
+ let weather=createWeather();weather.setAutomaticTime(false);weather.setTime(23.9);
+ assert.equal(weather.update(30).time,23.9);
+ weather.setAutomaticTime(true);assert.ok(weather.update(10).time<1);
+ assert.throws(()=>weather.setTime(NaN));
+});
+
+test('streetlights fade at dusk and dawn regardless of weather',()=>{
+ assert.equal(streetlightBrightness(12),0);
+ assert.equal(streetlightBrightness(0),1);
+ assert.ok(streetlightBrightness(18)>0&&streetlightBrightness(18)<1);
+ assert.ok(streetlightBrightness(18.5)>streetlightBrightness(18));
+ assert.ok(streetlightBrightness(5.5)>streetlightBrightness(6));
+ assert.equal(streetlightBrightness(24),streetlightBrightness(0));
+});
+
+test('streetlight illumination is limited to the nearest streamed lamps',()=>{
+ let entity=(id,kind,x,z)=>({r:{id,kind,x,z}});
+ let lamps=[entity('far','lamppost',51,0),entity('near','lamppost',2,0),entity('second','lamppost',0,3),entity('third','lamppost',4,0),entity('fourth','lamppost',5,0),entity('fifth','lamppost',6,0),entity('not-a-lamp','tree',1,0)];
+ assert.deepEqual(nearestStreetlights(lamps,{x:0,z:0}).map(e=>e.r.id),['near','second','third','fourth']);
+ assert.deepEqual(nearestStreetlights([lamps[0]],{x:0,z:0}),[]);
+ assert.deepEqual(nearestStreetlights([],{x:0,z:0}),[]);
+});
+
+test('editor arrows move relative to view and brackets rotate',()=>{
+ let r={x:10,z:20,yaw:0},keys=new Set(['ArrowUp','BracketRight']);
+ let moved=transformFromKeys(r,keys,1,Math.PI/2);
+ assert.ok(Math.abs(moved.x-8)<1e-9);assert.ok(Math.abs(moved.z-20)<1e-9);
+ assert.equal(moved.yaw,Math.PI/2);assert.deepEqual(r,{x:10,z:20,yaw:0});
+ assert.equal(transformFromKeys(r,new Set(),1,0),null);
+});
+
+test('clouds simplify before the horizon and vanish on both sides of a wrap',()=>{
+ const origin={x:-512,y:0,z:640};
+ for(const layer of createCloudField()){
+  const half=layer.spread/2,cloud=layer.clouds[0];
+  assert.ok(half>=2400);
+  assert.equal(cloudExtent(layer,half*.6),1);
+  assert.equal(cloudDetail(layer,half*.1),1);
+  assert.equal(cloudDetail(layer,half*.5),0);
+  assert.ok(cloudExtent(layer,half*.8)>.49&&cloudExtent(layer,half*.8)<.51);
+  for(const axis of ['x','z'])for(const delta of [-.01,.01]){
+   const eye={x:cloud.x,z:cloud.z};
+   eye[axis]+=half+delta;
+   const p=cloudPosition(layer,cloud,eye,origin);
+   assert.equal(cloudExtent(layer,Math.hypot(p.x+origin.x-eye.x,p.z+origin.z-eye.z)),0);
+  }
+ }
+});

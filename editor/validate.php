@@ -1,0 +1,328 @@
+<?php
+function world_number($value) {
+    return (is_int($value) || is_float($value)) && is_finite((float)$value);
+}
+
+function world_cross($a, $b, $c) {
+    return ($b->x - $a->x) * ($c->z - $a->z) - ($b->z - $a->z) * ($c->x - $a->x);
+}
+
+function world_polygon_valid($nodes, $points) {
+    $count = count($nodes);
+    $area = 0;
+    for ($i = 0; $i < $count; $i++) {
+        $a = $points->{$nodes[$i]};
+        $b = $points->{$nodes[($i + 1) % $count]};
+        if (hypot($a->x - $b->x, $a->z - $b->z) < .1) return false;
+        $area += $a->x * $b->z - $b->x * $a->z;
+        for ($j = $i + 1; $j < $count; $j++) {
+            if ($j === $i + 1 || ($i === 0 && $j === $count - 1)) continue;
+            $c = $points->{$nodes[$j]};
+            $d = $points->{$nodes[($j + 1) % $count]};
+            if (world_cross($a, $b, $c) * world_cross($a, $b, $d) < -1e-8 &&
+                world_cross($c, $d, $a) * world_cross($c, $d, $b) < -1e-8) return false;
+        }
+    }
+    return abs($area) > 1;
+}
+
+function world_feature_point($p) {
+    return is_object($p) && isset($p->x, $p->z) && world_number($p->x) && world_number($p->z) && abs($p->x) <= 500 && abs($p->z) <= 500;
+}
+
+function world_feature_intersects($a, $b, $c, $d) {
+    $on = function ($p, $q, $r) {
+        return abs(world_cross($p, $q, $r)) < 1e-8 && $r->x >= min($p->x, $q->x) - 1e-8 && $r->x <= max($p->x, $q->x) + 1e-8 &&
+            $r->z >= min($p->z, $q->z) - 1e-8 && $r->z <= max($p->z, $q->z) + 1e-8;
+    };
+    return world_cross($a, $b, $c) * world_cross($a, $b, $d) < 0 && world_cross($c, $d, $a) * world_cross($c, $d, $b) < 0 ||
+        $on($a, $b, $c) || $on($a, $b, $d) || $on($c, $d, $a) || $on($c, $d, $b);
+}
+
+function world_features_valid($features) {
+    if (!is_array($features) || count($features) > 1000) return false;
+    $ids = [];
+    foreach ($features as $feature) {
+        if (!is_object($feature) || !isset($feature->id, $feature->kind, $feature->points) ||
+            !is_string($feature->id) || isset($ids[$feature->id]) || 
+            !is_array($feature->points) || count($feature->points) > 128) return false;
+        $ids[$feature->id] = true;
+        $points = $feature->points;
+        foreach ($points as $p) if (!world_feature_point($p)) return false;
+        $count = count($points);
+        if (in_array($feature->kind, ['picket-fence', 'tall-fence', 'short-hedge', 'tall-hedge'], true)) {
+            if ($count < 2 || !isset($feature->segments) || !is_array($feature->segments) || count($feature->segments) !== $count - 1) return false;
+            $length = 0;
+            foreach ($feature->segments as $i => $segment) {
+                $a = $points[$i]; $b = $points[$i + 1];
+                $span = hypot($a->x - $b->x, $a->z - $b->z);
+                if ($span < .1 || !is_object($segment) || !isset($segment->kind) || !in_array($segment->kind, ['line', 'quadratic'], true)) return false;
+                if ($segment->kind === 'quadratic') {
+                    if (!isset($segment->control) || !world_feature_point($segment->control)) return false;
+                    $length += hypot($a->x - $segment->control->x, $a->z - $segment->control->z) + hypot($b->x - $segment->control->x, $b->z - $segment->control->z);
+                } else $length += $span;
+            }
+            if ($length > 1000) return false;
+        } elseif (in_array($feature->kind, ['tarmac-drive', 'flower-bed'], true)) {
+            if ($count < 3) return false;
+            $xs = array_column($points, 'x'); $zs = array_column($points, 'z');
+            if (max($xs) - min($xs) > 200 || max($zs) - min($zs) > 200) return false;
+            $area = 0;
+            for ($i = 0; $i < $count; $i++) {
+                $a = $points[$i]; $b = $points[($i + 1) % $count];
+                if (hypot($a->x - $b->x, $a->z - $b->z) < .1) return false;
+                $c = $points[($i + 2) % $count];
+                if (abs(world_cross($a, $b, $c)) < 1e-8 && ($a->x - $b->x) * ($c->x - $b->x) + ($a->z - $b->z) * ($c->z - $b->z) > 0) return false;
+                $area += $a->x * $b->z - $b->x * $a->z;
+                for ($j = $i + 1; $j < $count; $j++) {
+                    if ($j === $i + 1 || ($i === 0 && $j === $count - 1)) continue;
+                    if (world_feature_intersects($a, $b, $points[$j], $points[($j + 1) % $count])) return false;
+                }
+            }
+            if (abs($area) <= 1) return false;
+        } else return false;
+    }
+    return true;
+}
+
+function world_airfield_valid($airfield) {
+    if (!is_object($airfield) || !isset($airfield->elevation, $airfield->magneticVariation, $airfield->surfaces) ||
+        !world_number($airfield->elevation) || $airfield->elevation < -100 || $airfield->elevation > 2000 ||
+        !world_number($airfield->magneticVariation) || abs($airfield->magneticVariation) > 180 ||
+        !is_array($airfield->surfaces) || count($airfield->surfaces) > 200) return false;
+    $ids = [];
+    foreach ($airfield->surfaces as $surface) {
+        if (!is_object($surface) || !isset($surface->id, $surface->name, $surface->kind, $surface->surface, $surface->points) ||
+            !is_string($surface->id) || $surface->id === '' || strlen($surface->id) > 100 || isset($ids[$surface->id]) ||
+            !is_string($surface->name) || strlen($surface->name) > 80 ||
+            !in_array($surface->kind, ['runway', 'taxiway', 'apron'], true) ||
+            !in_array($surface->surface, ['asphalt', 'concrete', 'grass'], true) ||
+            !is_array($surface->points) || count($surface->points) > 128) return false;
+        $ids[$surface->id] = true;
+        $count = count($surface->points);
+        foreach ($surface->points as $p) if (!world_feature_point($p)) return false;
+        if ($surface->kind === 'apron') {
+            if ($count < 3) return false;
+            $points = new stdClass();
+            $nodes = [];
+            foreach ($surface->points as $i => $p) { $nodes[] = (string)$i; $points->{(string)$i} = $p; }
+            if (!world_polygon_valid($nodes, $points)) return false;
+            for ($i = 0; $i < $count; $i++) for ($j = $i + 1; $j < $count; $j++) {
+                if ($j === $i + 1 || ($i === 0 && $j === $count - 1)) continue;
+                if (world_feature_intersects($surface->points[$i], $surface->points[($i + 1) % $count],
+                    $surface->points[$j], $surface->points[($j + 1) % $count])) return false;
+            }
+        } else {
+            if ($count < 2 || !isset($surface->width) || !world_number($surface->width) || $surface->width < 6 || $surface->width > 150) return false;
+            if ($surface->kind === 'runway' && ($count !== 2 || !isset($surface->priority) || !world_number($surface->priority) ||
+                floor($surface->priority) != $surface->priority || $surface->priority < 0 || $surface->priority > 99 ||
+                hypot($surface->points[1]->x - $surface->points[0]->x, $surface->points[1]->z - $surface->points[0]->z) < 120)) return false;
+            for ($i = 1; $i < $count; $i++) if (hypot($surface->points[$i]->x - $surface->points[$i - 1]->x,
+                $surface->points[$i]->z - $surface->points[$i - 1]->z) < 1) return false;
+        }
+        $points = $surface->points;
+        $pad = $surface->kind === 'taxiway' ? $surface->width / 2 : 0;
+        if ($surface->kind === 'runway') {
+            [$a, $b] = $points;
+            $length = hypot($b->x - $a->x, $b->z - $a->z);
+            $x = -($b->z - $a->z) / $length * $surface->width / 2;
+            $z = ($b->x - $a->x) / $length * $surface->width / 2;
+            $points = [(object)['x'=>$a->x+$x, 'z'=>$a->z+$z], (object)['x'=>$b->x+$x, 'z'=>$b->z+$z],
+                (object)['x'=>$b->x-$x, 'z'=>$b->z-$z], (object)['x'=>$a->x-$x, 'z'=>$a->z-$z]];
+        }
+        foreach ($points as $p) if (abs($p->x) + $pad > 500 || abs($p->z) + $pad > 500) return false;
+    }
+    return true;
+}
+
+function world_quay_bounds($points, $padding = 0) {
+    $xs = array_column($points, 'x'); $zs = array_column($points, 'z');
+    return [min($xs) - $padding, min($zs) - $padding, max($xs) + $padding, max($zs) + $padding];
+}
+
+function world_bounds_touch($a, $b) {
+    return $a[0] <= $b[2] && $a[2] >= $b[0] && $a[1] <= $b[3] && $a[3] >= $b[1];
+}
+
+function world_quay_contains($point, $points) {
+    $inside = false;
+    foreach ($points as $i => $a) {
+        $b = $points[($i + 1) % count($points)];
+        if (abs(world_cross($a, $b, $point)) < 1e-8 &&
+            $point->x >= min($a->x, $b->x) && $point->x <= max($a->x, $b->x) &&
+            $point->z >= min($a->z, $b->z) && $point->z <= max($a->z, $b->z)) return true;
+        if (($a->z > $point->z) !== ($b->z > $point->z) &&
+            $point->x < ($b->x - $a->x) * ($point->z - $a->z) / ($b->z - $a->z) + $a->x) $inside = !$inside;
+    }
+    return $inside;
+}
+
+function world_quays_valid($quays, $airfield = null) {
+    if (!is_array($quays) || count($quays) > 100) return false;
+    $ids = []; $airfield_bounds = [];
+    foreach ($airfield->surfaces ?? [] as $surface) {
+        $points = $surface->points; $padding = 56;
+        if ($surface->kind === 'taxiway') $padding += $surface->width / 2;
+        if ($surface->kind === 'runway') {
+            [$a, $b] = $points;
+            $length = hypot($b->x - $a->x, $b->z - $a->z);
+            $x = -($b->z - $a->z) / $length * $surface->width / 2;
+            $z = ($b->x - $a->x) / $length * $surface->width / 2;
+            $points = [(object)['x'=>$a->x+$x, 'z'=>$a->z+$z], (object)['x'=>$b->x+$x, 'z'=>$b->z+$z],
+                (object)['x'=>$b->x-$x, 'z'=>$b->z-$z], (object)['x'=>$a->x-$x, 'z'=>$a->z-$z]];
+        }
+        $airfield_bounds[] = world_quay_bounds($points, $padding);
+    }
+    foreach ($quays as $q) {
+        if (!is_object($q)) return false;
+        $block = ($q->kind ?? null) === 'terrainBlock';
+        if (!isset($q->id, $q->name, $q->elevation, $q->points) ||
+            !is_string($q->id) || $q->id === '' || strlen($q->id) > 100 || isset($ids[$q->id]) ||
+            !is_string($q->name) || strlen($q->name) > 80 ||
+            !world_number($q->elevation) ||
+            !is_array($q->points) || count($q->points) < 3 || count($q->points) > 64) return false;
+        if ($block) {
+            if ($q->elevation < 0 || $q->elevation > 1000 || !in_array($q->material ?? null, ['concrete','stonework'], true)) return false;
+            foreach (['edgeEffects','waterfront','dredgeWidth','dredgeDepth'] as $field) if (property_exists($q, $field)) return false;
+        } elseif (property_exists($q, 'kind') || $q->elevation < .2 || $q->elevation > 100 ||
+            !isset($q->dredgeDepth, $q->dredgeWidth) ||
+            !world_number($q->dredgeDepth) || $q->dredgeDepth < .5 || $q->dredgeDepth > 30 ||
+            !world_number($q->dredgeWidth) || $q->dredgeWidth < 2 || $q->dredgeWidth > 100) return false;
+        elseif (property_exists($q, 'edgeEffects')) {
+            if (property_exists($q, 'waterfront') || !is_array($q->edgeEffects) || count($q->edgeEffects) !== count($q->points)) return false;
+            foreach ($q->edgeEffects as $effect) if (!in_array($effect, ['none', 'blend', 'dredge'], true)) return false;
+        } else {
+            if (!isset($q->waterfront) || !is_array($q->waterfront) || count($q->waterfront) !== count($q->points)) return false;
+            foreach ($q->waterfront as $flag) if (!is_bool($flag)) return false;
+        }
+        $points = new stdClass(); $nodes = [];
+        foreach ($q->points as $i => $p) {
+            if (!world_feature_point($p)) return false;
+            $nodes[] = (string)$i; $points->{(string)$i} = $p;
+        }
+        if (!world_polygon_valid($nodes, $points)) return false;
+        $count = count($q->points);
+        for ($i = 0; $i < $count; $i++) for ($j = $i + 1; $j < $count; $j++) {
+            if ($j === $i + 1 || ($i === 0 && $j === $count - 1)) continue;
+            if (world_feature_intersects($q->points[$i], $q->points[($i + 1) % $count],
+                $q->points[$j], $q->points[($j + 1) % $count])) return false;
+        }
+        foreach ($airfield_bounds as $bounds) if (world_bounds_touch($bounds, world_quay_bounds($q->points, $block ? 0 : $q->dredgeWidth + 8))) return false;
+        $ids[$q->id] = true;
+    }
+    foreach ($quays as $i => $a) foreach (array_slice($quays, $i + 1) as $b) {
+        if (!world_bounds_touch(world_quay_bounds($a->points), world_quay_bounds($b->points))) continue;
+        foreach ($a->points as $p) if (world_quay_contains($p, $b->points)) return false;
+        foreach ($b->points as $p) if (world_quay_contains($p, $a->points)) return false;
+        foreach ($a->points as $k => $p) foreach ($b->points as $l => $r) {
+            $q = $a->points[($k + 1) % count($a->points)]; $s = $b->points[($l + 1) % count($b->points)];
+            if (world_cross($p, $q, $r) * world_cross($p, $q, $s) < 0 &&
+                world_cross($r, $s, $p) * world_cross($r, $s, $q) < 0) return false;
+        }
+    }
+    return true;
+}
+
+function world_removed_trees_valid($ids) {
+    if (!is_array($ids) || count($ids) > 50000) return false;
+    $seen = [];
+    foreach ($ids as $id) {
+        if (!is_string($id) || !preg_match('/^tree:(0|-?[1-9]\d{0,14}):(0|-?[1-9]\d{0,14})$/D', $id) || isset($seen[$id])) return false;
+        $seen[$id] = true;
+    }
+    return true;
+}
+
+function world_terrain_edits_valid($rows, $paint = false) {
+    if (!is_array($rows) || count($rows) > 250000) return false;
+    $seen = [];
+    foreach ($rows as $row) {
+        if (!is_array($row) || count($row) !== 3) return false;
+        [$x, $z, $cm] = $row;
+        if (!is_int($x) || !is_int($z) || !is_int($cm) || abs($x) > 4096 || abs($z) > 4096 ||
+            $x % 2 || $z % 2 || ($paint ? ($cm < 8 || $cm > 511 || ($cm & 255) < 8) : (!$cm || abs($cm) > 100000)) || isset($seen["$x,$z"])) return false;
+        $seen["$x,$z"] = true;
+    }
+    return true;
+}
+
+function world_person_valid($person) {
+    if (!is_object($person)) return false;
+    $height = property_exists($person, 'height') ? $person->height : 1.75;
+    if (!world_number($height) || $height < .8 || $height > 2.4) return false;
+    $gender = property_exists($person, 'gender') ? $person->gender : 'neutral';
+    $pose = property_exists($person, 'pose') ? $person->pose : 'walk';
+    $distance = property_exists($person, 'walkDistance') ? $person->walkDistance : 6;
+    $speed = property_exists($person, 'walkSpeed') ? $person->walkSpeed : 1.05;
+    $seat = property_exists($person, 'seatHeight') ? $person->seatHeight : $height * .25;
+    return in_array($gender, ['neutral', 'female', 'male'], true) && in_array($pose, ['stand', 'walk', 'sit'], true) &&
+        world_number($distance) && $distance >= 2 && $distance <= 20 &&
+        world_number($speed) && $speed >= .2 && $speed <= 1.8 &&
+        world_number($seat) && $seat >= .1 && $seat <= $height * .35;
+}
+
+function valid_world($world) {
+    if (!is_object($world) || ($world->version ?? null) !== 3 ||
+        (property_exists($world, 'roadSimplification') && $world->roadSimplification !== 1) ||
+        !isset($world->records, $world->points, $world->ways) ||
+        !is_array($world->records) || count($world->records) >= 10000 ||
+        !is_object($world->points) || count(get_object_vars($world->points)) > 50000 ||
+        !is_array($world->ways) || count($world->ways) > 5000) return false;
+
+    $ids = [];
+    foreach ($world->records as $record) {
+        if (!is_object($record) || !isset($record->id, $record->kind, $record->x, $record->z, $record->yaw, $record->seed) ||
+            !is_string($record->id) || isset($ids[$record->id]) ||
+            !in_array($record->kind, ['person', 'house', 'office', 'warehouse', 'factory', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel'], true) ||
+            !world_number($record->x) || !world_number($record->z) || !world_number($record->yaw) || !world_number($record->seed) ||
+            (property_exists($record, 'person') && ($record->kind !== 'person' || !world_person_valid($record->person))) ||
+            (property_exists($record, 'treeSpecies') && ($record->kind !== 'tree' ||
+                !in_array($record->treeSpecies, ['oak', 'willow', 'conifer', 'birch'], true))) ||
+            (property_exists($record, 'treeStyle') && ($record->kind !== 'tree' || $record->treeStyle !== 'landscape')) ||
+            (property_exists($record, 'housePlan') && ($record->kind !== 'house' ||
+                !in_array($record->housePlan, ['bungalow', 'terrace', 'family', 'garden', 'detached', 'villa'], true))) ||
+            (property_exists($record, 'commercialPlan') && !in_array($record->commercialPlan, match ($record->kind) {
+                'office' => ['studio', 'suites', 'hub'],
+                'cafe' => ['coffee', 'bistro', 'social'],
+                'factory' => ['assembly', 'machining', 'packing'],
+                'retail' => ['market', 'boutique', 'homewares'],
+                'warehouse' => ['pallet-store', 'fulfilment', 'cross-dock'],
+                default => [],
+            }, true)) ||
+            abs($record->x) >= 1e12 || abs($record->z) >= 1e12) return false;
+        $ids[$record->id] = true;
+    }
+    foreach ($world->points as $id => $point) {
+        if (!is_object($point) || !isset($point->id, $point->x, $point->z) || $point->id !== (string)$id ||
+            !world_number($point->x) || !world_number($point->z) || abs($point->x) > 500 || abs($point->z) > 500) return false;
+    }
+    if (property_exists($world, 'features') && !world_features_valid($world->features)) return false;
+    if (property_exists($world, 'airfield') && !world_airfield_valid($world->airfield)) return false;
+    if (property_exists($world, 'quays') && !world_quays_valid($world->quays, $world->airfield ?? null)) return false;
+    if (property_exists($world, 'landUseEdits') && !world_terrain_edits_valid($world->landUseEdits, true)) return false;
+    if (property_exists($world, 'terrainEdits') && !world_terrain_edits_valid($world->terrainEdits)) return false;
+    if (property_exists($world, 'removedTrees') && !world_removed_trees_valid($world->removedTrees)) return false;
+    $ids = [];
+    foreach ($world->ways as $way) {
+        if (!is_object($way) || !isset($way->id, $way->nodes, $way->segments) || !is_string($way->id) ||
+            isset($ids[$way->id]) || !is_array($way->nodes) || count($way->nodes) < 2 || count($way->nodes) > 5000 ||
+            !is_array($way->segments) || count($way->segments) !== count($way->nodes) - 1) return false;
+        $ids[$way->id] = true;
+        foreach ($way->nodes as $index => $id) {
+            if (!is_string($id) || !property_exists($world->points, $id)) return false;
+            if ($index > 0) {
+                $a = $world->points->{$way->nodes[$index - 1]};
+                $b = $world->points->{$id};
+                if (hypot($a->x - $b->x, $a->z - $b->z) < .05) return false;
+            }
+        }
+        foreach ($way->segments as $segment) {
+            if (!is_object($segment) || !isset($segment->kind) ||
+                !in_array($segment->roadType ?? ($way->roadType ?? null), ['residential', 'distributor'], true) ||
+                !in_array($segment->kind, ['line', 'quadratic'], true) ||
+                (($segment->kind === 'quadratic' || property_exists($segment, 'control')) &&
+                (!isset($segment->control) || !is_string($segment->control) || !property_exists($world->points, $segment->control)))) return false;
+        }
+    }
+    return true;
+}

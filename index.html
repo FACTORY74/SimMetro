@@ -1,13 +1,242 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#111e24" />
-    <title>SimMetro — City Workshop</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SimMetro · Alderney</title><link rel="stylesheet" href="style.css">
+</head>
+<body data-world-mode="shared" data-island-file="yes">
+<div id="viewport"></div>
+<div id="hud">
+ <b>SIMMETRO</b><small> / ALDERNEY</small><div id="stats"></div>
+ <div id="local-save" hidden>
+  <div id="local-save-status" role="status" aria-live="polite"></div>
+  <button id="retry-local-save" hidden>Retry saving</button>
+  <button id="export-unsaved" hidden>Export unsaved edits</button>
+ </div>
+ <button id="mode" hidden>Enter editor [E]</button> <button id="reset">Start point</button> <button id="controller-toggle" aria-pressed="false">Controller</button>
+ <button id="island-flight" hidden>Fly [F]</button>
+ <button id="drive-action" hidden>Drive [F]</button>
+ <div id="drive-status" role="status" hidden></div>
+ <button id="container-action" hidden>Open container [E]</button>
+ <div id="container-status" role="status" hidden></div>
+ <div id="tour" hidden>
+  <div><select id="viewpoint" aria-label="Viewpoint"></select> <button id="visit">Visit</button></div>
+  <a id="road-name" target="_blank" rel="noopener" hidden></a>
+  <details id="overview">
+   <summary>Landscape map</summary>
+   <canvas id="relief" width="540" height="360" aria-label="Terrain overview with north at the top"></canvas>
+   <p id="map-hint">Choose dry ground to visit. North is up.</p>
+   <a id="osm" target="_blank" rel="noopener"></a>
+  </details>
+  <p id="roads-credit" hidden>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a></p>
+  <details id="terrain-credit"><summary>Terrain data</summary>
+   <p>Land cover adapted from ESA WorldCover 2021 v200. Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+   <p>Approximate coast and relief. Freshwater features are illustrative.</p>
+   <p>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
+  </details>
+ </div>
+ <details id="environment-controls">
+  <summary>Environment</summary>
+  <label>Weather <select id="weather"><option value="auto">Automatic</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option></select></label>
+  <label><input id="auto-time" type="checkbox" checked> Automatic day/night</label>
+  <label><input id="tile-lines" type="checkbox"> Show terrain tile lines</label>
+  <label>Time <input id="time" type="range" min="0" max="23.9" step="0.1" value="10"></label>
+  <div id="environment-status"></div>
+ </details>
+</div>
+<canvas id="minimap" width="512" height="512" aria-label="Minimap, north at the top. The arrow shows your position and viewing direction. Use Page Up and Page Down to zoom." hidden></canvas>
+<div id="wind-indicator" role="img" hidden>
+ <span id="wind-speed"></span>
+ <span class="wind-dial" aria-hidden="true">
+  <svg id="wind-arrow" viewBox="-12 -9 24 18"><path d="M11 0 2 -7 2 -3 -10 -3 -10 3 2 3 2 7Z"/></svg>
+ </span>
+</div>
+<div id="cross">+</div>
+<aside id="editor" hidden>
+ <h3>World editor</h3>
+ <p>Right-drag to look. WASD fly, Space ascend, Q or C descend, Shift faster.</p>
+ <label>Edit <select id="edit-kind"><option value="objects">Objects</option><option value="features">Features</option><option value="roads">Roads</option><option value="airfield">Airfield</option><option value="blocks">TerrainBlock</option><option value="marine">Marine</option><option value="terrain">Terrain</option></select></label>
+ <section id="terrain-edit" hidden>
+  <label>Enable terrain brush <input id="terrain-enabled" type="checkbox" checked></label>
+  <label>Land use <select id="terrain-cover" aria-label="Land-use brush"></select></label>
+  <p id="terrain-hint">Drag on the ground to raise it. Hold still to build height.</p>
+  <p id="level-help">Reduce Strength below 100% to blend gently towards a level height. Hold to keep levelling. At 100% or above, Level sets the height directly.</p>
+  <div id="terrain-history"><button id="terrain-undo" disabled title="Undo stroke (Ctrl+Z)">↶ Undo</button><button id="terrain-redo" disabled title="Redo stroke (Ctrl+Shift+Z)">↷ Redo</button></div>
+  <p>Esc cancels a stroke or pauses the brush. Airfield surfaces and shoulders stay level.</p>
+ </section>
+ <div id="features-edit" hidden>
+   <p>Draw on terrain, then finish. For fences and hedges, choose the shape before each endpoint. Select a feature to drag its points or curve controls.</p>
+   <label>Feature <select id="feature-kind"><option value="picket-fence">Picket fence</option><option value="tall-fence">Tall fence</option><option value="short-hedge">Short hedge</option><option value="tall-hedge">Tall hedge</option><option value="tarmac-drive">Tarmac drive</option><option value="flower-bed">Flower bed</option></select></label>
+   <label id="feature-draw-shape-row">Fence / hedge segment <select id="feature-draw-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
+   <button id="feature-draw">Draw feature</button><button id="feature-finish" disabled>Finish feature</button><button id="feature-cancel" disabled>Cancel feature</button>
+   <div id="feature-status"></div>
+   <label>Features <select id="feature-list"></select></label>
+   <div id="feature-edit" hidden>
+    <label id="feature-segment-row">Segment <select id="feature-segment"></select></label>
+    <label id="feature-shape-row">Shape <select id="feature-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
+    <label>Point <select id="feature-point"></select></label>
+    <label>X <input id="feature-x" type="number" step="0.1"></label>
+    <label>Z <input id="feature-z" type="number" step="0.1"></label>
+    <button id="feature-apply">Move feature point</button><button id="feature-delete">Delete feature</button>
+   </div>
+ </div>
+ <div id="road-edit" hidden>
+  <p>All road points are shown. Drag a road node onto another to connect them; curve controls move independently. Click a road to select a segment.</p>
+  <button id="road-draw">Draw road</button><button id="road-finish" disabled>Finish road</button><button id="road-cancel" disabled>Cancel road</button>
+  <div id="road-draw-status"></div>
+  <div id="road-selection">No road selected</div>
+  <label>Segment type <select id="road-type"><option value="residential">Residential</option><option value="distributor">Distributor</option></select></label>
+  <label>Segment <select id="road-segment"></select></label>
+  <label>Shape <select id="road-shape"><option value="line">Straight</option><option value="quadratic">Bézier curve</option></select></label>
+  <label>Point <select id="road-point"></select></label>
+  <label>X <input id="road-x" type="number" step="0.1"></label>
+  <label>Z <input id="road-z" type="number" step="0.1"></label>
+  <button id="road-apply">Move road point</button><button id="road-delete">Delete segment</button>
+ </div>
+ <div id="airfield-edit" hidden>
+  <p>Runways: click both ends. Taxiways: click a path, then Finish. Aprons: click corners, then Finish. Escape cancels. Select surfaces on the map or below; drag their points to edit.</p>
+  <p>All surfaces share one level. Terrain is graded around them and natural vegetation cleared from their footprint. Authored objects and roads are not deleted or rerouted.</p>
+  <label>Draw <select id="airfield-kind"><option value="runway">Runway</option><option value="taxiway">Taxiway</option><option value="apron">Apron</option></select></label>
+  <button id="airfield-draw">Draw airfield surface</button><button id="airfield-finish" disabled>Finish surface</button><button id="airfield-cancel" disabled>Cancel surface</button>
+  <div id="airfield-status" role="status" aria-live="polite"></div>
+  <label>Surfaces <select id="airfield-list"><option value="">Choose a surface</option></select></label>
+  <div id="airfield-selection">No airfield surface selected</div>
+  <label>Name <input id="airfield-name" maxlength="80"></label>
+  <label>Surface <select id="airfield-material"><option value="asphalt">Asphalt</option><option value="concrete">Concrete</option><option value="grass">Grass</option></select></label>
+  <label>Width (m) <input id="airfield-width" type="number" min="6" max="150" step="1" value="30"></label>
+  <label>Runway priority (higher wins) <input id="airfield-priority" type="number" min="0" max="99" step="1" value="0"></label>
+  <label>Airfield ground elevation (m, blank = first point) <input id="airfield-elevation" type="number" min="-100" max="2000" step="0.1"></label>
+  <label>Magnetic variation (&deg; east positive) <input id="airfield-variation" type="number" min="-180" max="180" step="0.1" value="0"></label>
+  <button id="airfield-apply">Apply airfield settings</button>
+  <label>Point <select id="airfield-point"><option value="">Select a surface first</option></select></label>
+  <label>X <input id="airfield-x" type="number" step="0.1"></label><label>Z <input id="airfield-z" type="number" step="0.1"></label>
+  <button id="airfield-move">Move airfield point</button><button id="airfield-delete">Delete airfield surface</button>
+  <p>Simulation visuals guided by RA 3514, not a certified aerodrome design. At equal priority the first runway wins.</p>
+ </div>
+ <div id="blocks-edit" hidden>
+  <p>Draw a flat top with vertical sides. Higher ground covers the top. Use Terrain to sculpt through the block footprint.</p>
+  <label>Structure <select id="block-list"></select></label>
+  <label>Name <input id="block-name" maxlength="80"></label>
+  <label>Top above sea (m) <input id="block-height" type="number" min="0" max="1000" step="0.1" placeholder="Auto"></label>
+  <label>Finish <select id="block-material"><option value="concrete">Concrete</option><option value="stonework">Stonework</option></select></label>
+  <button id="block-draw">Draw TerrainBlock</button>
+  <div id="block-drawing" hidden>
+   <button id="block-finish">Finish block</button><button id="block-back">Undo last corner</button><button id="block-cancel">Cancel drawing</button>
+  </div>
+  <p id="block-status" role="status" aria-live="polite"></p>
+  <button id="block-apply" hidden>Apply changes</button>
+  <div id="block-corners" hidden>
+   <label>Corner <select id="block-point"></select></label>
+   <label>X <input id="block-x" type="number" step="0.1"></label>
+   <label>Z <input id="block-z" type="number" step="0.1"></label>
+   <button id="block-move">Move corner</button><button id="block-delete">Delete TerrainBlock</button>
+  </div>
+ </div>
+ <div id="marine-edit" hidden>
+  <p>Draw a quay polygon, then Finish. Select a quay here or on the terrain; drag corners or enter coordinates. Escape cancels an unfinished edit.</p>
+  <p>Draw the solid concrete apron, then set each edge's effect: Blend land joins terrain to apron level; Wall + dredge creates a vertical waterside wall and lowers the seabed outward; No outside effect leaves surrounding terrain unchanged, without a wall. New edges have no outside effect.</p>
+  <p>Yellow = blend, cyan = dredge, grey = no outside effect, orange = selected edge.</p>
+  <p>Existing objects and roads are not removed. Keep quay polygons separate and clear of airfields.</p>
+  <button id="quay-draw">Draw quay</button><button id="quay-finish" disabled>Finish quay</button><button id="quay-cancel" disabled>Cancel quay</button>
+  <div id="quay-status" role="status" aria-live="polite"></div>
+  <label>Quays <select id="quay-list"><option value="">Choose a quay</option></select></label>
+  <div id="quay-selection">No quay selected</div>
+  <label>Name <input id="quay-name" maxlength="80"></label>
+  <label>Apron elevation above sea (m) <input id="quay-elevation" type="number" min="0.2" max="100" step="0.1" value="1.2"></label>
+  <label>Dredged depth below sea (m) <input id="quay-depth" type="number" min="0.5" max="30" step="0.1" value="4"></label>
+  <label>Dredging width (m) <input id="quay-width" type="number" min="2" max="100" step="1" value="12"></label>
+  <label>Corner / outgoing edge <select id="quay-point"><option value="">Select a quay first</option></select></label>
+  <div id="quay-edge-hint" role="status" aria-live="polite"></div>
+  <label>Edge effect <select id="quay-edge-effect" disabled><option value="none">No outside effect</option><option value="blend">Blend land to apron level</option><option value="dredge">Waterside wall + dredge outward</option></select></label>
+  <button id="quay-apply">Apply quay settings and edge</button>
+  <button id="quay-clear-effects" disabled>Clear all edge effects</button>
+  <label>X <input id="quay-x" type="number" step="0.1"></label><label>Z <input id="quay-z" type="number" step="0.1"></label>
+  <button id="quay-move">Move quay corner</button><button id="quay-delete">Delete quay</button>
+  <p>Illustrative geometry, not surveyed harbour bathymetry. Berths, mooring and accessories are not yet implemented.</p>
+ </div>
+ <div id="object-edit">
+ <p>Drag an object or default landscape tree to move it, or use arrow keys relative to the camera and [ / ] to rotate. Edit X/Z, yaw, seed or tree species and Apply changes, or use Delete selected to clear it.</p>
+ <label hidden>Asset <select id="kind">
+<optgroup label="Buildings"><option value="house">House</option><option value="office">Office building</option><option value="warehouse">Warehouse</option><option value="factory">Factory</option><option value="retail">Retail outlet</option><option value="cafe">Cafe</option></optgroup><optgroup label="People"><option value="person">Walking mannequin</option></optgroup><optgroup label="Street furniture"><option value="bench">Bench</option><option value="lamppost">Lamppost</option><option value="litter-bin">Litter bin</option><option value="postbox">Postbox</option><option value="road-sign">Road sign</option></optgroup><optgroup label="Gardens"><option value="tree">Tree (varied)</option><option value="tree:oak">Oak</option><option value="tree:willow">Weeping willow</option><option value="tree:conifer">Conifer</option><option value="tree:birch">Silver birch</option><option value="shrub">Shrub</option><option value="planter">Planter</option><option value="picnic-table">Picnic table</option></optgroup><optgroup label="Vehicles"><option value="cessna">Cessna 172</option><option value="a320">Airbus A320</option><option value="harbour12">Harbour 12 cruiser</option><option value="harbour18">Harbour 18 cruiser</option><option value="harbour24">Harbour 24 cruiser</option><option value="car">Car (varied)</option><option value="saloon">Saloon car</option><option value="hatchback">Hatchback</option><option value="sports-car">2-seat sports car</option><option value="f40">Ferrari F40</option><option value="van">Van</option><option value="4x4-truck">4x4 truck</option><option value="lorry">Lorry</option><option value="bicycle">Bicycle</option></optgroup><optgroup label="Commercial and industrial"><option value="crate">Crate</option><option value="dumpster">Dumpster</option><option value="pallet">Pallet</option><option value="barrel">Barrel</option></optgroup></select></label>
+ <button id="place">Place at camera aim</button>
+ <button id="place-on-map">Place on terrain</button><button id="cancel-placement" hidden>Cancel placement</button>
+ <div id="place-status" role="status" aria-live="polite"></div><div id="selection">No selection</div><div id="object-tile"></div>
+ <label>X <input id="px" type="number" step="1"></label><label>Z <input id="pz" type="number" step="1"></label>
+ <label id="tree-options" hidden>Species <select id="tree-species"><option value="">From seed</option></select></label>
+ <div id="container-options" hidden>
+  <label>Container size <select id="container-size"></select></label>
+  <label>Colour <select id="container-colour"><option value="">From seed</option></select></label>
+  <label>Doors open <input id="container-doors-open" type="checkbox"></label>
+  <p>Apply changes to resize, repaint or open the container. In walking mode, approach its doors and press E or use Open / Close container.</p>
+ </div>
+ <div id="stack-options" hidden>
+  <p>Place or drag loose objects onto a supporting object to stack them. Matching containers, crates and pallets align automatically. Moving or rotating a support carries its cargo.</p>
+  <div id="stack-support"></div>
+  <button id="stack-detach" hidden>Put on ground</button>
+ </div>
+ <div id="person-options" hidden>
+  <label>Person height (m) <input id="person-height" type="number" min="0.8" max="2.4" step="0.05" value="1.75"></label>
+  <label>Gender / build <select id="person-gender"><option value="neutral">Neutral</option><option value="female">Female</option><option value="male">Male</option></select></label>
+  <label>Person pose <select id="person-pose"><option value="walk">Walk route</option><option value="stand">Stand</option><option value="sit">Sit</option></select></label>
+  <label>Walking distance (m) <input id="person-distance" type="number" min="2" max="20" step="0.5" value="6"></label>
+  <label>Walking speed (m/s) <input id="person-speed" type="number" min="0.2" max="1.8" step="0.05" value="1.05"></label>
+  <label>Seat height above ground (m) <input id="person-seat" type="number" min="0.1" step="0.01" value="0.4375"></label>
+  <p>Place on dry ground. X/Z is the route start; yaw points towards its other end. Select a mannequin and Apply changes to edit it. Sit is a rig pose, not automatic bench attachment.</p>
+  <div id="person-status" role="status" aria-live="polite"></div>
+ </div>
+ <label>Yaw ° <input id="yaw" type="number" step="15"></label><label>Seed <input id="seed" type="number" step="1"></label>
+ <div id="seed-paint" hidden><span id="seed-swatch"></span> <span id="seed-colour"></span></div>
+ <div id="house-options" hidden>
+  <label>Layout <select id="house-plan"><option value="">From seed</option></select></label>
+  <p id="office-seed-help" hidden>Office layouts are architectural families. Change Seed to vary rooms, size, storeys, setbacks and colours. Preview updates immediately; Apply changes rebuilds the building. Check clearance for larger footprints.</p>
+  <div id="plan-caption"></div>
+  <div id="plan-levels"></div>
+  <div id="plan-preview"></div>
+ </div>
+ <button id="apply">Apply changes</button><button id="delete">Delete selected</button><hr>
+ </div>
+ <p id="mapped-building-help">No mapped building footprints are available in this world.</p>
+ <button id="mapped-buildings" disabled>Generate houses from OSM</button>
+ <button id="download-population-backup">Download pre-generation backup</button>
+ <button id="save">Export world</button><label>Import world <input id="import" type="file" accept="application/json"></label>
+ <button id="clear">Reset edits</button><div id="message" role="status" aria-live="polite"></div>
+</aside>
+<div id="terrain-toolbar" role="group" aria-label="Terrain brush" hidden>
+ <button data-sculpt="raise" aria-pressed="true"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M3 37 Q12 35 19 26 Q30 14 41 26 Q48 35 57 37Z"/><path class="brush-arrow" d="M30 15V3M23 10L30 3L37 10"/></svg>Raise</button>
+ <button data-sculpt="lower" aria-pressed="false"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M3 21 H16 Q30 45 44 21 H57 L49 37 H11Z"/><path class="brush-arrow" d="M30 3V18M23 11L30 18L37 11"/></svg>Lower</button>
+ <button data-sculpt="level" aria-pressed="false"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M3 32L13 14H47L57 32Z"/></svg>Level</button>
+ <button data-sculpt="smooth" aria-pressed="false"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M3 32Q16 13 30 24T57 19V36H3Z"/><path class="brush-arrow" d="M5 20Q16 4 30 13T55 8"/></svg>Smooth</button>
+ <button data-sculpt="paint" aria-pressed="false"><svg viewBox="0 0 60 40" aria-hidden="true"><path d="M19 25L45 3Q51 0 53 6L31 32Z"/><path id="paint-swatch" stroke="white" stroke-width="2" d="M27 33Q22 40 5 36Q11 34 13 27Q18 20 27 33Z"/></svg>Land use</button>
+ <label for="terrain-radius"><span class="brush-size-icon" aria-hidden="true"></span><span>Radius <output id="terrain-size" for="terrain-radius">12 m</output></span>
+  <input type="range" id="terrain-radius" min="3" max="64" value="12" step="1"></label>
+ <label for="terrain-strength"><span>Strength <output id="terrain-strength-value" for="terrain-strength">100%</output></span>
+  <input type="range" id="terrain-strength" min="10" max="300" value="100" step="10"></label>
+</div>
+<section id="object-picker" aria-label="Object picker" hidden>
+ <div class="object-carousel-row">
+  <button id="object-previous" type="button" aria-label="Previous objects" aria-controls="object-carousel">&#8249;</button>
+  <div id="object-carousel" role="group" aria-label="Objects"></div>
+  <button id="object-next" type="button" aria-label="Next objects" aria-controls="object-carousel">&#8250;</button>
+ </div>
+ <nav id="object-categories" aria-label="Object categories"></nav>
+ <p>Choose an object, then click terrain to place it. Esc cancels.</p>
+</section>
+<div id="help">Click world to capture mouse · WASD move · Shift run · Space jump / ascend · F enter nearby vehicle or aircraft · Esc get out / release mouse</div>
+<div id="touch-controller" hidden>
+ <div id="touch-look" aria-label="Look around">Drag to look</div>
+ <div id="touch-movement">
+  <div class="touch-actions"><button type="button" data-control="Space" aria-label="Jump or ascend">Jump / up</button><button type="button" data-control="KeyQ" aria-label="Descend in editor">Down</button></div>
+  <div class="touch-pad" role="group" aria-label="Movement">
+   <button type="button" data-control="TurnLeft" aria-label="Rotate left">↶</button>
+   <button type="button" data-control="KeyW" aria-label="Move forward">▲</button>
+   <button type="button" data-control="TurnRight" aria-label="Rotate right">↷</button>
+   <button type="button" data-control="KeyA" aria-label="Move left">◀</button>
+   <button type="button" data-control="KeyS" aria-label="Move backward">▼</button>
+   <button type="button" data-control="KeyD" aria-label="Move right">▶</button>
+  </div>
+ </div>
+</div>
+<div id="loading"><div><small>FACTORY74 / ALDERNEY</small><h1>SIMMETRO</h1><p id="status">Loading renderer…</p><progress id="progress" max="4" value="0"></progress><p class="muted">Alderney · Island roads and traffic</p><button id="start" hidden>Enter Alderney</button></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+<script type="module">import('./src/main.js').catch(e=>{document.querySelector('#status').textContent='Startup failed: '+e.message; console.error(e);});</script>
+</body></html>

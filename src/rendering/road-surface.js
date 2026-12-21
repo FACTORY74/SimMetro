@@ -1,0 +1,153 @@
+﻿import {groundNoiseShader} from './ground-detail.js';
+
+export function roadPaint(road){
+ const oneWay=['yes','1','true','-1'].includes(road.tags?.oneway);
+ const paved=road.rank===3&&road.surface!=='earth';
+ return {
+  centre:paved&&!oneWay&&road.tags?.lanes!=='1'&&(road.width>=4.8||road.markings?.center==='dashed'),
+  edges:paved&&(road.width>=5.5||!!road.markings?.edges)
+ };
+}
+
+// The terrain grid has two triangles per cell, in row-major order.
+// Rasterise a conservative strip so empty tile areas need no road shading.
+export function roadTriangles(runs,tile,n,indices){
+ const cell=tile.size/n,used=new Uint8Array(n*n),result=[];
+ const clamp=i=>Math.min(n-1,Math.max(0,Math.floor(i)));
+ for(const r of runs){
+  const pad=(r.width*.5+.6)/cell;
+  for(let i=1;i<r.points.length;i++){
+   const a=r.points[i-1],b=r.points[i];
+   const x=(a.x-tile.x)/cell,z=(a.z-tile.z)/cell;
+   const dx=(b.x-a.x)/cell,dz=(b.z-a.z)/cell;
+   const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))));
+   for(let k=0;k<=steps;k++){
+    const u=x+dx*k/steps,v=z+dz*k/steps;
+    const left=clamp(u-pad-.5),right=clamp(u+pad+.5);
+    for(let j=clamp(v-pad-.5);j<=clamp(v+pad+.5);j++)used.fill(1,j*n+left,j*n+right+1);
+   }
+  }
+ }
+ for(let i=0;i<used.length;i++)if(used[i])for(let k=0;k<6;k++)result.push(indices[6*i+k]);
+ return result;
+}
+
+// Intersect consecutive offset lines at the bend. Clamp the mitre to
+// avoid spikes at switchbacks. All coordinates and widths are in metres.
+function path(points,offset=0){
+ const line=new Path2D();
+ let before;
+ for(let i=0;i<points.length;i++){
+  const p=points[i],next=points[i+1];
+  let x=p.x,z=p.z;
+  if(offset){
+   const span=next?Math.hypot(next.x-x,next.z-z):0;
+   const after=span?{x:(z-next.z)/span,z:(next.x-x)/span}:before;
+   before??=after;
+   const k=offset/Math.max(.65,1+before.x*after.x+before.z*after.z);
+   x+=(before.x+after.x)*k;z+=(before.z+after.z)*k;
+   before=after;
+  }
+  if(i)line.lineTo(x,z);else line.moveTo(x,z);
+ }
+ return line;
+}
+
+export function drawRoadSurface(canvas,{runs,junctions},left,top,scale){
+ const ground=canvas.getContext('2d'),detail=scale>=2;
+ function setup(ctx){
+  ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+  ctx.lineJoin='round';ctx.lineCap='round';
+ }
+ setup(ground);
+ const stroke=(ctx,line,width,colour)=>{
+  ctx.strokeStyle=colour;ctx.lineWidth=width;ctx.stroke(line);
+ };
+ const lines=runs.map(road=>({road,line:path(road.points)}));
+ for(let rank=0;rank<=3;rank++){
+  const group=lines.filter(({road})=>road.rank===rank);
+  // Build shoulders, then fill the entire class so junctions join cleanly.
+  for(const {road:r,line} of group){
+   const w=Math.max(r.width,1.25/scale);
+   stroke(ground,line,w+.62,r.surface==='earth'?'#907950':'#877f70');
+   stroke(ground,line,w+.24,r.surface==='earth'?'#a58e67':'#514f48');
+  }
+  for(const {road:r,line} of group){
+   const w=Math.max(r.width,1.25/scale);
+   const colour=r.surface==='earth'?(rank?'#b79b72':'#c4ae88'):rank<3&&r.surface==='paved'?'#a59f93':rank===3?'#55575a':'#696965';
+   stroke(ground,line,w,colour);
+   if(rank===1&&r.surface==='earth')stroke(ground,line,w*.32,'#918956');
+  }
+ }
+ if(!detail)return;
+ // Wear belongs to the asphalt and continues under every junction.
+ ground.lineCap='butt';
+ const paved=lines.filter(({road:r})=>r.rank===3&&r.surface!=='earth');
+ for(const {road:r} of paved)for(const side of [-1,1]){
+  const track=path(r.points,side*r.width*.245);
+  stroke(ground,track,r.width*.29,'rgba(185,180,164,.085)');
+  stroke(ground,track,r.width*.14,'rgba(210,204,186,.055)');
+ }
+ // Subtract each side-road mouth separately. Overlapping approaches must
+ // stay open, so intersect the clips instead of combining their holes.
+ function excludeArm(node,arm){
+  const {x,z}=node,{dx,dz,width}=arm;
+  const half=width*.5,length=Math.max(...node.arms.map(a=>a.width))*1.5;
+  ground.beginPath();
+  ground.rect(left,top,canvas.width/scale,canvas.height/scale);
+  ground.moveTo(x-dz*half,z+dx*half);
+  ground.lineTo(x+dz*half,z-dx*half);
+  ground.lineTo(x+dx*length+dz*half,z+dz*length-dx*half);
+  ground.lineTo(x+dx*length-dz*half,z+dz*length+dx*half);
+  ground.closePath();ground.clip('evenodd');
+ }
+ for(const {road:r,line} of paved){
+  const {centre,edges}=roadPaint(r);
+  const connected=[...junctions].filter(node=>node.arms.some(a=>a.id===r.id));
+  if(edges){
+   ground.save();
+   for(const node of connected)for(const arm of node.arms){
+    if(arm.id===r.id||node.through.has(r.id)&&node.through.has(arm.id))continue;
+    excludeArm(node,arm);
+   }
+   for(const side of [-1,1])stroke(ground,path(r.points,side*(r.width*.5-.27)),.125,'#dedac4');
+   ground.restore();
+  }
+  if(centre){
+   ground.save();
+   for(const node of connected)if(!node.through.has(r.id)){
+    const radius=Math.max(...node.arms.map(a=>a.width))*.5+.18;
+    ground.beginPath();ground.rect(left,top,canvas.width/scale,canvas.height/scale);
+    ground.moveTo(node.x+radius,node.z);ground.arc(node.x,node.z,radius,0,2*Math.PI);
+    ground.clip('evenodd');
+   }
+   ground.setLineDash([2.6,3.8]);ground.lineDashOffset=r.start%6.4;
+   stroke(ground,line,.165,'#f4ecd2');
+   ground.restore();
+  }
+ }
+}
+
+// The canvas carries the road layout. Sample aggregate and weathering in
+// world metres so they stay fixed when the camera rebases or LOD changes.
+export function textureRoad(material,tile){
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.roadOrigin={value:[tile.x,tile.z]};
+  shader.vertexShader=shader.vertexShader.replace('#include <common>',
+   '#include <common>\nuniform vec2 roadOrigin; varying vec2 groundPosition;')
+   .replace('#include <begin_vertex>','#include <begin_vertex>\ngroundPosition=position.xz+roadOrigin;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+groundNoiseShader)
+   .replace('#include <map_fragment>',`#include <map_fragment>
+    vec2 p=groundPosition;
+    float footprint=length(fwidth(p));
+    float fine=1.-smoothstep(.035,.23,footprint);
+    float chips=groundNoise(p*17.)-.5;
+    float grit=groundNoise(p*5.3)-.5;
+    float weather=groundNoise(p*.38)-.5;
+    float aggregate=1.+.32*weather+.26*grit*(1.-smoothstep(.12,.65,footprint))+.62*chips*fine;
+    float paint=smoothstep(.32,.69,diffuseColor.g);
+    float worn=smoothstep(.48,.75,-chips-grit*.75)*fine;
+    diffuseColor.rgb*=aggregate*(1.-.65*paint*worn);`);
+ };
+ material.customProgramCacheKey=()=>'alderney-road-surface-1';
+}

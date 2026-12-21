@@ -1,2 +1,0 @@
-{"id":"power.waste","kind":"power","variant":"i","label":"Waste-to-energy plant","constructionCost":1400,
- "powerPlant":{"capacityKw":300,"upkeep":120,"storageKwh":0}}

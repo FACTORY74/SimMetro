@@ -1,0 +1,63 @@
+export const containerSizes={
+ '10ft':[2.991,2.591],'20ft':[6.058,2.591],'40ft':[12.192,2.591],'40ft-high':[12.192,2.896]
+};
+export const containerColours={
+ blue:0x24558b,red:0xa33527,green:0x27705a,orange:0xe57324,white:0xe1e2dc,grey:0x687580,yellow:0xe5b231
+};
+export const barrelPaints=[
+ {name:'Blue / white',paint:0x23567c,band:0xd7ddda,label:0xc43d26},
+ {name:'Red / cream',paint:0xb7291b,band:0xf6e8bd,label:0x283138},
+ {name:'Yellow / black',paint:0xf3b51b,band:0x16191c,label:0xf3b51b},
+ {name:'Green / white',paint:0x216047,band:0xe6e7de,label:0xcd3924},
+ {name:'Black / orange',paint:0x1d2227,band:0xf57420,label:0x171b20},
+ {name:'White / blue',paint:0xe9e7dc,band:0x195a9c,label:0xf7d14e},
+ {name:'Rust / sand',paint:0x87412a,band:0xc19a68,label:0x402b23},
+ {name:'Steel / red',paint:0x89979c,band:0xa82119,label:0xf1eee3}
+];
+export function barrelPaint(seed=1){
+ const n=barrelPaints.length;
+ return barrelPaints[((Math.trunc(seed)-1)%n+n)%n];
+}
+export const industrialItems={
+ 'iso-container':['ISO container',2.438,6.058],
+ 'k-rail':['Concrete K-rail',3.66,.61],
+ 'cell-tower':['Cellphone tower',3.8,3.8,true],
+ 'fuel-tank':['Oil / fuel tank',4.4,4.4,true],
+ barrel:['Oil barrel',.59,.59],
+ skip:['Open skip',3.5,1.75],
+ dumpster:['Dumpster',1.7,.95],
+ 'wheelie-bin':['Wheelie bin',.59,.74],
+ crate:['Wooden crate',.8,.8],
+ 'solar-array':['Solar panel installation',4.8,3.8,true],
+ 'wind-turbine':['Wind turbine (30 m)',3,3,true]
+};
+export function isIndustrial(kind){return typeof kind==='string'&&Object.hasOwn(industrialItems,kind);}
+export function industrialSpec({kind,seed=1,containerSize='20ft',containerColour}){
+ const [,w,d,pad=false]=industrialItems[kind];
+ if(kind==='barrel')return {w,d,pad,...barrelPaint(seed)};
+ if(kind!=='iso-container')return {w,d,pad};
+ const [length,h]=containerSizes[containerSize];
+ const colours=Object.values(containerColours);
+ const paint=containerColour?containerColours[containerColour]:colours[Math.abs(Math.floor(seed))%colours.length];
+ return {w,d:length,h,paint,pad};
+}
+export function containerColliders(doorsOpen,w,d){
+ return doorsOpen?[
+  {x:-w/2+.07,z:0,w:.14,d},
+  {x:w/2-.07,z:0,w:.14,d},
+  {x:0,z:-d/2+.07,w,d:.14}
+ ]:[{x:0,z:0,w,d}];
+}
+export function nearestContainerDoor(candidates,point,reach=3.2){
+ let nearest=null,best=reach;
+ for(const {record,door} of candidates){
+  const distance=Math.hypot(point.x-door.x,point.y-door.y,point.z-door.z);
+  if(distance<=best){nearest=record;best=distance;}
+ }
+ return nearest;
+}
+export function validContainerOptions(r){
+ return (r.containerSize===undefined||r.kind==='iso-container'&&typeof r.containerSize==='string'&&Object.hasOwn(containerSizes,r.containerSize))&&
+  (r.containerColour===undefined||r.kind==='iso-container'&&typeof r.containerColour==='string'&&Object.hasOwn(containerColours,r.containerColour))&&
+  (r.doorsOpen===undefined||r.kind==='iso-container'&&typeof r.doorsOpen==='boolean');
+}
