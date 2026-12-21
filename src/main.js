@@ -39,7 +39,9 @@ import {createInteriorFade} from './rendering/interior-fade.js';
 import {buildingInteriorState,interiorOwners} from './world/interior-streaming.js';
 import {createWorldView} from './rendering/world-view.js';
 import {createFeature,createFeatureHandles} from './rendering/features.js';
-import {createTrafficStream} from './streaming/traffic-stream.js';
+import {createTrafficStream,createJourneySelector} from './streaming/traffic-stream.js';
+import {createJourneyOverlay} from './rendering/journey-overlay.js';
+import {generateTown} from './world/town-generator.js';
 import {drawMinimap,zoomMinimap,updateWindIndicator} from './rendering/minimap.js';
 import {populateMappedBuildings} from './world/osm-buildings.js';
 import {configureSurface} from './world/terrain-surface.js';
@@ -63,7 +65,8 @@ import {stackable,stackAbove,carryStack,clearSupport,validStacks} from './world/
 import {restOn,dropTarget,supportPoint} from './editor/stack.js';
 const $=id=>document.getElementById(id), stage=(s,n)=>{$('status').textContent=s;$('progress').value=n;};
 const editKind=()=>$('edit-kind').value==='terrain-patch'?$('terrain-patch-tool').value:$('edit-kind').value;
-const landscape=await loadLandscape();
+const landscape=await loadLandscape(document.body.dataset.landscape);
+const starterTown=landscape.id==='starter-town';
 const terrainEdits=landscape.terrainEdits;
 let airfield,quays=[],removedTrees=new Set(),selectedDefaultTree=null;
 configureSurface(landscape,()=>airfield,()=>quays);
@@ -80,7 +83,7 @@ const objectLod=createObjectLod(scene);
 // usual streaming radius and distance fog.
 const updateAirTraffic=createAirTraffic(scene);
 stage('Preparing terrain…',1);
-const origin={x:0,y:0,z:0},player={x:0,y:0,z:14},eye={x:0,y:1.65,z:14};let yaw=0,pitch=0,mode='walk',vy=0,selected=null,selectionBox=null,keys=new Set(),look=false,drag=null;const tiles=new Map(),entities=new Map(),featureEntities=new Map(),lod=createAdaptiveLod(),roadData={points:{},ways:[],roads:[]};let records=[],features=[],serial=0;const sharedMode=document.body.dataset.worldMode!=='local';let localSaver=null;
+const origin={x:0,y:0,z:0},player={x:0,y:0,z:14},eye={x:0,y:1.65,z:14};let yaw=0,pitch=0,mode='walk',vy=0,selected=null,selectionBox=null,keys=new Set(),look=false,drag=null;const tiles=new Map(),entities=new Map(),featureEntities=new Map(),lod=createAdaptiveLod(),roadData={points:{},ways:[],roads:[]};let records=[],features=[],serial=0;const sharedMode=starterTown||document.body.dataset.worldMode!=='local';let localSaver=null;
 $('mode').hidden=sharedMode;
 const positionScope=(sharedMode?'shared:':'local:')+new URL('.',location.href).pathname;
 let playerPosition,updateMap,savedPlayerPosition=null;
@@ -133,7 +136,7 @@ function setupLocalSaver(revision,endpoint,pendingDraft){
 {
  playerPosition=createPlayerPosition(positionScope+':'+landscape.id,landscape.revision);
  const endpoint='./api/alderney',filename='alderney-world.json';
- let loaded=sharedMode
+ let loaded=starterTown?null:sharedMode
   ?(document.body.dataset.islandFile==='yes'?await loadSharedWorld('./'+filename):null)
   :await loadLocalWorld(endpoint,{manifest:true});
  if(loaded){
@@ -179,7 +182,7 @@ function setupLocalSaver(revision,endpoint,pendingDraft){
   $('local-save').dataset.failed='true';$('export-unsaved').hidden=false;
   $('local-save-status').textContent='Cannot read browser recovery: '+recoveryError+'. Export your edits before leaving.';
  }
- if(!worldEditor.valid(a))throw Error('Invalid Alderney world file.');
+ if(!worldEditor.valid(a))throw Error('Invalid '+landscape.name+' world file.');
  a=worldEditor.serialize(a);
  if(Array.isArray(a.objectChunks)){
   objectChunkManifest=a;
@@ -312,7 +315,7 @@ function mountTerrain(t,g){
  g.userData.setTileLines(showTileLines);
  scene.add(g);
 }
-const terrainPool=createTerrainPool(workerCount(navigator),()=>({roads:roadData.roads,edits:terrainEdits,airfield,quays}));
+const terrainPool=createTerrainPool(starterTown?0:workerCount(navigator),()=>({roads:roadData.roads,edits:terrainEdits,airfield,quays}));
 const tileStream=createTileStream({tiles,pool:terrainPool,build:buildTerrain,mount:mountTerrain,release:dispose,radius:landscape?2:1});
 function refreshGrass(changed=[],updated=[],removed=[]){
  for(const r of removed)if(buildingAreas.get(r.id)){
@@ -547,13 +550,43 @@ function addEntity(r){
 }
 function removeEntity(id){let e=entities.get(id);if(e){dispose(e.group);entities.delete(id);}}
 function removeFeatureEntity(id){let e=featureEntities.get(id);if(e){dispose(e.group);featureEntities.delete(id);}}
-const startTraffic=()=>createTrafficStream(roadData.points,roadData.ways,island?{count:96}:undefined);
+const residentBuildingKinds=new Set(['house','office','warehouse','factory','industrial-hall','retail','cafe']);
+const residentBuildings=items=>items.filter(item=>residentBuildingKinds.has(item.kind));
+const buildingSignature=items=>JSON.stringify(items.map(({id,kind,x,z})=>[id,kind,x,z]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));
+let trafficBuildings=residentBuildings(records);
+if(objectChunkManifest){
+ stage('Preparing resident journeys…',1);
+ await new Promise(requestAnimationFrame);
+ if(!sharedMode){
+  const full=await loadEditableLocalWorld(localStreamRevision,validCurrentWorld);
+  trafficBuildings=residentBuildings(full.records);
+ }else{
+  trafficBuildings=[];
+  for(let i=0;i<objectChunkManifest.objectChunks.length;i+=16){
+   const chunks=await loadSharedObjectChunks(objectChunkManifest,objectChunkManifest.objectChunks.slice(i,i+16));
+   for(const chunk of chunks.values())trafficBuildings.push(...residentBuildings(chunk.records));
+  }
+ }
+}
+let trafficBuildingSignature=buildingSignature(trafficBuildings),trafficNoticeShown=false;
+function startTraffic(){
+ const town=trafficBuildings.some(building=>building.kind==='house')
+  ?generateTown(trafficBuildings):{households:[],residents:[],workplaces:[]};
+ return createTrafficStream(roadData.points,roadData.ways,{count:island?96:36,scaleToRoads:true,
+  residentTown:{records:trafficBuildings,town,...(starterTown?{parking:features.filter(feature=>feature.kind==='patch-parking')}:{})}});
+}
 let traffic=startTraffic();
+const journeyOverlay=createJourneyOverlay((x,z)=>landscape.groundAt(x,z)),journeySelector=createJourneySelector(),journeyProjection=new T.Vector3();
+scene.add(journeyOverlay.group);
+let highlightedJourney=null,journeyRefresh=0;
 // A vehicle keeps the same seed and id until the roads change. Cache its
 // model on first sight (at most one per fleet member), but keep distant
 // models out of the scene, shadow passes and headlight selection.
 const trafficModels=new Map(),trafficEntities=new Map();
 function rebuildTraffic(){
+ if(!objectChunkStream)trafficBuildings=residentBuildings(records);
+ trafficBuildingSignature=buildingSignature(trafficBuildings);trafficNoticeShown=false;
+ journeySelector.reset();journeyOverlay.clear();highlightedJourney=null;journeyRefresh=0;
  traffic.dispose();
  for(const e of trafficModels.values())dispose(e.group);
  trafficModels.clear();trafficEntities.clear();
@@ -561,10 +594,15 @@ function rebuildTraffic(){
 }
 function updateTraffic(dt,p){
  const fleet=traffic.update(dt);
+ if(traffic.ready&&!fleet.length&&!trafficNoticeShown){
+  $('message').textContent='No resident car journeys: connected homes and workplaces or shops are needed.';
+  trafficNoticeShown=true;
+ }
  // Spread first-time construction over frames after a teleport. Prioritise
  // the closest missing car so distant ones never delay nearby traffic.
  let next=null,nearest=420;
  for(const vehicle of fleet){
+  if(vehicle.parked&&!vehicle.visibleParked||vehicle.visible===false)continue;
   if(trafficModels.has(vehicle.id))continue;
   const distance=Math.hypot(vehicle.x-p.x,vehicle.z-p.z);
   if(distance<nearest){next=vehicle;nearest=distance;}
@@ -579,6 +617,10 @@ function updateTraffic(dt,p){
  for(const vehicle of fleet){
   const {id,x,z,yaw}=vehicle;
   let e=trafficEntities.get(id);
+  if(vehicle.parked&&!vehicle.visibleParked||vehicle.visible===false){
+   if(e){scene.remove(e.group);trafficEntities.delete(id);}
+   continue;
+  }
   if(Math.hypot(x-p.x,z-p.z)>=420){
    if(e){scene.remove(e.group);trafficEntities.delete(id);}
    continue;
@@ -591,6 +633,25 @@ function updateTraffic(dt,p){
   const y=alignVehicle(e.group,x,z,yaw,2.1,4.45,.14);
   at(e.group,x,y,z);
  }
+}
+function updateJourneyOverlay(now){
+ journeyOverlay.rebase(origin);
+ const available=traffic.vehicles.filter(vehicle=>!vehicle.parked&&vehicle.visible!==false&&trafficEntities.has(vehicle.id));
+ const onScreen=available.filter(vehicle=>{
+  journeyProjection.set(vehicle.x-origin.x,landscape.groundAt(vehicle.x,vehicle.z)+1-origin.y,vehicle.z-origin.z).project(camera);
+  return Math.abs(journeyProjection.x)<=1&&Math.abs(journeyProjection.y)<=1&&journeyProjection.z>=-1&&journeyProjection.z<=1;
+ });
+ const id=journeySelector.update(available,now,onScreen);
+ if(id!==highlightedJourney){
+  highlightedJourney=id;traffic.select(id);journeyOverlay.clear();journeyRefresh=0;
+ }
+ if(!id)return;
+ const vehicle=available.find(item=>item.id===id);
+ if(now>=journeyRefresh){
+  const route=traffic.route;
+  if(route?.id===id)journeyOverlay.set(route,vehicle);else journeyOverlay.clear();
+  journeyRefresh=now+100;
+ }else journeyOverlay.move(vehicle);
 }
 function streamFeatures(p){
  const nearby=featureCells.query(p,380,mode==='editor'?selectedFeature?.id:null);
@@ -1011,6 +1072,7 @@ function setMode(){
   pitch=island?-.72:-.55;
  }else{
   cancelRoadDrawing();cancelFeatureDrawing();cancelPlacement();
+  if(buildingSignature(residentBuildings(records))!==trafficBuildingSignature)rebuildTraffic();
   if(aboard){
    const r=records.find(r=>r.id===aboard.e.r.id);
    if(r)positionPlayer({...onBoat({r,y:landscape.field(r.x,r.z).water},aboard.p),yaw});
@@ -1923,7 +1985,7 @@ $('auto-time').onchange=e=>environment.setAutomaticTime(e.target.checked);
 $('time').oninput=e=>{environment.setTime(Number(e.target.value));$('auto-time').checked=false;environment.setAutomaticTime(false);};
 // Simple coloured humanoid proxy, visible while editing.
 const avatar=new T.Group();for(let [x,y,z,w,h,d,c] of [[0,1.2,0,.47,.65,.26,0x376575],[0,1.69,0,.28,.3,.27,0xd5ae87],[-.15,.45,0,.19,.85,.22,0x3a4247],[.15,.45,0,.19,.85,.22,0x3a4247],[-.34,1.19,0,.17,.58,.19,0x376575],[.34,1.19,0,.17,.58,.19,0x376575]]){let m=new T.Mesh(sharedBox,material(c));m.position.set(x,y,z);m.scale.set(w,h,d);avatar.add(m);}enableObjectShadows(avatar);scene.add(avatar);
-stage('Generating Alderney…',2);await new Promise(requestAnimationFrame);
+stage('Generating '+landscape.name+'…',2);await new Promise(requestAnimationFrame);
 const previousPosition=playerPosition.load();
 positionPlayer(previousPosition);
 while(tileStream.pending){
@@ -2023,6 +2085,7 @@ function tick(now){
  at(camera,eye.x,eye.y,eye.z);
  if(driving&&!driving.entity.aircraft)camera.quaternion.copy(driving.entity.group.quaternion).multiply(driverLook.setFromEuler(driverEuler.set(pitch,wrappedAngle(yaw-driving.entity.r.yaw),0)));
  else camera.rotation.set(pitch,yaw,0,'YXZ');
+ camera.updateMatrixWorld();updateJourneyOverlay(now);
  if(mode==='editor'&&editKind()==='terrain'){camera.updateMatrixWorld();terrainEditor.update(dt);}
  if(placing)updatePlacementPreview();
  avatar.visible=mode==='editor';at(avatar,player.x,player.y,player.z);avatar.rotation.y=yaw;

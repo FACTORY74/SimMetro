@@ -270,7 +270,15 @@
   </div>
  </div>
 </div>
-<div id="loading"><div><small>FACTORY74 / ALDERNEY</small><h1>SIMMETRO</h1><p id="status">Loading renderer…</p><progress id="progress" max="4" value="0"></progress><p class="muted">Alderney · Island roads and traffic</p></div></div>
+<div id="loading"><div><small>FACTORY74</small><h1>SIMMETRO</h1><div id="world-choice"><p>Choose a world</p><button type="button" data-landscape="alderney">Alderney</button> <button type="button" data-landscape="starter-town">Starter town · view-only prototype</button></div><p id="status" hidden>Loading renderer…</p><progress id="progress" max="4" value="0" hidden></progress><p class="muted"></p></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
-<script type="module">import('./src/main.js').catch(e=>{document.querySelector('#status').textContent='Startup failed: '+e.message; console.error(e);});</script>
+<script type="module">
+for(const button of document.querySelectorAll('#world-choice button'))button.addEventListener('click',()=>{
+ document.body.dataset.landscape=button.dataset.landscape;
+ document.querySelector('#world-choice').hidden=true;
+ document.querySelector('#status').hidden=false;
+ document.querySelector('#progress').hidden=false;
+ import('./src/main.js').catch(e=>{document.querySelector('#status').textContent='Startup failed: '+e.message;console.error(e);});
+},{once:true});
+</script>
 </body></html>

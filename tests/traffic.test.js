@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTrafficGraph,createTrafficSimulation} from '../src/world/traffic.js';
+import {initialTownWorld} from '../src/world/starter-town.js';
 
 const points={a:{id:'a',x:-50,z:0},j:{id:'j',x:0,z:0},b:{id:'b',x:50,z:0},c:{id:'c',x:0,z:50}};
 const ways=[{id:'east-west',roadType:'residential',nodes:['a','j','b'],segments:[{kind:'line'},{kind:'line'}]},{id:'branch',roadType:'residential',nodes:['j','c'],segments:[{kind:'line'}]}];
@@ -102,18 +103,124 @@ test('a vehicle releases its previous junction before reserving a nearby one',()
  assert.ok(cleared,'following traffic can enter the previous junction');
 });
 
-test('a blocked exit does not reserve the junction or push a waiting vehicle backwards',()=>{
+test('a blocked exit does not prevent another vehicle crossing or push a waiting vehicle backwards',()=>{
  let simulation=createTrafficSimulation(points,ways,{count:0}),edge=(from,to)=>simulation.graph.edges.find(edge=>edge.from===from&&edge.to===to);
  let waiting={id:'waiting',edge:edge('a','j'),along:44,speed:5,maxSpeed:9,next:edge('j','b')};
  let crossing={id:'crossing',edge:edge('c','j'),along:43,speed:5,maxSpeed:9,next:edge('j','a')};
- simulation.vehicles.push(waiting,crossing,{id:'blocker',edge:edge('j','b'),along:3,speed:0,maxSpeed:0});
+ simulation.vehicles.push(waiting,crossing,
+  {id:'blocker-b',edge:edge('j','b'),along:3,speed:0,maxSpeed:0},
+  {id:'blocker-c',edge:edge('j','c'),along:3,speed:0,maxSpeed:0});
  let crossed=false;
  for(let i=0;i<300;i++){
+  const previous={edge:waiting.edge,along:waiting.along};
   simulation.update(.1);
-  assert.ok(waiting.along>=44,'waiting vehicle stays at or beyond its original position');
+  if(waiting.edge===previous.edge)assert.ok(waiting.along>=previous.along,'waiting vehicle does not move backwards');
   if(crossing.edge===edge('j','a'))crossed=true;
  }
  assert.ok(crossed,'another vehicle can cross while the exit is blocked');
+});
+
+test('a vehicle cannot enter when it cannot clear the junction behind a queue',()=>{
+ const pts={a:{x:-50,z:0},j:{x:0,z:0},b:{x:50,z:0},c:{x:0,z:-50}};
+ const oneWay=(id,nodes)=>({id,roadType:'mapped',osm:{tags:{highway:'residential',oneway:'yes'}},nodes,segments:[{kind:'line'}]});
+ const sim=createTrafficSimulation(pts,[{id:'in',roadType:'residential',nodes:['a','j'],segments:[{kind:'line'}]},oneWay('out',['j','b']),oneWay('cross-in',['c','j'])],{count:0});
+ const edge=(from,to)=>sim.graph.edges.find(edge=>edge.from===from&&edge.to===to);
+ const waiting={id:'waiting',edge:edge('a','j'),along:42,speed:5,maxSpeed:7,next:edge('j','b')};
+ const crossing={id:'crossing',edge:edge('c','j'),along:42,speed:5,maxSpeed:7,next:edge('j','a')};
+ sim.vehicles.push(waiting,crossing,{id:'queued',edge:edge('j','b'),along:12,speed:0,maxSpeed:0});
+ let crossed=false;
+ for(let i=0;i<300;i++){
+  sim.update(.1);
+  if(crossing.edge===edge('j','a')){crossed=true;break;}
+ }
+ assert.ok(crossed,'a car waiting behind an exit queue must leave the junction available');
+ assert.equal(waiting.edge,edge('a','j'),'the waiting car must not enter an exit it cannot clear');
+});
+
+test('the starter town sustains traffic using a fleet scaled to its road network',()=>{
+ const {points,ways}=initialTownWorld();
+ for(const seed of [1,7,7401]){
+  const sim=createTrafficSimulation(points,ways,{count:96,seed,scaleToRoads:true});
+  assert.ok(sim.vehicles.length>=20&&sim.vehicles.length<=40,'keep a visible fleet without saturating the small grid');
+  let distance=0;
+  for(let tick=0;tick<9000;tick++){
+   const before=sim.vehicles.map(v=>[v.x,v.z]);
+   sim.update(.1);
+   if(tick>=8400)sim.vehicles.forEach((v,i)=>distance+=Math.hypot(v.x-before[i][0],v.z-before[i][1]));
+  }
+  assert.ok(distance/(60*sim.vehicles.length)>2,'traffic remains moving after 15 simulated minutes');
+ }
+});
+
+test('a car chooses an open alternative when its chosen exit is blocked',()=>{
+ const simulation=createTrafficSimulation(points,ways,{count:0}),edge=(from,to)=>simulation.graph.edges.find(edge=>edge.from===from&&edge.to===to);
+ const car={id:'car',edge:edge('a','j'),along:42,speed:5,maxSpeed:7,next:edge('j','b')};
+ const blocker={id:'blocker',edge:edge('j','b'),along:3,speed:0,maxSpeed:0};
+ simulation.vehicles.push(car,blocker);
+ let entered=false;
+ for(let i=0;i<200;i++){
+  simulation.update(.1);
+  assert.ok(Math.hypot(car.x-blocker.x,car.z-blocker.z)>2.2,'car avoids the blocked exit');
+  if(car.edge===edge('j','c')){entered=true;break;}
+ }
+ assert.ok(entered,'car takes the unblocked branch');
+ assert.equal(blocker.along,3);
+});
+
+test('a sharp alternative remains available when the preferred through road is blocked',()=>{
+ const fork={...points,c:{id:'c',x:-40,z:30}};
+ const simulation=createTrafficSimulation(fork,ways,{count:0}),edge=(from,to)=>simulation.graph.edges.find(edge=>edge.from===from&&edge.to===to);
+ const car={id:'car',edge:edge('a','j'),along:42,speed:5,maxSpeed:7,next:edge('j','b')};
+ simulation.vehicles.push(car,{id:'blocker',edge:edge('j','b'),along:3,speed:0,maxSpeed:0});
+ let entered=false;
+ for(let i=0;i<200;i++){
+  simulation.update(.1);
+  if(car.edge===edge('j','c')){entered=true;break;}
+ }
+ assert.ok(entered);
+});
+
+test('a car eventually returns the way it came when every forward exit stays blocked',()=>{
+ const simulation=createTrafficSimulation(points,[ways[0]],{count:0}),edge=(from,to)=>simulation.graph.edges.find(edge=>edge.from===from&&edge.to===to);
+ const car={id:'car',edge:edge('a','j'),along:42,speed:5,maxSpeed:7,next:edge('j','b')};
+ const blocker={id:'blocker',edge:edge('j','b'),along:3,speed:0,maxSpeed:0};
+ simulation.vehicles.push(car,blocker);
+ let returned=false;
+ for(let i=0;i<300;i++){
+  simulation.update(.1);
+  assert.ok(Math.hypot(car.x-blocker.x,car.z-blocker.z)>2.2,'car avoids the blocked exit');
+  if(i<20)assert.equal(car.next,edge('j','b'),'do not turn back for a brief blockage');
+  if(car.edge===edge('j','a')){returned=true;break;}
+ }
+ assert.ok(returned,'car takes the clear return lane rather than waiting forever');
+});
+
+test('a car waits when all alternative exits are occupied',()=>{
+ const simulation=createTrafficSimulation(points,ways,{count:0}),edge=(from,to)=>simulation.graph.edges.find(edge=>edge.from===from&&edge.to===to);
+ const car={id:'car',edge:edge('a','j'),along:42,speed:5,maxSpeed:7,next:edge('j','b')};
+ const blockers=['a','b','c'].map((to,i)=>({id:`blocker-${i}`,edge:edge('j',to),along:3,speed:0,maxSpeed:0}));
+ simulation.vehicles.push(car,...blockers);
+ for(let i=0;i<200;i++)simulation.update(.1);
+ assert.equal(car.edge,edge('a','j'));
+ assert.ok(car.along<car.edge.length);
+ simulation.vehicles.splice(simulation.vehicles.indexOf(blockers[2]),1);
+ let entered=false;
+ for(let i=0;i<200;i++){
+  simulation.update(.1);
+  if(car.edge===edge('j','c')){entered=true;break;}
+ }
+ assert.ok(entered,'car takes an alternative when it becomes clear');
+});
+
+test('rerouting respects one-way roads when no legal exit is clear',()=>{
+ const oneWay=(id,nodes)=>({id,roadType:'mapped',osm:{tags:{highway:'residential',oneway:'yes'}},nodes,segments:[{kind:'line'}]});
+ const simulation=createTrafficSimulation(points,[oneWay('in',['a','j']),oneWay('out',['j','b']),oneWay('wrong-way',['c','j'])],{count:0});
+ const edge=(from,to)=>simulation.graph.edges.find(edge=>edge.from===from&&edge.to===to);
+ const car={id:'car',edge:edge('a','j'),along:42,speed:5,maxSpeed:7,next:edge('j','b')};
+ simulation.vehicles.push(car,{id:'blocker',edge:edge('j','b'),along:3,speed:0,maxSpeed:0});
+ for(let i=0;i<200;i++)simulation.update(.1);
+ assert.equal(car.edge,edge('a','j'));
+ assert.equal(car.next,edge('j','b'));
 });
 
 test('traffic can spawn and circulate on a short isolated road',()=>{

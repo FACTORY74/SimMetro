@@ -49,7 +49,7 @@ export function tree(seed,species,style){
 
 export function addTrees(group,tile,roads,landscape,vertices,n,airfield,removedTrees,preparedTrees,patches=[]){
  const candidates=preparedTrees??treesForTile(tile,roads,landscape,removedTrees);
- const distant=tile.size>64,batches=new Map(),trees=candidates.filter(tree=>!removedTrees?.has(tree.id)&&!onAirfield(airfield,tree.x,tree.z,(tree.radius??5)+2)&&!patches.some(patch=>pointInFeatureArea(tree.x,tree.z,patch.points)));
+ const distant=tile.size>64,batches=new Map(),trees=candidates.filter(tree=>!removedTrees?.has(tree.id)&&!onAirfield(airfield,tree.x,tree.z,(tree.radius??5)+2)&&!patches.some(patch=>pointInFeatureArea(tree.x,tree.z,patch.points,landscape?.id==='starter-town'&&patch.kind==='patch-parking'?(tree.radius??5):0)));
  group.userData.minimapTrees=trees;
  group.userData.treeMeshes=[];
  for(const form of trees){

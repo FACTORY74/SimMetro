@@ -2,21 +2,23 @@ import {drawRoadLines} from './rendering/road-lines.js';
 
 const $=id=>document.getElementById(id);
 
-export async function loadLandscape(){
- return (await import('./world/alderney.js')).alderney;
+export async function loadLandscape(id='alderney'){
+ if(id==='alderney')return (await import('./world/alderney.js')).alderney;
+ if(id==='starter-town')return (await import('./world/starter-town.js')).starterTown;
+ throw Error('Unknown landscape: '+id);
 }
 
 export function setupTour(landscape,visit,editable=true){
  document.title='SimMetro · '+landscape.name;
- $('hud').querySelector('small').textContent=' / ALDERNEY';
- $('loading').querySelector('.muted').textContent='Alderney · Island roads and traffic';
+ $('hud').querySelector('small').textContent=' / '+landscape.name.toUpperCase();
+ $('loading').querySelector('.muted').textContent=landscape.name;
  $('mode').textContent='Enter editor [E]';
  $('island-flight').hidden=false;
  $('reset').textContent='Start point';
  $('help').textContent=(editable?'E editor · Right-drag in editor to look · ':'')+'F board boat, pilot at helm or enter nearby vehicle or aircraft, otherwise fly / land · WASD move · Shift faster · Space up · Q down · Esc get out / release mouse';
  $('tour').hidden=false;
- $('terrain-credit').hidden=false;
- $('roads-credit').hidden=false;
+ $('terrain-credit').hidden=landscape.id!=='alderney';
+ $('roads-credit').hidden=landscape.id!=='alderney';
  const select=$('viewpoint');
  landscape.places.forEach((p,i)=>select.add(new Option(p.label,String(i))));
  $('visit').onclick=()=>{
@@ -29,7 +31,8 @@ export function setupTour(landscape,visit,editable=true){
 // Rasterise the same field used for walking once, when the map is first opened.
 function setupMap(landscape,visit){
  const canvas=$('relief'),{width,height}=canvas,details=$('overview');
- const scale=12,left=-3640,top=-2380;
+ const scale=landscape.id==='starter-town'?1:12;
+ const left=landscape.id==='starter-town'?-270:-3640,top=landscape.id==='starter-town'?-180:-2380;
  const colors={rock:[149,137,121],sand:[240,214,157],gravel:[192,173,139],
   grass:[126,158,93],freshwater:[68,192,185],sea:[34,90,115],concrete:[180,179,167]};
  let raster,renderedNetwork,terrainRevision,renderedQuays;

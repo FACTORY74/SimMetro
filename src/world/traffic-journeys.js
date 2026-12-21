@@ -1,0 +1,112 @@
+import {parkingBays} from './parking.js';
+
+// Buildings are reached at the nearest usable point on a driving lane.
+function anchorsFor(place,edges){
+ const anchors=[];
+ for(const edge of edges){
+  if(edge.length<20)continue;
+  let best=null;
+  for(const segment of edge.segments){
+   const t=Math.max(0,Math.min(segment.span,(place.x-segment.a.x)*segment.dx+(place.z-segment.a.z)*segment.dz));
+   const along=Math.max(8,Math.min(edge.length-10,segment.start+t));
+   const s=edge.segments.find(part=>along<=part.start+part.span)??edge.segments.at(-1);
+   const x=s.a.x+s.dx*(along-s.start),z=s.a.z+s.dz*(along-s.start);
+   const distance=Math.hypot(place.x-x,place.z-z);
+   if(!best||distance<best.distance)best={edge,along,distance};
+  }
+  if(best&&best.distance<=80)anchors.push(best);
+ }
+ anchors.sort((a,b)=>a.distance-b.distance);
+ return anchors.filter(anchor=>anchor.distance<=anchors[0].distance+(place.entry ? .25 : 5)).slice(0,6);
+}
+
+export function createResidentJourneyPlanner(graph,records,town,parking){
+ const buildings=new Map(records.map(record=>[record.id,record]));
+ const lots=parking&&new Map();
+ if(lots)for(const feature of parking){
+  const lotId=feature.id.split('/')[0];
+  if(!lots.has(lotId))lots.set(lotId,[]);
+  lots.get(lotId).push(...parkingBays(feature).map(bay=>({...bay,lotId})));
+ }
+ const places=new Map();
+ function addPlace(building){
+  if(places.has(building.id))return;
+  const bays=lots?.get(`parking:${building.id}`)??[];
+  const anchors=lots?bays.flatMap(spot=>anchorsFor(spot,graph.edges).map(anchor=>({...anchor,spot}))):anchorsFor(building,graph.edges);
+  places.set(building.id,{...building,anchors,bays});
+ }
+ for(const household of town.households){
+  const building=buildings.get(household.homeId);
+  if(building)addPlace(building);
+ }
+ for(const workplace of town.workplaces){
+  const building=buildings.get(workplace.buildingId);
+  if(building)addPlace(building);
+ }
+ const households=new Map(town.households.map(home=>[home.id,home]));
+ const workplaces=new Map(town.workplaces.map(work=>[work.id,work]));
+ const shops=town.workplaces.filter(work=>work.kind==='retail'||work.kind==='cafe')
+  .map(work=>work.buildingId).filter(id=>places.get(id)?.anchors.length);
+ const residents=town.residents.flatMap(resident=>{
+  const home=households.get(resident.householdId)?.homeId,work=workplaces.get(resident.workplaceId)?.buildingId;
+  return places.get(home)?.anchors.length?[{id:resident.id,name:resident.name,home,work}]:[];
+ });
+ const paths=new Map(),trips=new Map();
+ function path(from,to){
+  const key=JSON.stringify([from,to]);
+  if(paths.has(key))return paths.get(key);
+  const distance=new Map([[from,0]]),previous=new Map(),visited=new Set();
+  while(true){
+   let node,best=Infinity;
+   for(const [id,value] of distance)if(!visited.has(id)&&value<best){node=id;best=value;}
+   if(node===undefined||node===to)break;
+   visited.add(node);
+   for(const edge of graph.outgoing.get(node)??[]){
+    const next=best+edge.length;
+    if(next<(distance.get(edge.to)??Infinity)){distance.set(edge.to,next);previous.set(edge.to,{node,edge});}
+   }
+  }
+  if(!distance.has(to)){paths.set(key,null);return null;}
+  const edges=[];
+  for(let node=to;node!==from;){const item=previous.get(node);edges.unshift(item.edge);node=item.node;}
+  const result={edges,length:distance.get(to)};paths.set(key,result);return result;
+ }
+ function trip(fromId,toId,startSpot,destinationSpot){
+  const key=JSON.stringify([fromId,toId,startSpot,destinationSpot]);
+  if(trips.has(key))return trips.get(key);
+  let best=null;
+  for(const start of places.get(fromId)?.anchors??[])for(const destination of places.get(toId)?.anchors??[]){
+   if(startSpot&&start.spot?.id!==startSpot||destinationSpot&&destination.spot?.id!==destinationSpot)continue;
+   let edges,length;
+   if(start.edge===destination.edge&&destination.along>start.along+1){
+    edges=[start.edge];length=destination.along-start.along;
+   }else{
+    const middle=path(start.edge.to,destination.edge.from);
+    if(!middle)continue;
+    edges=[start.edge,...middle.edges,destination.edge];
+    length=start.edge.length-start.along+middle.length+destination.along;
+   }
+   const score=length+start.distance+destination.distance;
+   if(!best||score<best.score)best={start,destination,edges,fromId,toId,score};
+  }
+  trips.set(key,best);return best;
+ }
+ function continuation(node,toId,choices,destinationSpot){
+  let best=null;
+  for(const first of choices)for(const destination of places.get(toId)?.anchors??[]){
+   if(destinationSpot&&destination.spot?.id!==destinationSpot)continue;
+   if(first.from!==node)continue;
+   let edges,length;
+   if(first===destination.edge){edges=[first];length=destination.along;}
+   else{
+    const middle=path(first.to,destination.edge.from);
+    if(!middle)continue;
+    edges=[first,...middle.edges,destination.edge];length=first.length+middle.length+destination.along;
+   }
+   const score=length+destination.distance;
+   if(!best||score<best.score)best={edges,destination,score};
+  }
+  return best;
+ }
+ return {places,residents,shops,trip,continuation};
+}
