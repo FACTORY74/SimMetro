@@ -68,7 +68,7 @@
  <div id="features-edit" hidden>
    <p id="feature-help">Draw on terrain, then finish. For fences and hedges, choose the shape before each endpoint. Select a feature to drag its points or curve controls.</p>
    <label id="feature-kind-row">Feature <select id="feature-kind"><option value="picket-fence">Picket fence</option><option value="tall-fence">Tall fence</option><option value="short-hedge">Short hedge</option><option value="tall-hedge">Tall hedge</option><option value="tarmac-drive">Tarmac drive</option><option value="flower-bed">Flower bed</option></select></label>
-   <label id="patch-kind-row" hidden>Patch material <select id="patch-kind"><option value="patch-sand">Sand</option><option value="patch-gravel">Gravel</option><option value="patch-tarmac">Tarmac</option></select></label>
+   <label id="patch-kind-row" hidden>Patch material <select id="patch-kind"><option value="patch-sand">Sand</option><option value="patch-gravel">Gravel</option><option value="patch-tarmac">Tarmac</option><option value="patch-parking">Parking bays</option><option value="patch-concrete">Concrete slabs</option><option value="patch-loading">Loading zone</option><option value="patch-oil">Oil stain</option></select></label>
    <label id="feature-draw-shape-row">Fence / hedge segment <select id="feature-draw-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
    <button id="feature-draw">Draw feature</button><button id="feature-finish" disabled>Finish feature</button><button id="feature-cancel" disabled>Cancel feature</button>
    <div id="feature-status"></div>
@@ -160,6 +160,29 @@
  <p>Drag an object or default landscape tree to move it, or use arrow keys relative to the camera and [ / ] to rotate. Edit X/Z, yaw, seed or tree species and Apply changes, or use Delete selected to clear it.</p>
  <label hidden>Asset <select id="kind">
 <optgroup label="Buildings"><option value="house">House</option><option value="office">Office building</option><option value="warehouse">Warehouse</option><option value="factory">Factory</option><option value="retail">Retail outlet</option><option value="cafe">Cafe</option></optgroup><optgroup label="People"><option value="person">Walking mannequin</option></optgroup><optgroup label="Street furniture"><option value="bench">Bench</option><option value="lamppost">Lamppost</option><option value="litter-bin">Litter bin</option><option value="postbox">Postbox</option><option value="road-sign">Road sign</option></optgroup><optgroup label="Gardens"><option value="tree">Tree (varied)</option><option value="tree:oak">Oak</option><option value="tree:willow">Weeping willow</option><option value="tree:conifer">Conifer</option><option value="tree:birch">Silver birch</option><option value="shrub">Shrub</option><option value="planter">Planter</option><option value="picnic-table">Picnic table</option></optgroup><optgroup label="Vehicles"><option value="cessna">Cessna 172</option><option value="a320">Airbus A320</option><option value="harbour12">Harbour 12 cruiser</option><option value="harbour18">Harbour 18 cruiser</option><option value="harbour24">Harbour 24 cruiser</option><option value="car">Car (varied)</option><option value="saloon">Saloon car</option><option value="hatchback">Hatchback</option><option value="sports-car">2-seat sports car</option><option value="f40">Ferrari F40</option><option value="van">Van</option><option value="4x4-truck">4x4 truck</option><option value="lorry">Lorry</option><option value="bicycle">Bicycle</option></optgroup><optgroup label="Commercial and industrial"><option value="crate">Crate</option><option value="dumpster">Dumpster</option><option value="pallet">Pallet</option><option value="barrel">Barrel</option></optgroup></select></label>
+ <fieldset id="hall-options" hidden>
+  <legend>Industrial building</legend>
+  <label>Width (m) <input id="hall-width" type="number" min="8" max="64" step="any" value="18" required></label>
+  <label>Length (m) <input id="hall-length" type="number" min="8" max="96" step="any" value="28" required></label>
+  <label>Floors <input id="hall-floors" type="number" min="1" max="6" value="1" required></label>
+  <button id="hall-reroll">Try another seed</button>
+  <p>Width runs across the entrance. Length runs towards the back. Seed changes the detailing. Use Layout below to change the building style.</p>
+ </fieldset>
+ <fieldset id="group-options" hidden>
+  <legend>Object group</legend>
+  <canvas id="group-plan" width="320" height="180" style="width:100%" aria-label="Group footprint from above"></canvas>
+  <div id="group-summary"></div>
+  <label>Rotation (°) <input id="group-angle" type="number" value="0" step="any"></label>
+  <label>Align to wall within 4 m <input id="group-wall" type="checkbox"></label>
+  <label>Spacing <input id="group-spacing" type="range" min="1" max="1.5" value="1" step=".05"></label>
+  <label>Extra items <input id="group-density" type="range" min="0" max="1" value="1" step=".1"></label>
+  <label>Condition <input id="group-condition" type="range" min="0" max="1" value=".7" step=".1"></label>
+  <label>Group seed <input id="group-seed" type="number" value="1" min="1" max="2147483647"></label>
+  <button id="group-reroll">Reroll</button><button id="group-rotate">Rotate 90°</button>
+  <button id="group-save">Save preset</button><select id="group-saved" aria-label="Saved group presets"></select>
+  <p>Click to place at the cross. Members are individually editable.</p>
+ </fieldset>
+ <label id="placement-angle-row" hidden>Rotation (°) <input id="placement-angle" type="number" step="any" value="0"></label>
  <button id="place">Place at camera aim</button>
  <button id="place-on-map">Place on terrain</button><button id="cancel-placement" hidden>Cancel placement</button>
  <div id="place-status" role="status" aria-live="polite"></div><div id="selection">No selection</div><div id="object-tile"></div>
@@ -221,7 +244,7 @@
   <button id="object-next" class="asset-next" type="button" aria-label="Next objects" aria-controls="object-carousel">&#8250;</button>
  </div>
  <nav id="object-categories" class="asset-categories" aria-label="Object categories"></nav>
- <p>Choose an object, then click terrain to place it. Esc cancels.</p>
+ <p>Move to preview · [ / ] rotate 15° · Shift + [ / ] rotate 1° · R rotates 90° · Click to place · Esc cancels</p>
 </section>
 <section id="terrain-patch-picker" class="asset-picker" aria-label="TerrainPatch picker" hidden>
  <div class="object-carousel-row">

@@ -1,5 +1,16 @@
 import * as T from 'three';
 import {generate} from '../assets/assets.js';
+import {generateObjectGroup} from '../world/object-groups.js';
+
+function groupThumbnail(layout){
+ const group=new T.Group();
+ for(const item of generateObjectGroup(layout).records){
+  const child=generate(item.kind,item.seed).group;
+  child.position.set(item.x,0,item.z);child.rotation.y=item.yaw;
+  group.add(child);
+ }
+ return group;
+}
 
 export function createObjectPicker({$,place,cancel}){
  const picker=$('object-picker'),categories=$('object-categories'),carousel=$('object-carousel'),asset=$('kind');
@@ -12,7 +23,7 @@ export function createObjectPicker({$,place,cancel}){
    renderer=new T.WebGLRenderer({alpha:true,antialias:true});
    renderer.setSize(160,96);renderer.setPixelRatio(1);
   }
-  const [kind,layout]=value.split(':'),{group}=generate(kind,1,layout);
+  const [kind,layout]=value.split(':'),group=kind==='group'?groupThumbnail(layout):generate(kind,1,layout).group;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,160/96,.01,1000);
   scene.add(new T.HemisphereLight(0xffffff,0x82978c,2));
   const light=new T.DirectionalLight(0xffffff,3);light.position.set(3,6,5);scene.add(light,group);

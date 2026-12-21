@@ -2,6 +2,7 @@ import {retailFloor,warehouseFloor} from './shop-warehouse-plans.js';
 import {factoryFloor} from './factory-plans.js';
 import {commercialFurniture} from './commercial-furniture.js';
 import {rng} from './world.js';
+import {buildHallPlan,defaultHall} from './hall-plans.js';
 import {planGeometry} from './plan-geometry.js';
 import {officeSpecs,officeArchitecture,officeFloor,officeRoofs} from './office-plans.js';
 
@@ -29,19 +30,21 @@ const buildings=new Map([
  ['retail',{w:12,d:10,rise:4.2,floor:retailFloor}],
  ['warehouse',{w:24,d:18,rise:6,floor:warehouseFloor,industrial:true}]
 ]);
-export const isCommercialPlan=kind=>buildings.has(kind);
+export const isCommercialPlan=kind=>kind==='industrial-hall'||buildings.has(kind);
 function commercialSpec(kind,seed,id){
  const choices=commercialPlans.filter(p=>p.kind===kind);
  const spec=id===undefined?choices[(seed>>>0)%choices.length]:choices.find(p=>p.id===id);
  if(!spec)throw Error('Unknown commercial layout');
  return spec;
 }
-export function commercialSize(kind,seed=0,id){
+export function commercialSize(kind,seed=0,id,hall=defaultHall){
+ if(kind==='industrial-hall')return {w:hall.width,d:hall.length};
  const {w,d}=kind==='office'?officeArchitecture(commercialSpec(kind,seed,id).id,seed):buildings.get(kind);
  return {w,d};
 }
 
-export function buildCommercialPlan(kind,seed,id){
+export function buildCommercialPlan(kind,seed,id,hall){
+ if(kind==='industrial-hall')return buildHallPlan(seed,id,hall);
  const spec=commercialSpec(kind,seed,id);
  const random=rng(seed),variant=Math.floor(random()*3),office=kind==='office';
  const architecture=office?officeArchitecture(spec.id,seed):null;

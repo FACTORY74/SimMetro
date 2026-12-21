@@ -4,9 +4,10 @@ import {houseFootprint} from './house-plans.js';
 import {buildingFootprint} from './plan-geometry.js';
 import {isIndustrial,industrialSpec} from './industrial.js';
 
-const linearKinds=['picket-fence','tall-fence','short-hedge','tall-hedge'],areaKinds=['tarmac-drive','flower-bed','patch-sand','patch-gravel','patch-tarmac'];
+const patches=['patch-sand','patch-gravel','patch-tarmac','patch-parking','patch-concrete','patch-loading','patch-oil'];
+const linearKinds=['picket-fence','tall-fence','short-hedge','tall-hedge'],areaKinds=['tarmac-drive','flower-bed',...patches];
 export const isLinearFeature=kind=>linearKinds.includes(kind);
-export const isTerrainPatch=kind=>['patch-sand','patch-gravel','patch-tarmac'].includes(kind);
+export const isTerrainPatch=kind=>patches.includes(kind);
 const pointValid=(p,limit)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=limit&&Math.abs(p.z)<=limit;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
@@ -24,7 +25,7 @@ export function grassExclusionArea(feature){
  let points;
  if(feature.kind==='house')points=houseFootprint(feature);
  else if(isCommercialPlan(feature.kind)){
-  const {w,d}=commercialSize(feature.kind,feature.seed,feature.commercialPlan);
+  const {w,d}=commercialSize(feature.kind,feature.seed,feature.commercialPlan,feature.hall);
   points=buildingFootprint(feature,w,d);
  }else if(isIndustrial(feature.kind)||feature.kind==='pallet'){
   const {w,d}=feature.kind==='pallet'?{w:1.2,d:1}:industrialSpec(feature);

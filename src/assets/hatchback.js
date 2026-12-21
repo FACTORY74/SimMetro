@@ -143,7 +143,7 @@ function shell(body,glass,paint){
  body.box(0,.165,0,1.21,.06,3.73,black);
 }
 const mirror=new T.SphereGeometry(1,10,6);
-function ends(body,paint){
+function ends(body,paint,heads,tails){
  for(const s of sides){
   const front=s===1,z=front?2.01:-1.97;
   const [,w,h,b,y]=section(z);
@@ -175,16 +175,16 @@ function ends(body,paint){
  }),paint);
  body.box(0,1.496,-1.567,.46,.022,.01,red);
  for(const s of sides){
-  const light=(profile,c,lo,hi,extra)=>body.strip(profile.map(([x,y,z,h])=>
+  const light=(profile,c,lo,hi,extra,target=body)=>target.strip(profile.map(([x,y,z,h])=>
    [lo,hi].map(t=>[s*(x+extra),y+t*h,z+Math.sign(z)*extra])),c);
   const head=[[.36,.556,2.042,.084],[.615,.535,2.041,.119],[.78,.59,1.936,.104],[.86,.685,1.792,.054],[.887,.745,1.64,.012]];
   light(head,black,0,1,0);
-  light(head,0xbdd3df,.22,.84,.004);
-  light(head,white,.64,.84,.007);
+  light(head,0xbdd3df,.22,.84,.004,heads);
+  light(head,white,.64,.84,.007,heads);
   light(head.slice(2),0xff9e21,.12,.34,.007);
   const tail=[[.29,.747,-2.002,.088],[.524,.703,-2.003,.157],[.727,.72,-1.99,.155],[.824,.747,-1.93,.131],[.888,.828,-1.75,.058],[.902,.861,-1.61,.013]];
   light(tail,0xa7121a,0,1,0);
-  light(tail,0xff3031,.62,.92,.005);
+  light(tail,0xff3031,.62,.92,.005,tails);
   light(tail.slice(1,4),white,.26,.45,.006);
   const hatch=[[.544,.881,-1.994],[.558,.664,-2.001],[.474,.567,-2.005],[.445,.349,-2.024],[.37,.331,-2.024],[0,.331,-2.024]];
   for(let i=1;i<hatch.length;i++){
@@ -252,10 +252,13 @@ const steeringRing=new T.TorusGeometry(.168,.016,6,24);
 
 export function hatchback(paint){
  const group=new T.Group(),body=batch(),glass=batch();
- shell(body,glass,paint);ends(body,paint);
+ const heads=batch(),tails=batch();
+ shell(body,glass,paint);ends(body,paint,heads,tails);
  const windows=glass.mesh(tint);
  windows.userData.noShadow=true;
- group.add(body.mesh(finish),windows);
+ const head=heads.mesh(finish),tail=tails.mesh(finish);
+ group.add(body.mesh(finish),windows,head,tail);
+ group.userData.lamps={heads:[head],tails:[tail],x:.58,y:.61,z:2.06};
  const wheel=makeWheel(),front=[];
  for(const s of sides)for(const z of axles){
   const tyre=wheel.clone();
@@ -264,7 +267,7 @@ export function hatchback(paint){
   group.add(tyre);
   if(z===axles[1])front.push(tyre);
  }
- const owned=group.userData.owned=[group.children[0].geometry,windows.geometry,wheel.geometry];
+ const owned=group.userData.owned=[group.children[0].geometry,windows.geometry,wheel.geometry,head.geometry,tail.geometry];
  let inside,steering;
  group.userData.driver={
   seat:new T.Vector3(.385,1.186,-.276),wheelbase:axles[1]-axles[0],

@@ -15,6 +15,9 @@ export function terrainPatchPreview(group,value){
    points:value==='apron'?[{x:8,z:7},{x:72,z:7},{x:72,z:41},{x:8,z:41}]:
     value==='taxiway'?[{x:0,z:28},{x:30,z:28},{x:50,z:18},{x:80,z:18}]:[{x:2,z:24},{x:78,z:24}]};
   drawAirfield(ctx,{magneticVariation:0,surfaces:[surface]},0,0,2,80,48);
+ }else if(value==='patch-parking'){
+  const points=[{x:1,z:1},{x:18.5,z:1},{x:18.5,z:11},{x:1,z:11}];
+  drawTerrainPatches(ctx,[{kind:value,points}],tile,8);
  }else{
   const points=[{x:8,z:7},{x:72,z:7},{x:72,z:41},{x:8,z:41}];
   drawTerrainPatches(ctx,[{kind:value,points}],tile,2);

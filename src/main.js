@@ -10,13 +10,15 @@ import {CHUNK,chunkKey,localPosition,foundation,onFoundation,surfaceFrame} from 
 import {generate,material,sharedBox} from './assets/assets.js';
 import {isCommercialPlan} from './world/commercial-plans.js';
 import {buildingBlocked,buildingFloor,accessHeight,stride} from './world/plan-geometry.js';
-import {setupBuildingPreview} from './editor/house-preview.js';
+import {setupBuildingPreview,hallDimensions} from './editor/house-preview.js';
+import {validHall} from './world/hall-plans.js';
 import {roadSurface} from './world/roads.js';
 import {inRoadBounds,compileRoads,moveRoadPoint,nearestRoadNode,addRoadWay,snapRoadPoint,deleteRoadSegment,pickRoad} from './world/road-vectors.js';
 import {createTerrainTile,GRASS_RADIUS} from './rendering/terrain.js';
 import {createRoadEditor} from './rendering/road-editor.js';
 import {createFillOutline} from './rendering/fill-outline.js';
 import {createAdaptiveLod} from './rendering/adaptive-lod.js';
+import {createObjectLod,prepareObjectLod} from './rendering/object-lod.js';
 import {createAirTraffic} from './rendering/air-traffic.js';
 import {createEnvironment} from './environment/environment.js';
 import {transformFromKeys} from './editor/transform.js';
@@ -27,12 +29,17 @@ import {loadLocalWorld,loadEditableLocalWorld,createLocalSaver,createLocalDraft}
 import {validObjectRecords,addWorldObject,defaultTreeObject,addDefaultTreeObject} from './world/objects.js';
 import {validFeature,grassExclusionArea,isLinearFeature,isTerrainPatch,pointInFeatureArea} from './world/features.js';
 import {createStreetlights} from './rendering/streetlights.js';
+import {createVehicleLights} from './rendering/vehicle-lights.js';
+import {parkingBays,parkingRegistry} from './world/parking.js';
+import {alignToWall,groupConflict} from './world/object-groups.js';
+import {createGroupControls} from './editor/group-controls.js';
+import {createPlacementPreview} from './editor/placement-preview.js';
 import {createInteriorLighting} from './rendering/interior-lighting.js';
 import {createInteriorFade} from './rendering/interior-fade.js';
-import {buildingInteriorState} from './world/interior-streaming.js';
+import {buildingInteriorState,interiorOwners} from './world/interior-streaming.js';
 import {createWorldView} from './rendering/world-view.js';
 import {createFeature,createFeatureHandles} from './rendering/features.js';
-import {createTrafficSimulation} from './world/traffic.js';
+import {createTrafficStream} from './streaming/traffic-stream.js';
 import {drawMinimap,zoomMinimap,updateWindIndicator} from './rendering/minimap.js';
 import {populateMappedBuildings} from './world/osm-buildings.js';
 import {configureSurface} from './world/terrain-surface.js';
@@ -52,7 +59,7 @@ import {stepDriving,wrappedAngle,vehiclePoint,vehicleDistance,rectanglesOverlap,
 import {personSettings,createPersonState,stepPerson} from './world/person.js';
 import {TREE_EFFECT_RADIUS,BOAT_EFFECT_RADIUS,TURBINE_EFFECT_RADIUS,PERSON_EFFECT_RADIUS,effectWeight} from './world/object-effects.js';
 import {barrelPaint,industrialItems,isIndustrial,containerSizes,containerColours,industrialSpec,nearestContainerDoor} from './world/industrial.js';
-import {stackable,stackAbove,carryStack} from './world/stacks.js';
+import {stackable,stackAbove,carryStack,clearSupport,validStacks} from './world/stacks.js';
 import {restOn,dropTarget,supportPoint} from './editor/stack.js';
 const $=id=>document.getElementById(id), stage=(s,n)=>{$('status').textContent=s;$('progress').value=n;};
 const editKind=()=>$('edit-kind').value==='terrain-patch'?$('terrain-patch-tool').value:$('edit-kind').value;
@@ -65,8 +72,10 @@ const island=landscape?.roadEditor;
 const worldEditor=island;
 const camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.08,35000);
 const scene=new T.Scene(),environment=createEnvironment(scene,landscape,camera),streetlights=createStreetlights(scene),interiorLighting=createInteriorLighting(scene);
+const updateVehicleLights=createVehicleLights(scene);
 const renderer=new T.WebGLRenderer({antialias:true});renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));$('viewport').append(renderer.domElement);const canvas=renderer.domElement;
 const worldView=await createWorldView(renderer,scene,camera);
+const objectLod=createObjectLod(scene);
 // Keep high-altitude overflights in range. Local terrain still uses its
 // usual streaming radius and distance fog.
 const updateAirTraffic=createAirTraffic(scene);
@@ -266,6 +275,7 @@ function dispose(g){g.traverse(o=>{if(o.userData.owned)for(let a of o.userData.o
 const objectCells=createCells(records),featureCells=createCells(features,featureBounds);
 const buildingAreas=createCells([],area=>area);
 function loadGrassAreas(){
+ parkingRegistry.reset(features);
  buildingAreas.reset([]);
  for(const r of records)if(r.kind==='house'||isCommercialPlan(r.kind)||isIndustrial(r.kind)||r.kind==='pallet'){
   buildingAreas.put({id:r.id,...grassExclusionArea(r)});
@@ -287,6 +297,7 @@ function tilePatches(t){
  return [...featureCells.query(centre,t.size/2).values()].filter(feature=>isTerrainPatch(feature.kind)).sort((a,b)=>a.id.localeCompare(b.id));
 }
 function refreshPatches(changed){
+ parkingRegistry.reset(features);
  if(!changed.length)return;
  tileStream.invalidate();
  for(const {t,g} of tiles.values())if(changed.some(bounds=>bounds&&tileTouches(t,bounds)))g.userData.updatePatches(tilePatches(t));
@@ -470,21 +481,36 @@ function repositionStack(items){
   objectCells.put(r);
  }
 }
+function inheritSupport(r,record){
+ clearSupport(r);
+ if(record.supportId!==undefined&&supportPoint(entities.get(record.supportId),r.x,r.z,record.floorLevel)){
+  r.supportId=record.supportId;
+  if(record.floorLevel!==undefined)r.floorLevel=record.floorLevel;
+ }
+}
+// Nudging a box off a pallet should leave it on the same storey.
+function checkSupport(r){
+ while(r.supportId!==undefined&&!supportPoint(entities.get(r.supportId),r.x,r.z,r.floorLevel)){
+  const base=objectCells.get(r.supportId);
+  if(!base||base.supportId===undefined){clearSupport(r);return;}
+  r.supportId=base.supportId;
+  if(base.floorLevel!==undefined)r.floorLevel=base.floorLevel;
+ }
+}
 function detachRemoved(record){
  for(const r of records)if(r.supportId===record.id){
-  if(record.supportId!==undefined&&supportPoint(entities.get(record.supportId),r.x,r.z))r.supportId=record.supportId;
-  else delete r.supportId;
+  inheritSupport(r,record);
   repositionStack([r,...stackAbove(records,r.id)]);
  }
 }
 function moveEntity(e,next,items=stackAbove(records,e.r.id)){
- if(next.supportId!==undefined&&!supportPoint(entities.get(next.supportId),next.x,next.z))delete next.supportId;
+ checkSupport(next);
  const carried=items.map(r=>({...r}));
  carryStack(carried,e.r,next);
  if(!valid([next,...carried])){$('message').textContent='The object or its cargo would move outside the supported coordinates.';return false;}
  if(!validBoatPlacement(next)||!validPersonPlacement(next))return false;
  for(let i=0;i<items.length;i++)Object.assign(items[i],carried[i]);
- delete e.r.supportId;Object.assign(e.r,next);objectCells.put(e.r);showObjectTile(e.r);
+ clearSupport(e.r);Object.assign(e.r,next);objectCells.put(e.r);showObjectTile(e.r);
  positionEntity(e);
  repositionStack(items);
  if(items.length||e.plan||isIndustrial(e.r.kind)||e.r.kind==='pallet')refreshGrass([],[e.r,...items]);
@@ -492,12 +518,17 @@ function moveEntity(e,next,items=stackAbove(records,e.r.id)){
  transformDirty=true;
  return true;
 }
-function createEntity(r){
+function buildEntity(r){
  const a=generate(r.kind,r.seed,r.housePlan??r.commercialPlan??r.treeSpecies,r.treeStyle,r.person,r),e={...a,r};
  e.group.userData.id=r.id;
  if(stackable(r.kind))e.bounds=r.kind==='iso-container'
   ?new T.Box3(new T.Vector3(-e.w/2,0,-e.d/2),new T.Vector3(e.w/2,industrialSpec(r).h,e.d/2))
   :new T.Box3().setFromObject(e.group);
+ return e;
+}
+function createEntity(r){
+ const e=buildEntity(r);
+ prepareObjectLod(e,vehicleKinds.has(r.kind));
  enableObjectShadows(e.group);positionEntity(e);scene.add(e.group);entities.set(r.id,e);return e;
 }
 function addEntity(r){
@@ -516,14 +547,49 @@ function addEntity(r){
 }
 function removeEntity(id){let e=entities.get(id);if(e){dispose(e.group);entities.delete(id);}}
 function removeFeatureEntity(id){let e=featureEntities.get(id);if(e){dispose(e.group);featureEntities.delete(id);}}
-let traffic=createTrafficSimulation(roadData.points,roadData.ways,island?{count:96}:undefined),trafficEntities=new Map();
-function rebuildTraffic(){for(let e of trafficEntities.values())dispose(e.group);trafficEntities.clear();traffic=createTrafficSimulation(roadData.points,roadData.ways,island?{count:96}:undefined);}
+const startTraffic=()=>createTrafficStream(roadData.points,roadData.ways,island?{count:96}:undefined);
+let traffic=startTraffic();
+// A vehicle keeps the same seed and id until the roads change. Cache its
+// model on first sight (at most one per fleet member), but keep distant
+// models out of the scene, shadow passes and headlight selection.
+const trafficModels=new Map(),trafficEntities=new Map();
+function rebuildTraffic(){
+ traffic.dispose();
+ for(const e of trafficModels.values())dispose(e.group);
+ trafficModels.clear();trafficEntities.clear();
+ traffic=startTraffic();
+}
 function updateTraffic(dt,p){
- for(let vehicle of traffic.update(dt)){
-  let near=Math.hypot(vehicle.x-p.x,vehicle.z-p.z)<420,e=trafficEntities.get(vehicle.id);
-  if(near&&!e){let {group}=generate('car',vehicle.seed);enableObjectShadows(group);scene.add(group);e={group};trafficEntities.set(vehicle.id,e);}
-  if(!near&&e){dispose(e.group);trafficEntities.delete(vehicle.id);continue;}
-  if(e){let y=alignVehicle(e.group,vehicle.x,vehicle.z,vehicle.yaw,2.1,4.45,.14);at(e.group,vehicle.x,y,vehicle.z);}
+ const fleet=traffic.update(dt);
+ // Spread first-time construction over frames after a teleport. Prioritise
+ // the closest missing car so distant ones never delay nearby traffic.
+ let next=null,nearest=420;
+ for(const vehicle of fleet){
+  if(trafficModels.has(vehicle.id))continue;
+  const distance=Math.hypot(vehicle.x-p.x,vehicle.z-p.z);
+  if(distance<nearest){next=vehicle;nearest=distance;}
+ }
+ if(next){
+  const {group}=generate('car',next.seed);
+  enableObjectShadows(group);
+  const e={group,r:{kind:'car',seed:next.seed}};
+  prepareObjectLod(e,true);
+  trafficModels.set(next.id,e);
+ }
+ for(const vehicle of fleet){
+  const {id,x,z,yaw}=vehicle;
+  let e=trafficEntities.get(id);
+  if(Math.hypot(x-p.x,z-p.z)>=420){
+   if(e){scene.remove(e.group);trafficEntities.delete(id);}
+   continue;
+  }
+  if(!e){
+   e=trafficModels.get(id);
+   if(!e)continue;
+   scene.add(e.group);trafficEntities.set(id,e);
+  }
+  const y=alignVehicle(e.group,x,z,yaw,2.1,4.45,.14);
+  at(e.group,x,y,z);
  }
 }
 function streamFeatures(p){
@@ -536,7 +602,7 @@ function streamFeatures(p){
   at(e.group,e.x,e.y,e.z);scene.add(e.group);
  }
 }
-const largeBuildings=new Set(['house','office','warehouse','factory','retail','cafe']);
+const largeBuildings=new Set(['house','office','warehouse','factory','retail','cafe','industrial-hall']);
 function streamGlazedInterior(e,distance,dt){
  const state=buildingInteriorState(distance,e.w,e.d,e.interiorOpacity??0,dt,e.inside?.userData.interiorReady!==false);
  if(!e.inside&&!state.load)return;
@@ -575,18 +641,39 @@ function stream(force=false,dt=0){
   if(!support)throw Error('Missing object support: '+r.supportId);
   nearby.set(support.id,support);
  }
+ const owners=interiorOwners(nearby);
  for(const [id,e] of entities)if(e!==driving?.entity&&!nearby.has(id))removeEntity(id);
- for(const r of nearby.values()){
-  if(r===driving?.parked)continue;
-  const distance=Math.hypot(r.x-p.x,r.z-p.z);
+ // Resolve building lifetimes before any of their contents. Otherwise
+ // addEntity would recreate an unloaded pallet for every box on top of it.
+ for(const r of nearby.values())if(largeBuildings.has(r.kind)){
   const e=entities.get(r.id)??addEntity(r);
-  if(!e.interior)continue;
-  if(e.setInteriorVisible){streamGlazedInterior(e,distance,dt);continue;}
-  const inside=distance<Math.max(17,Math.hypot(e.w,e.d)/2+4)&&(r.kind!=='iso-container'||r.doorsOpen);
-  if(inside&&!e.inside){
-   e.inside=e.interior();enableObjectShadows(e.inside);e.group.add(e.inside);
-  }else if(!inside&&e.inside){
-   e.group.remove(e.inside);dispose(e.inside);e.inside=null;
+  streamGlazedInterior(e,Math.hypot(r.x-p.x,r.z-p.z),dt);
+ }
+ for(const r of nearby.values()){
+  if(r===driving?.parked||largeBuildings.has(r.kind))continue;
+  const ownerId=owners.get(r.id),owner=ownerId===undefined?null:entities.get(ownerId);
+  if(ownerId!==undefined&&!owner?.inside){
+   if(r.id===pin){drag=null;select(null);}
+   removeEntity(r.id);
+   continue;
+  }
+  const e=entities.get(r.id)??addEntity(r);
+  if(e.interior){
+   const distance=Math.hypot(r.x-p.x,r.z-p.z);
+   if(e.setInteriorVisible){streamGlazedInterior(e,distance,dt);continue;}
+   const inside=distance<Math.max(17,Math.hypot(e.w,e.d)/2+4)&&(r.kind!=='iso-container'||r.doorsOpen);
+   if(inside&&!e.inside){
+    e.inside=e.interior();enableObjectShadows(e.inside);e.group.add(e.inside);
+   }else if(!inside&&e.inside){
+    e.group.remove(e.inside);dispose(e.inside);e.inside=null;
+   }
+  }
+  // Keep world transforms for picking, collision and floating-origin shifts.
+  // The interior controls residency and opacity, including during fade-out.
+  if(!owner&&e.propFade){e.propFade.restore();e.propFade=null;e.propOpacity=undefined;}
+  if(owner&&(e.interior||e.propOpacity!==owner.interiorOpacity)){
+   (e.propFade??=createInteriorFade(e.group))(owner.interiorOpacity);
+   e.propOpacity=owner.interiorOpacity;
   }
  }
  if(showTimings&&!force&&dt>0){
@@ -1009,6 +1096,12 @@ addEventListener('keydown',e=>{
   e.preventDefault();cancelPlacement();drag=null;select(null);return;
  }
  if(zoomFocus&&$('loading').hidden&&['PageUp','PageDown'].includes(e.code)){e.preventDefault();minimapRange=zoomMinimap(minimapRange,e.code==='PageUp');lastMinimap=0;return;}
+ if(placing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['BracketLeft','BracketRight','KeyR'].includes(e.code)&&
+    (!input||$('object-edit').contains(e.target))){
+  e.preventDefault();
+  if(!e.repeat||e.code!=='KeyR')rotatePlacement(e.code==='KeyR'?90:(e.shiftKey?1:15)*(e.code==='BracketLeft'?-1:1));
+  return;
+ }
  if(input||e.target.isContentEditable)return;
  if(mode==='editor'&&terrainEditor.key(e)){e.preventDefault();return;}
  if(mode==='editor'&&e.code==='Escape'&&airfieldEditor.escape()){e.preventDefault();return;}
@@ -1058,7 +1151,7 @@ function startPointDrag(ray,kind,id){
 function pickEditableObject(ray){
  const trees=[...tiles.values()].flatMap(({g})=>g.userData.treeMeshes??[]);
  const ground=[...tiles.values()].map(({g})=>g.children[0]);
- const hit=ray.intersectObjects([...entities.values()].map(e=>e.group).concat(trees,ground),true)[0];
+ const hit=ray.intersectObjects([...entities.values()].filter(e=>e.group.visible).map(e=>e.group).concat(trees,ground),true)[0];
  if(hit?.object.userData.defaultTrees)return {tree:hit.object.userData.defaultTrees[hit.instanceId],mesh:hit.object,index:hit.instanceId};
  let object=hit?.object;
  while(object&&!object.userData.id)object=object.parent;
@@ -1134,10 +1227,9 @@ canvas.addEventListener('mousedown',e=>{
   selectRoad(road?.way||null,road?.index||0);return;
  }
  if(placing){
-  const hit=ray.intersectObjects([...tiles.values()].map(a=>a.g.children[0]),false)[0];
-  if(!hit){$('message').textContent='Choose a point on the visible terrain.';return;}
-  const kind=$('kind').value.split(':')[0];
-  if(placeObject(dropTarget(ray,hit,entities,kind)??{x:hit.point.x+origin.x,z:hit.point.z+origin.z}))cancelPlacement();
+  const target=placementTarget(ray);
+  if(!target){$('message').textContent='Choose a point on the visible terrain.';return;}
+  if(placeObject(target))cancelPlacement();
   return;
  }
  const object=pickEditableObject(ray);
@@ -1188,8 +1280,8 @@ addEventListener('mouseup',event=>{
     let entity=entities.get(drag.id);
     if(entity){
      const target=dropTarget(ray,hit,entities,entity.r.kind,drag.exclude);
-     const next={...entity.r,x,z,...target};
-     if(!target)delete next.supportId;
+     const next={...entity.r,x,z};
+     clearSupport(next);Object.assign(next,target);
      if(valid([next]))moveEntity(entity,next,drag.items);else $('message').textContent='Object position is outside the supported range.';
     }
    }
@@ -1243,6 +1335,8 @@ function currentFeaturePoint(){
 }
 function featureFields(){
  let feature=selectedFeature,fence=!!feature?.segments;
+ if(!featureDraft)$('feature-status').textContent=feature?.kind==='patch-parking'?
+  parkingBays(feature).length+' bays (2.5 × 5 m). Rows follow the first edge or its perpendicular.':'';
  $('feature-edit').hidden=!feature;$('feature-segment-row').hidden=!fence;$('feature-shape-row').hidden=!fence;
  let segments=$('feature-segment');segments.replaceChildren();
  if(fence){
@@ -1298,7 +1392,9 @@ function addFeatureDrawingPoint(ray){
  }
  featureDraft.points.push(point);fillOutline.update(featureDraft.points);
  let min=featureDraft.segments?2:3;$('feature-finish').disabled=featureDraft.points.length<min;
- $('feature-status').textContent=`${featureDraft.points.length} points; click to continue or finish.`;$('message').textContent='';
+ const count=featureDraft.kind==='patch-parking'&&validFeature(featureDraft,roadData.roadLimit)
+  ?' · '+parkingBays(featureDraft).length+' bays':'';
+ $('feature-status').textContent=`${featureDraft.points.length} points${count}. Click to continue or finish.`;$('message').textContent='';
 }
 $('feature-kind').onchange=()=>{$('feature-draw-shape-row').hidden=!isLinearFeature($('feature-kind').value);};
 $('patch-kind').onchange=()=>{
@@ -1311,7 +1407,7 @@ $('feature-draw').onclick=()=>{
  let kind=editKind()==='patches'?$('patch-kind').value:$('feature-kind').value,id=`feature-${Date.now()}-${serial++}`;
  featureDraft={id,kind,points:[],...(isLinearFeature(kind)?{segments:[]}:{})};
  fillOutline.update([]);fillOutline.group.visible=true;$('feature-kind').disabled=true;$('patch-kind').disabled=true;$('feature-draw').disabled=true;$('feature-finish').disabled=true;$('feature-cancel').disabled=false;
- $('feature-status').textContent='Click terrain to add points.';
+ $('feature-status').textContent=kind==='patch-parking'?'Draw the first edge along the row. Allow 2.5 × 5 m per bay.':'Click terrain to add points.';
 };
 $('feature-cancel').onclick=()=>{cancelFeatureDrawing();$('message').textContent='Feature drawing canceled.';};
 $('feature-finish').onclick=()=>{
@@ -1440,14 +1536,20 @@ $('kind').addEventListener('change',()=>containerFields(objectCells.get(selected
 function stackFields(r){
  $('stack-options').hidden=!stackable(r?.kind)&&!stackable($('kind').value);
  const support=r?.supportId===undefined?null:objectCells.get(r.supportId);
- $('stack-support').textContent=support?'Supported by '+support.kind+' / '+support.id:'';
+ const floor=r?.floorLevel;
+ $('stack-support').textContent=support?'Supported by '+support.kind+' / '+support.id+(floor===undefined?'':' · '+(floor?'Floor '+floor:'Ground floor')):'';
+ $('stack-detach').textContent=floor===undefined?'Put on ground':'Detach to terrain';
  $('stack-detach').hidden=!support;
 }
 $('kind').addEventListener('change',()=>stackFields(objectCells.get(selected)));
 $('stack-detach').onclick=()=>{
  const e=entities.get(selected);
  if(!e)return;
- const next={...e.r};delete next.supportId;
+ const next={...e.r};
+ let root=e.r;
+ while(root.supportId!==undefined&&root.floorLevel===undefined)root=objectCells.get(root.supportId);
+ if(root!==e.r&&root.floorLevel!==undefined)inheritSupport(next,root);
+ else clearSupport(next);
  if(moveEntity(e,next))flushTransform();
 };
 const personInputs={height:'person-height',gender:'person-gender',pose:'person-pose',walkDistance:'person-distance',walkSpeed:'person-speed',seatHeight:'person-seat'};
@@ -1530,34 +1632,157 @@ function promoteDefaultTree(changes){
  objectCells.put(record);select(null);refreshDefaultTreeTiles(tree);select(record.id);transformDirty=true;
  return entities.get(record.id);
 }
-function aim(){let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(0,0),camera);
+// Cursor preview and click use the same ray, including water and stack snaps.
+function placementTarget(ray){
  if(harbourPlans[$('kind').value]){
   const water=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),origin.y),new T.Vector3());
   if(water)return {x:water.x+origin.x,z:water.z+origin.z};
  }
  const hits=ray.intersectObjects([...tiles.values()].map(a=>a.g.children[0]),false),hit=hits[0],p=hit?.point;
- if(hit){const target=dropTarget(ray,hit,entities,$('kind').value.split(':')[0]);if(target)return target;}
- return p?{x:p.x+origin.x,z:p.z+origin.z}:{x:eye.x-Math.sin(yaw)*12,z:eye.z-Math.cos(yaw)*12};}
-function placeObject(position){
+ const target=dropTarget(ray,hit,entities,$('kind').value.split(':')[0]);
+ if(target)return target;
+ return p?{x:p.x+origin.x,z:p.z+origin.z}:null;
+}
+function aim(){
+ const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(),camera);
+ return placementTarget(ray)??{x:eye.x-Math.sin(yaw)*12,z:eye.z-Math.cos(yaw)*12};
+}
+function placementRecord(position,id){
  const [kind,layout]=$('kind').value.split(':');
  const attribute=kind==='tree'?'treeSpecies':kind==='house'?'housePlan':'commercialPlan';
- let r={id:`user-${Date.now()}-${serial}`,kind,...(layout?{[attribute]:layout}:{}),yaw:0,...position,seed:serial+1};
+ // Stacked items inherit their support's angle before any manual adjustment.
+ const angle=Number($('placement-angle').value)*Math.PI/180;
+ const r={id,kind,...(layout?{[attribute]:layout}:{}),...position,yaw:(position.yaw??0)+angle,seed:serial+1};
+ if(kind==='industrial-hall'){
+  r.hall=hallDimensions($);
+  if(!$('hall-options').hidden){
+   r.seed=$('seed').valueAsNumber;
+   if($('house-plan').value)r.commercialPlan=$('house-plan').value;
+   else delete r.commercialPlan;
+  }
+ }
  if(kind==='iso-container')applyContainerOptions(r);
- if(kind==='person'){r.person=personControls();if(!valid([r])){$('message').textContent=personValueError;return false;}}
+ if(kind==='person')r.person=personControls();
+ return r;
+}
+function placeObject(position){
+ if(isGroupPlacement())return placeGroup(position);
+ const r=placementRecord(position,`user-${Date.now()}-${serial}`),kind=r.kind;
+ if(kind==='industrial-hall'&&!valid([r])){$('message').textContent='Check the industrial dimensions and seed.';return false;}
+ if(kind==='person'&&!valid([r])){$('message').textContent=personValueError;return false;}
  if(!validBoatPlacement(r)||!validPersonPlacement(r))return false;
  if(kind==='person'&&$('message').textContent===personValueError)$('message').textContent='';
  try{addWorldObject(records,r);}catch(error){$('message').textContent=error.message;return false;}
  objectCells.put(r);refreshGrass([],[r]);serial++;stream();select(r.id);persist();return true;
 }
-$('place').onclick=()=>placeObject(aim());
+const placementPreview=createPlacementPreview({scene,build:buildEntity,position:positionEntity,dispose,height,origin});
+const placementCursor=new T.Vector2(),placementRay=new T.Raycaster(),lastView=new T.Matrix4();
+let placementDirty=false,lastSnapAngle=null;
+const isGroupPlacement=()=>$('kind').value.startsWith('group:');
+canvas.addEventListener('mousemove',event=>{
+ if(!placing)return;
+ placementCursor.set(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2);
+ placementDirty=true;
+});
+for(const event of ['input','change','click'])$('object-edit').addEventListener(event,()=>{
+ if(placing)placementDirty=true;
+});
+function rotatePlacement(degrees){
+ const group=isGroupPlacement(),field=$(group?'group-angle':'placement-angle');
+ let current=Number(field.value);
+ // Manual rotation releases wall alignment. Start from the displayed wall
+ // heading so the first keypress turns by exactly the requested amount.
+ if(group&&$('group-wall').checked){
+  $('group-wall').checked=false;
+  current=lastSnapAngle??current;
+ }
+ field.value=((current+degrees)%360+360)%360;
+ field.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function updatePlacementPreview(){
+ // Coalesce mouse events into one raycast per frame. A stationary pointer
+ // must also follow the ground while the camera moves or the world rebases.
+ camera.updateMatrixWorld();
+ if(!placementDirty&&lastView.equals(camera.matrixWorld))return;
+ lastView.copy(camera.matrixWorld);placementDirty=false;
+ placementRay.setFromCamera(placementCursor,camera);
+ const target=placementTarget(placementRay);
+ if(!target){placementPreview.hide();return;}
+ let plan;
+ if(isGroupPlacement()){
+  plan=groupPlan(target,'preview');
+  if(plan&&$('group-wall').checked)lastSnapAngle=plan.records[0].yaw*180/Math.PI;
+ }else{
+  const r=placementRecord(target,'preview');
+  if(valid([r]))plan={records:[r],features:[]};
+ }
+ if(plan)placementPreview.show(plan);
+ else placementPreview.hide();
+}
+$('place').onclick=()=>{if(placeObject(aim()))cancelPlacement();};
 function cancelPlacement(){
+ if(placing&&!selected&&!$('hall-options').hidden)showBuildingPreview(null);
+ placementPreview.clear();lastSnapAngle=null;
+ $('placement-angle-row').hidden=true;$('placement-angle').value=0;
+ canvas.style.cursor='';
  placing=false;$('place-on-map').disabled=false;$('cancel-placement').hidden=true;$('place-status').textContent='';
  objectPicker.setPlacement(false);
 }
 function startPlacement(){
+ const [kind,layout]=$('kind').value.split(':');
+ const previous=kind==='industrial-hall'&&!$('hall-options').hidden?hallDimensions($):null;
+ placementPreview.clear();placementDirty=true;placementCursor.set(0,0);lastSnapAngle=null;
+ $('placement-angle').value=0;$('placement-angle-row').hidden=isGroupPlacement();
+ canvas.style.cursor='crosshair';
  select(null);placing=true;$('place-on-map').disabled=true;$('cancel-placement').hidden=false;
+ if(kind==='industrial-hall'){
+  $('seed').value=serial+1;
+  showBuildingPreview({kind,commercialPlan:layout,hall:validHall(previous)?previous:undefined});
+ }
  objectPicker.setPlacement(true);
- $('place-status').textContent='Click terrain to place '+$('kind').selectedOptions[0].text+'. Esc cancels.';
+ $('place-status').textContent='Move to preview '+$('kind').selectedOptions[0].text+'. Use [ / ] or R to rotate. Click to place.';
+}
+const groupControls=createGroupControls($);
+function groupPlan({x,z},id){
+ const snap=$('group-wall').checked;
+ const plan=groupControls.plan({id,x:snap?0:x,z:snap?0:z});
+ return plan&&snap?alignToWall(plan,{x,z},entities.values()):plan;
+}
+function placeGroup({x,z}){
+ const plan=groupPlan({x,z},`yard-${Date.now()}-${serial}`);
+ if(!plan){
+  if($('group-wall').checked)$('message').textContent='Click within 4 m of a building wall or disable alignment.';
+  return false;
+ }
+ const {records:items,features:patches}=plan;
+ if(features.length+patches.length>1000||records.length+items.length>1_000_000||
+  !valid(items)||items.some(r=>objectCells.get(r.id)||!inRoadBounds(roadData,r.x,r.z))||
+  patches.some(f=>featureCells.get(f.id)||!validFeature(f,roadData.roadLimit))){
+  $('message').textContent='Cannot fit this group within the world or editor limits.';return false;
+ }
+ // Check the whole arrangement before inserting anything. Existing models
+ // expose their collision rectangles relative to the parent orientation.
+ const occupied=[];
+ for(const {r,colliders,access,d} of entities.values()){
+  const c=Math.cos(r.yaw),s=Math.sin(r.yaw);
+  if(access||r.kind==='iso-container'){
+   const depth=access?access.porchDepth+access.steps.length*access.depth+1:1.6;
+   const front=d/2+depth/2;
+   occupied.push({x:r.x+s*front,z:r.z+c*front,w:2.6,d:depth,yaw:r.yaw});
+  }
+  for(const b of colliders??[])occupied.push({x:r.x+c*b.x+s*b.z,z:r.z-s*b.x+c*b.z,w:b.w,d:b.d,yaw:r.yaw});
+ }
+ const clash=groupConflict(items,occupied);
+ if(clash){$('message').textContent='No room for '+clash.kind+'. Move the group or rotate it.';return false;}
+ // Expand once into ordinary records so individual edits, chunk saves and
+ // deletion use the normal editor paths. Never regenerate on world load.
+ for(const r of items){records.push(r);objectCells.put(r);}
+ for(const f of patches){features.push(f);featureCells.put(f);}
+ const areas=patches.map(grassExclusionArea);
+ refreshGrass([...areas],items);refreshPatches(areas);
+ serial++;stream();select(items[0].id);persist();
+ $('message').textContent=`Placed ${items.length} objects and ${patches.length} patches. Edit each separately.`;
+ return true;
 }
 const objectPicker=createObjectPicker({$,place:startPlacement,cancel:cancelPlacement});
 const terrainPatchPicker=createTerrainPatchPicker({$,thumbnail:terrainPatchPreview,
@@ -1566,6 +1791,7 @@ const terrainPatchPicker=createTerrainPatchPicker({$,thumbnail:terrainPatchPrevi
  },
  draw(category,value){
   airfieldEditor.cancel();changeEditKind();
+  if(category==='patches')selectFeature(null);
   const [select,button]=category==='roads'?['road-type','road-draw']:category==='airfield'?['airfield-kind','airfield-draw']:['patch-kind','feature-draw'];
   $(select).value=value;$(select).dispatchEvent(new Event('change'));$(button).click();
  }
@@ -1576,6 +1802,10 @@ $('apply').onclick=()=>{
  const r=selectedDefaultTree?defaultTreeObject(selectedDefaultTree):records.find(r=>r.id===selected);
  if(!r)return;
  const a={...r,x:Number($('px').value),z:Number($('pz').value),yaw:Number($('yaw').value)*Math.PI/180,seed:Number($('seed').value)};
+ if(r.kind==='industrial-hall'){
+  a.hall=hallDimensions($);
+  if(!validHall(a.hall)){$('message').textContent='Check width, length and floor count.';return;}
+ }
  if(r.kind==='house'||isCommercialPlan(r.kind)){
   const key=r.kind==='house'?'housePlan':'commercialPlan';
   if($('house-plan').value)a[key]=$('house-plan').value;
@@ -1594,13 +1824,16 @@ $('apply').onclick=()=>{
  const items=stackAbove(records,r.id),carried=items.map(item=>({...item}));
  carryStack(carried,r,a);
  if(!valid([a,...carried])){$('message').textContent='The object or its cargo would move outside the supported coordinates.';return;}
- if(a.supportId!==undefined&&!supportPoint(entities.get(a.supportId),a.x,a.z))delete a.supportId;
+ checkSupport(a);
+ if(items.length&&(a.kind==='house'||isCommercialPlan(a.kind))&&!validStacks([a,...carried])){
+  $('message').textContent='This change would remove a floor under a placed object. Move the object first.';return;
+ }
  for(let i=0;i<items.length;i++)Object.assign(items[i],carried[i]);
  records[records.indexOf(r)]=a;objectCells.put(a);
  for(const item of items)objectCells.put(item);
  refreshGrass([],[a,...items]);
  removeEntity(r.id);stream();
- for(const item of items)if(item.supportId===a.id&&!supportPoint(entities.get(a.id),item.x,item.z))delete item.supportId;
+ for(const item of items)if(item.supportId===a.id&&!supportPoint(entities.get(a.id),item.x,item.z,item.floorLevel))clearSupport(item);
  repositionStack(items);select(r.id);persist();
 };
 $('delete').onclick=()=>{
@@ -1713,9 +1946,9 @@ const windIndicator=$('wind-indicator'),windArrow=$('wind-arrow'),windSpeed=$('w
 function timings(){
  if(!showTimings)return '';
  const average=key=>(costs[key]/frames).toFixed(1);
- const summary=`\nTerrain workers ${terrainPool.count} / queued ${tileStream.pending}\nCPU ms/frame\nTerrain ${average('terrain')}  Objects ${average('objects')}\nMotion ${average('motion')}  Render ${average('render')}`;
+ const summary=`\nTerrain workers ${terrainPool.count} / queued ${tileStream.pending}\nTraffic ${traffic.threaded?'worker':'local'} / ${trafficEntities.size} active / ${trafficModels.size} cached\nCPU ms/frame\nTerrain ${average('terrain')}  Objects ${average('objects')}\nMotion ${average('motion')}  Render ${average('render')}`;
  for(const key in costs)costs[key]=0;
- return summary;
+ return summary+'\nObject LOD (full / medium / far / culled) '+objectLod.counts.join(' / ');
 }
 function tick(now){
  const start=showTimings?performance.now():0;
@@ -1791,7 +2024,13 @@ function tick(now){
  if(driving&&!driving.entity.aircraft)camera.quaternion.copy(driving.entity.group.quaternion).multiply(driverLook.setFromEuler(driverEuler.set(pitch,wrappedAngle(yaw-driving.entity.r.yaw),0)));
  else camera.rotation.set(pitch,yaw,0,'YXZ');
  if(mode==='editor'&&editKind()==='terrain'){camera.updateMatrixWorld();terrainEditor.update(dt);}
- avatar.visible=mode==='editor';at(avatar,player.x,player.y,player.z);avatar.rotation.y=yaw;if(selectionBox&&entities.has(selected))selectionBox.update();updateDefaultTreeSelection();
+ if(placing)updatePlacementPreview();
+ avatar.visible=mode==='editor';at(avatar,player.x,player.y,player.z);avatar.rotation.y=yaw;
+ if(selectionBox&&entities.has(selected)){
+  selectionBox.visible=entities.get(selected).group.visible;
+  if(selectionBox.visible)selectionBox.update();
+ }
+ updateDefaultTreeSelection();
  let occupied=[...entities.values()].find(e=>{
   if(e.r.kind==='iso-container'){
    if(!e.r.doorsOpen)return false;
@@ -1814,8 +2053,9 @@ function tick(now){
  updateContainerAction();
  moveWater(dt,weather,eye);
  updateSky(elapsed,weather);streetlights.update(weather.time,eye,entities.values());interiorLighting.update(entities.values(),eye,origin,weather,dt);
+ updateVehicleLights(weather.time,camera.position,trafficEntities.values(),driving?.entity.group);
  const renderStart=showTimings?performance.now():0;
- worldView.render();
+ objectLod.render(worldView,camera,canvas.height,entities.values(),trafficEntities.values(),selected,driving?.entity,aboard?.e,dt);
  if(showTimings)costs.render+=performance.now()-renderStart;
  minimap.hidden=!$('loading').hidden;
  windIndicator.hidden=minimap.hidden;

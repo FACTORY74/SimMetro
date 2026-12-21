@@ -220,8 +220,9 @@ function legacyVehicle(kind,seed){
 // Second-generation road vehicles. These deliberately use a small number of
 // coherent volumes: proportion and stance do more for realism than layers of
 // unconnected trim. Local +Z is the front of every vehicle.
+export function roadVehiclePaint(seed){return vehiclePaint[Math.floor(rng(seed)()*vehiclePaint.length)];}
 function vehicle(kind,seed){
- let r=rng(seed),g=new T.Group(),paint=vehiclePaint[Math.floor(r()*vehiclePaint.length)];
+ let g=new T.Group(),paint=roadVehiclePaint(seed);
  if(kind==='hatchback')return hatchback(paint);
  let glass=0x233943,trim=0x252a2b,metal=0x9ba1a0,headlamp=0xffedbd,tail=0xa92e29;
  let s={
@@ -315,9 +316,10 @@ function vehicle(kind,seed){
  box(g,0,bodyBottom+.17,front+.025,s.w*.78,.14,.08,trim);
  box(g,0,bodyBottom+.17,rear-.025,s.w*.8,.13,.08,trim);
  box(g,0,belt-.2,front+.04,s.w*(offroad?.43:.3),.2,.04,trim);
- for(let x of [-half*.32,half*.32]){
-  box(g,x,belt-.08,front+.055,s.w*.2,.18,.045,headlamp);
-  box(g,x,belt-.1,rear-.055,s.w*.18,.17,.045,tail);
+ const lamps=g.userData.lamps={heads:[],tails:[],x:half*.32,y:belt-.08,z:front+.09};
+ for(let x of [-lamps.x,lamps.x]){
+  lamps.heads.push(box(g,x,lamps.y,front+.055,s.w*.2,.18,.045,headlamp));
+  lamps.tails.push(box(g,x,belt-.1,rear-.055,s.w*.18,.17,.045,tail));
  }
  for(let y of [belt-.12,belt-.22,belt-.32])box(g,0,y,front+.065,s.w*(offroad?.38:.24),.025,.025,metal);
  if(offroad){
@@ -354,8 +356,12 @@ function buildingSign(group,label,width,y,z){
  sign.position.set(0,y,z);group.add(sign);(group.userData.owned??=[]).push(geometry,signMaterial,texture);
 }
 
-export function commercialBuilding(kind,seed,layout){
- const building=plannedCommercial(kind,seed,layout);
+export function commercialBuilding(kind,seed,layout,hall){
+ const building=plannedCommercial(kind,seed,layout,hall);
+ if(kind==='industrial-hall'){
+  buildingSign(building.group,'UNIT '+String(1+(seed>>>0)%99).padStart(2,'0'),2.15,3.42,building.d/2+.2);
+  return building;
+ }
  const [label,width,y]={
   office:building.plan.id==='studio'?['STUDIO',1.6,2.65]:['OFFICES',2.96,3.04],cafe:['CAFE',2.16,3.04],factory:['FACTORY',5,4.6],
   retail:[{market:'MARKET',boutique:'BOUTIQUE',homewares:'HOMEWARES'}[building.plan.id],4,3.49],
@@ -373,7 +379,7 @@ export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
  if(kind==='a320')return airbus(seed);
  if(kind==='cessna')return cessna(seed);
  if(kind==='house')return house(seed,layout);
- if(isCommercialPlan(kind))return commercialBuilding(kind,seed,layout);
+ if(isCommercialPlan(kind))return commercialBuilding(kind,seed,layout,options.hall);
  let generators={tree:s=>tree(s,layout,treeStyle),car,saloon:s=>vehicle('saloon',s),hatchback:s=>vehicle('hatchback',s),'sports-car':s=>vehicle('sports-car',s),van:s=>vehicle('van',s),'4x4-truck':s=>vehicle('4x4-truck',s),lorry:s=>vehicle('lorry',s),bench,lamppost,'litter-bin':litterBin,postbox,'road-sign':roadSign,shrub,planter,'picnic-table':picnicTable,bicycle,pallet},f=generators[kind];
  if(!f)throw Error(`Unknown object type: ${kind}`);
  let bounds={car:[2.1,4.45],saloon:[2.1,4.45],hatchback:[2.1,4.1],'sports-car':[2.2,4.25],van:[2.2,5.25],'4x4-truck':[2.6,4.85],lorry:[2.5,6.7],tree:[.45,.45],lamppost:[.16,.16],postbox:[.55,.48],dumpster:[1.6,.85]},size=bounds[kind];

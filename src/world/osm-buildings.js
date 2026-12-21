@@ -72,7 +72,7 @@ function separated(a,b){
 }
 function obstacleFor(record){
  if(record.kind==='house')return hull(houseFootprint(record));
- if(isCommercialPlan(record.kind)){const {w,d}=commercialSize(record.kind,record.seed,record.commercialPlan);return hull(buildingFootprint(record,w,d));}
+ if(isCommercialPlan(record.kind)){const {w,d}=commercialSize(record.kind,record.seed,record.commercialPlan,record.hall);return hull(buildingFootprint(record,w,d));}
  if(isIndustrial(record.kind)){const {w,d}=industrialSpec(record);return rectangle(record.x,record.z,w,d,record.yaw);}
  return rectangle(record.x,record.z,7,7,record.yaw);
 }

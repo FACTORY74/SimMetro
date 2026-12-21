@@ -27,6 +27,16 @@ unset($world->records[0]->treeSpecies);
 foreach (['bungalow','terrace','family','garden','detached','villa'] as $plan) {
     $world->records[] = (object)['id' => $plan, 'kind' => 'house', 'housePlan' => $plan, 'x' => 1, 'z' => 1, 'yaw' => 0, 'seed' => 42];
 }
+$hall = (object)['id'=>'unit7','kind'=>'industrial-hall','commercialPlan'=>'brick-apex','x'=>2,'z'=>3,'yaw'=>0,'seed'=>7,
+    'hall'=>(object)['width'=>15.5,'length'=>44,'floors'=>2]];
+$world->records[] = $hall;
+foreach (['brick-apex','brick-flat','steel'] as $style) {
+    $hall->commercialPlan = $style;
+    if (!valid_world($world)) throw new RuntimeException('Industrial building rejected.');
+}
+$hall->hall->floors = 1.5;
+if (valid_world($world)) throw new RuntimeException('Fractional floors accepted.');
+$hall->hall->floors = 2;
 if (!valid_world($world)) throw new RuntimeException('Valid building layouts were rejected.');
 $world->records[0]->housePlan = 'family';
 if (valid_world($world)) throw new RuntimeException('A non-house accepted a house layout.');
@@ -51,9 +61,10 @@ world_insert($database, $world, $json, hash('sha256', $json), 'test');
 $stored = json_decode(world_current($database)['snapshot_json']);
 if ($stored->landUseEdits !== $world->landUseEdits) throw new RuntimeException('Land use did not round trip.');
 if ($stored->terrainEdits !== $world->terrainEdits) throw new RuntimeException('Terrain edits did not round trip.');
-if (array_column($stored->records, 'commercialPlan') !== ['studio','suites','hub','coffee','bistro','social','assembly','machining','packing','market','boutique','homewares','pallet-store','fulfilment','cross-dock']) throw new RuntimeException('Commercial layouts did not round trip.');
+if (array_column($stored->records, 'commercialPlan') !== ['studio','suites','hub','coffee','bistro','social','assembly','machining','packing','market','boutique','homewares','pallet-store','fulfilment','cross-dock','steel']) throw new RuntimeException('Commercial layouts did not round trip.');
+if (end($stored->records)->hall != $hall->hall) throw new RuntimeException('Industrial dimensions did not round trip.');
 if (array_column($stored->records, 'treeSpecies') !== ['oak','willow','conifer','birch']) throw new RuntimeException('Tree species did not round trip.');
-if (end($stored->records)->housePlan !== 'villa') throw new RuntimeException('House layout did not round trip.');
+if (array_column($stored->records, 'housePlan') !== ['bungalow','terrace','family','garden','detached','villa']) throw new RuntimeException('House layout did not round trip.');
 if (!valid_world($stored) || (int)$database->query('SELECT COUNT(*) FROM world_objects')->fetchColumn() !== count($world->records)) throw new RuntimeException('Object storage round trip failed.');
 $world->records[0]->kind = 'unknown';
 if (valid_world($world)) throw new RuntimeException('Unknown building type was accepted.');

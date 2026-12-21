@@ -1,10 +1,70 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createWeather} from '../src/environment/weather.js';
+import {createStarField,poleTilt,siderealAngle,skyVisibility} from '../src/environment/celestial.js';
 import {transformFromKeys} from '../src/editor/transform.js';
 import {solarDirection,solarLighting,shadowFocus} from '../src/environment/solar.js';
 import {nearestStreetlights,streetlightBrightness} from '../src/environment/streetlights.js';
 import {cloudExtent,cloudDetail,cloudCoverage,cloudPosition,createCloudField,moveCloudField,overcastCoverage} from '../src/environment/cloud-field.js';
+
+test('celestial dots keep fixed directions on a unit sphere',()=>{
+ const field=createStarField(),{positions,styles}=field;
+ assert.deepEqual(field,createStarField());
+ assert.equal(positions.length,styles.length);
+ for(let i=0;i<positions.length;i+=3){
+  assert.ok(Math.abs(Math.hypot(positions[i],positions[i+1],positions[i+2])-1)<1e-9);
+ }
+});
+
+test('constellation strokes join only bright stars in 13 separate figures',()=>{
+ const {links,styles}=createStarField(),neighbours=new Map();
+ for(let i=0;i<links.length;i++){
+  const a=links[i],b=links[i^1];
+  assert.equal(styles[3*a+1],.95);
+  assert.notEqual(a,b);
+  if(!neighbours.has(a))neighbours.set(a,[]);
+  neighbours.get(a).push(b);
+ }
+ const seen=new Set();
+ function visit(a){
+  if(seen.has(a))return;
+  seen.add(a);
+  neighbours.get(a).forEach(visit);
+ }
+ let count=0;
+ for(const a of neighbours.keys())if(!seen.has(a)){visit(a);count++;}
+ assert.equal(count,13);
+ assert.equal(seen.size,styles.filter((v,i)=>i%3===1&&v===.95).length);
+});
+
+test('Alderney sky places the pole above north and Orion south at winter midnight',()=>{
+ const angle=siderealAngle(Date.UTC(2026,11,21),0);
+ assert.ok(Math.sin(poleTilt)<0);
+ assert.ok(Math.abs(Math.asin(Math.cos(poleTilt))*180/Math.PI-49.714)<.01);
+ assert.ok(Math.abs(angle*180/Math.PI-5.6*15)<5);
+});
+
+test('the sky tracks time selection, keeps turning when paused and crosses midnight continuously',()=>{
+ const weather=createWeather();
+ weather.setTime(23);
+ weather.setAutomaticTime(false);
+ const paused=weather.update(50);
+ assert.equal(paused.time,23);
+ assert.equal(paused.skyHours,25);
+ weather.setTime(23.5);
+ weather.setAutomaticTime(true);
+ const next=weather.update(25);
+ assert.equal(next.time,.5);
+ assert.equal(next.skyHours,24.5);
+});
+
+test('stars brighten through twilight and disappear under overcast',()=>{
+ const at=time=>skyVisibility(solarDirection(time).y,0);
+ assert.ok(at(12)>0&&at(12)<at(18)&&at(18)<at(18.5)&&at(18.5)<at(0));
+ assert.ok(at(0)>at(5.5)&&at(5.5)>at(6)&&at(6)>at(12));
+ assert.equal(skyVisibility(-1,.5),.5);
+ assert.equal(skyVisibility(-1,1),0);
+});
 
 test('sun follows a continuous day arc from sunrise to sunset',()=>{
  let sunrise=solarDirection(6),morning=solarDirection(9),noon=solarDirection(12),evening=solarDirection(15),sunset=solarDirection(18),midnight=solarDirection(0),nextMidnight=solarDirection(24);

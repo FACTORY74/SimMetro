@@ -6,7 +6,25 @@ import {buildingBlocked} from '../src/world/plan-geometry.js';
 import {windowOpening,exteriorWallPanels} from '../src/world/building-windows.js';
 import {roomCeiling,roomLights,interiorLightLayout,interiorLightSources,selectInteriorLights} from '../src/world/interior-lighting.js';
 import {industrialExterior} from '../src/assets/factory.js';
-import {buildingInteriorState} from '../src/world/interior-streaming.js';
+import {buildingInteriorState,interiorOwners} from '../src/world/interior-streaming.js';
+
+test('interior lifetimes follow the floor attachment of the entire stack in any load order',()=>{
+ const hall={id:'hall'},house={id:'house'};
+ const pallet={id:'pallet',supportId:hall.id,floorLevel:0};
+ const crate={id:'crate',supportId:pallet.id},barrel={id:'barrel',supportId:crate.id};
+ const other={id:'other',supportId:house.id,floorLevel:1};
+ const records=[barrel,other,crate,pallet,hall,house];
+ const owners=()=>interiorOwners(new Map(records.map(r=>[r.id,r])));
+ const stack=()=>[pallet,crate,barrel].map(r=>owners().get(r.id));
+ assert.deepEqual(stack(),['hall','hall','hall']);
+ assert.equal(owners().get(other.id),'house');
+ records.reverse();
+ pallet.supportId=house.id;pallet.floorLevel=1;
+ assert.deepEqual(stack(),['house','house','house']);
+ delete pallet.supportId;delete pallet.floorLevel;
+ assert.deepEqual(stack(),[undefined,undefined,undefined]);
+ assert.equal(owners().get(other.id),'house');
+});
 
 const plans=[
  ...housePlans.map(p=>buildHousePlan(0,p.id)),

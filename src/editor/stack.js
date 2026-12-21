@@ -1,25 +1,36 @@
 import * as T from 'three';
-import {stackable} from '../world/stacks.js';
+import {stackable,floorRoom} from '../world/stacks.js';
 
 const decks=new Set(['pallet','iso-container','crate']);
 const vertical=new T.Vector3(0,1,0);
 
-export function supportPoint(base,x,z){
- if(!base?.bounds)return;
- const {min,max}=base.bounds;
+// Ground-floor finish is 4 mm above the foundation in both building meshes.
+const floorY=(plan,level)=>level?level*plan.rise:.004;
+export function supportPoint(base,x,z,level){
+ if(!base)return;
  const local=new T.Vector3(x-base.r.x,0,z-base.r.z).applyAxisAngle(vertical,-base.r.yaw);
+ if(level!==undefined){
+  if(!floorRoom(base.plan,level,local.x,local.z))return;
+  local.y=floorY(base.plan,level);
+  return local;
+ }
+ if(!base.bounds)return;
+ const {min,max}=base.bounds;
  if(local.x<min.x-.001||local.x>max.x+.001||local.z<min.z-.001||local.z>max.z+.001)return;
  local.y=max.y;
  if(decks.has(base.r.kind))return local;
  local.y+=1;
- base.group.updateWorldMatrix(true,false);
+ // Streaming builds the whole stack before the first render. Raycasting
+ // reads the child meshes' matrixWorld, which still points at the origin
+ // unless we propagate the support's transform through its descendants.
+ base.group.updateWorldMatrix(true,true);
  const start=base.group.localToWorld(local);
  const down=new T.Vector3(0,-1,0).applyQuaternion(base.group.quaternion);
  const hit=new T.Raycaster(start,down).intersectObject(base.group,true)[0];
  if(hit)return base.group.worldToLocal(hit.point);
 }
 export function restOn(e,base){
- const point=supportPoint(base,e.r.x,e.r.z);
+ const point=supportPoint(base,e.r.x,e.r.z,e.r.floorLevel);
  if(!point||!e.bounds)return false;
  point.y-=e.bounds.min.y;
  point.applyQuaternion(base.group.quaternion);
@@ -32,26 +43,44 @@ export function restOn(e,base){
 }
 export function dropTarget(ray,ground,entities,kind,exclude){
  if(!stackable(kind))return;
- let nearest=ground.distance,base,point;
+ let nearest=ground?.distance??Infinity,base,point,floor;
  for(const e of entities.values()){
-  if(!e.bounds||exclude?.has(e.r.id))continue;
+  if(exclude?.has(e.r.id))continue;
   const group=e.group;
+  // Intersect finite room slabs directly, independent of streamed furnishings.
+  // The ray and group use the floating origin, saved coordinates use world metres.
+  if(e.plan?.rooms&&ray.ray.direction.y<0){
+   const {origin,direction}=ray.ray,{plan,r}=e;
+   for(let level=plan.levels-1;level>=0;level--){
+    const t=(group.position.y+floorY(plan,level)-origin.y)/direction.y;
+    if(t<0||t>=nearest)continue;
+    const dx=origin.x+direction.x*t-group.position.x,dz=origin.z+direction.z*t-group.position.z;
+    if(Math.abs(dx)>e.w+e.d||Math.abs(dz)>e.w+e.d)continue;
+    const x=r.x+dx,z=r.z+dz;
+    if(!supportPoint(e,x,z,level))continue;
+    nearest=t;floor={x,z,supportId:r.id,floorLevel:level};base=null;
+    break;
+   }
+  }
+  if(!e.bounds||!group.visible)continue;
   group.updateWorldMatrix(true,false);
   const localRay=ray.ray.clone().applyMatrix4(group.matrixWorld.clone().invert());
   const local=localRay.intersectBox(e.bounds,new T.Vector3());
   if(!local||local.distanceTo(localRay.origin)>nearest)continue;
   if(!decks.has(e.r.kind)){
+   // Only update descendants after the cheap bounding box test succeeds.
+   group.updateWorldMatrix(false,true);
    const hit=ray.intersectObject(group,true)[0];
    if(!hit||hit.distance>nearest)continue;
    local.copy(group.worldToLocal(hit.point));
   }
   nearest=local.distanceTo(localRay.origin);base=e;point=local;
  }
- if(!base)return;
+ if(!base)return floor;
  const r=base.r,aligned=kind===r.kind&&decks.has(kind);
  if(aligned||Math.hypot(point.x,point.z)<.18||decks.has(r.kind)&&point.y<base.bounds.max.y-.001)point.set(0,0,0);
  point.applyAxisAngle(vertical,r.yaw);
  const x=r.x+point.x,z=r.z+point.z;
- if(!supportPoint(base,x,z))return;
+ if(!supportPoint(base,x,z))return floor;
  return {x,z,supportId:r.id,...(aligned?{yaw:r.yaw}:{})};
 }

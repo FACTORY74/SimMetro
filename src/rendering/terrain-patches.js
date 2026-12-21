@@ -1,7 +1,36 @@
 import * as T from 'three';
 import {textureRoad} from './road-surface.js';
+import {parkingBays} from '../world/parking.js';
 
-const colors={'patch-sand':'#cbb88c','patch-gravel':'#99958a','patch-tarmac':'#55575a'};
+const colors={'patch-sand':'#cbb88c','patch-gravel':'#99958a','patch-tarmac':'#55575a',
+ 'patch-parking':'#484d52','patch-loading':'#656568','patch-concrete':'#aca99e','patch-oil':'#302f2c'};
+
+function markings(ctx,patch,tile){
+ if(patch.kind==='patch-parking'){
+  ctx.strokeStyle='#eee9cf';ctx.lineWidth=.12;
+  for(const bay of parkingBays(patch)){
+   if(bay.x<tile.x-3||bay.z<tile.z-3||bay.x>tile.x+tile.size+3||bay.z>tile.z+tile.size+3)continue;
+   ctx.save();ctx.translate(bay.x,bay.z);ctx.rotate(-bay.yaw);
+   // The open end of the U is the approach side of the NPC target.
+   const w=bay.width/2,d=bay.depth/2-.07;
+   ctx.beginPath();ctx.moveTo(-w,-d);ctx.lineTo(-w,d);ctx.lineTo(w,d);ctx.lineTo(w,-d);ctx.stroke();
+   ctx.restore();
+  }
+ }else if(patch.kind==='patch-loading'||patch.kind==='patch-concrete'){
+  const [a,b]=patch.points,loading=patch.kind==='patch-loading';
+  ctx.translate(a.x,a.z);ctx.rotate(Math.atan2(b.z-a.z,b.x-a.x));
+  ctx.strokeStyle=loading?'#f7bf39':'#7e7c75';ctx.lineWidth=loading?.19:.07;
+  if(loading){ctx.stroke();ctx.rotate(Math.PI/4);}
+  const radius=Math.ceil(Math.max(...patch.points.map(p=>Math.hypot(p.x-a.x,p.z-a.z))));
+  const spacing=loading?1.25:4;
+  ctx.beginPath();
+  for(let x=-Math.ceil(radius/spacing)*spacing;x<=radius;x+=spacing){
+   ctx.moveTo(x,-radius);ctx.lineTo(x,radius);
+   if(!loading){ctx.moveTo(-radius,x);ctx.lineTo(radius,x);}
+  }
+  ctx.stroke();
+ }
+}
 
 export function drawTerrainPatches(ctx,patches,tile,scale){
  ctx.save();ctx.translate(-tile.x*scale,-tile.z*scale);ctx.scale(scale,scale);
@@ -9,6 +38,7 @@ export function drawTerrainPatches(ctx,patches,tile,scale){
   ctx.fillStyle=colors[patch.kind];ctx.beginPath();
   patch.points.forEach((point,i)=>i?ctx.lineTo(point.x,point.z):ctx.moveTo(point.x,point.z));
   ctx.closePath();ctx.fill();
+  ctx.save();ctx.clip();markings(ctx,patch,tile);ctx.restore();
  }
  ctx.restore();
 }

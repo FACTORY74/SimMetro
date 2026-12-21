@@ -21,7 +21,7 @@ test('TerrainPatch picker switches categories, starts the chosen item and clears
  const options=(id,values)=>{$(id).options=values.map(value=>({value,text:value}));$(id).value=values[0];};
  options('road-type',['residential','distributor','unclassified','service','track','pedestrian','footway','path','steps','mapped']);
  options('airfield-kind',['runway','taxiway','apron']);
- options('patch-kind',['patch-sand','patch-gravel','patch-tarmac']);
+ options('patch-kind',['patch-sand','patch-gravel','patch-tarmac','patch-parking','patch-concrete','patch-loading','patch-oil']);
  $('terrain-patch-tool').value='roads';
  let picker,started;
  const controls={roads:['road-type','road-draw'],airfield:['airfield-kind','airfield-draw'],patches:['patch-kind','feature-draw']};
@@ -49,6 +49,8 @@ test('TerrainPatch picker switches categories, starts the chosen item and clears
   $('patch-carousel').children[2].onclick();
   assert.deepEqual(started,['patches','patch-tarmac']);
   assert.equal($('patch-carousel').children[2].attributes['aria-pressed'],'true');
+  $('patch-carousel').children[3].onclick();
+  assert.deepEqual(started,['patches','patch-parking']);
   picker.setActive(false);
   assert.equal($('terrain-patch-picker').hidden,true);
   assert.equal(classes.has('terrain-patches-active'),false);

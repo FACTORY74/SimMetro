@@ -107,7 +107,7 @@ function cabin(body,trim,windows,{paint}){
  trim.beam([-.35,.811,.888],[.43,.837,.847],.018,black);
 }
 
-function trimPanels(body,trim,{paint,shade}){
+function trimPanels(body,trim,{paint,shade},heads,tails){
  for(const s of signs){
   const side=(z,y,lift=.01)=>[s*(section(z)[1]+lift),y,z];
   // Paired reverse scoops in the doors and lower sills.
@@ -125,19 +125,19 @@ function trimPanels(body,trim,{paint,shade}){
    trim.beam(side(z,.461),side(z-.015,.678),.036,black);
   }
   trim.quad(deck(s,.767,-1.62,.012),deck(s,.93,-1.62,.012),deck(s,.931,-1.51,.014),deck(s,.889,-1.015,.012),black);
-  const patch=(u,v,a,b,c,lift)=>{
+  const patch=(u,v,a,b,c,lift,target=trim)=>{
    const points=[];
    for(let i=0;i<=8;i++){
     const z=a+(b-a)*i/8;
     points.push([deck(s,u,z,lift),deck(s,v,z,lift)]);
    }
-   trim.strip(points,c);
+   target.strip(points,c);
   };
   patch(.57,.926,1.794,2.092,black,.009);
   patch(.598,.896,1.818,2.063,0x8b9da8,.015);
   for(const u of [.67,.82]){
-   patch(u-.063,u+.063,1.85,2.018,white,.019);
-   patch(u-.045,u+.045,1.874,1.992,0xd4e0df,.024);
+   patch(u-.063,u+.063,1.85,2.018,white,.019,heads);
+   patch(u-.045,u+.045,1.874,1.992,0xd4e0df,.024,heads);
   }
   patch(.577,.92,1.514,1.786,shade,.008);
   patch(.588,.91,1.526,1.774,paint,.012);
@@ -145,7 +145,7 @@ function trimPanels(body,trim,{paint,shade}){
   for(let i=0;i<4;i++)patch(.812,.942,1.026+i*.063,1.06+i*.063,black,.011);
   trim.box(s*.829,.393,2.013,.032,.034,.145,amber,[0,-s*.38,0]);
   trim.box(s*.55,.271,2.18,.21,.117,.018,black);
-  trim.box(s*.55,.276,2.192,.148,.064,.012,0xfbe4b7);
+  heads.box(s*.55,.276,2.192,.148,.064,.012,0xfbe4b7);
   // Tall blade endplates blend into the full-width rear deck.
   const profile=[[-2.17,.77],[-2.17,1.176],[-1.91,1.176],[-1.891,1.148],[-1.825,.927],[-1.784,.865],[-1.696,.829],[-1.696,.77]];
   const shape=new T.Shape(profile.map(([z,y])=>new T.Vector2(z,y)));
@@ -153,8 +153,9 @@ function trimPanels(body,trim,{paint,shade}){
    [s*.921+.03,0,0],[1,1,1],paint,[0,-Math.PI/2,0]);
   for(const x of [.505,.778]){
    trim.disc(s*x,.637,-2.193,.118,.052,black);
-   trim.disc(s*x,.637,-2.226,.098,.032,x>.6?0xff5517:0xf21a12);
-   trim.disc(s*x,.637,-2.244,.049,.009,x>.6?0xffb63e:0xb31610);
+   const lens=x>.6?trim:tails;
+   lens.disc(s*x,.637,-2.226,.098,.032,x>.6?0xff5517:0xf21a12);
+   lens.disc(s*x,.637,-2.244,.049,.009,x>.6?0xffb63e:0xb31610);
   }
  }
  body.strip(Array.from({length:25},(_,i)=>{
@@ -220,9 +221,12 @@ function interior(group){
 export function f40(seed){
  const finish=f40Paint(seed);
  const group=new T.Group(),body=batch(),trim=batch(),windows=batch(),frontWheels=[];
- shell(body,trim,finish);cabin(body,trim,windows,finish);trimPanels(body,trim,finish);
+ const heads=batch(),tails=batch();
+ shell(body,trim,finish);cabin(body,trim,windows,finish);trimPanels(body,trim,finish,heads,tails);
  const panes=windows.mesh(glazing);panes.userData.noShadow=true;
- group.add(body.mesh(coat),trim.mesh(),panes);
+ const head=heads.mesh(),tail=tails.mesh();
+ group.add(body.mesh(coat),trim.mesh(),panes,head,tail);
+ group.userData.lamps={heads:[head],tails:[tail],x:.63,y:.55,z:2.21};
  for(const s of signs)for(const axle of [front,rear]){
   const tyre=wheel(s,axle===rear);
   tyre.position.set(s*(axle===front ? .811 : .805),.332,axle);group.add(tyre);

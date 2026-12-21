@@ -65,6 +65,8 @@ export function buildingFloor(plan,x,z,feet){
 
 export function buildingBlocked(plan,x,z,feet){
  const level=floorIndex(plan,feet);
+ if(plan.kind==='industrial-hall'&&plan.furniture.some(b=>b.level===level&&
+   Math.abs(x-b.x)<b.w/2+.26&&Math.abs(z-b.z)<b.d/2+.26))return true;
  for(const s of plan.flights){
   if(level!==s.level&&level!==s.level+1)continue;
   const rail=s.x-Math.sign(s.x)*s.w/2;

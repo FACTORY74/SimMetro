@@ -7,21 +7,24 @@ import {commercialFloorFinish} from './interior-materials.js';
 import {windowOpening} from '../world/building-windows.js';
 import {roomCeiling,roomLights} from '../world/interior-lighting.js';
 import {officeExterior} from './office.js';
+import {hallExterior,hallMaterial} from './industrial-hall.js';
 
 const cream=0xf3ecdc,metal=0x30444b,oak=0xb68253,walnut=0x795139,glass=0x537582;
 const tile=0xaec4c1,carpet=0x86999c,plaster=0xe6dfd2;
 
-export function plannedCommercial(kind,seed,id){
- const plan=buildCommercialPlan(kind,seed,id),{w,d,levels,rise,variant}=plan;
+export function plannedCommercial(kind,seed,id,dimensions){
+ const plan=buildCommercialPlan(kind,seed,id,dimensions),{w,d,levels,rise,variant}=plan;
+ const hall=kind==='industrial-hall';
  const office=kind==='office',front=d/2,top=rise*levels;
- const palette=office?plan.architecture.colours:null;
+ const palette=hall?plan.architecture:office?plan.architecture.colours:null;
  const [facade,accent]=palette?[palette.wall,palette.accent]:{
   cafe:[[0xddc4a4,0xd7b9aa,0xc6ccac],[0xa8503d,0x356c62,0x98542f]],
   factory:[[0xa78f7c,0x998e81,0xa99c85],[0x3e6868,0x42596c,0x8e5038]],
   warehouse:[[0x9aaba7,0xa9aaa0,0x899f9e],[0x37596f,0x2b6264,0x934e32]],
   retail:[[0xd9cdb5,0xc8d1c5,0xd3c2b1],[0x36666c,0x884858,0x415971]]
  }[kind].map(colours=>colours[variant]);
- const group=new T.Group(),{add,finish}=parts(group);
+ const group=new T.Group(),{add,surface,finish}=parts(group,hall?hallMaterial:undefined);
+ const wall=hall?surface.bind(null,plan.architecture.steel?'metal':'brick'):add;
  const stone=new T.MeshLambertMaterial({color:0x99938a});
  group.userData.owned=[stone];
  const panes=glazing(group);
@@ -29,11 +32,11 @@ export function plannedCommercial(kind,seed,id){
  foundation.scale.set(w,1,d);foundation.position.y=-.56;group.add(foundation);
  const fitAccess=entranceSteps(group,stone,d);
  for(const b of plan.walls)if(b.outer)
-  outerWall(add,plan,b,b.level*rise,(b.level+1)*rise,facade);
+  outerWall(wall,plan,b,b.level*rise,(b.level+1)*rise,facade);
  for(const r of plan.rooms)if(!r.level)add(r.x,-.03,r.z,r.w,.06,r.d,floorColour(r));
  const entry=plan.connections.find(c=>c.kind==='entrance').width;
  const lintel=plan.industrial?2.6:2.4;
- add(0,(rise+lintel)/2,front,entry,rise-lintel,.18,facade);
+ wall(0,(rise+lintel)/2,front,entry,rise-lintel,.18,facade);
  for(const s of [-1,1])add(s*(entry/2+.05),lintel/2,front+.1,.1,lintel,.18,metal);
  add(0,lintel+.01,front+.1,entry+.2,.13,.18,metal);
  for(const p of plan.windows){
@@ -49,22 +52,27 @@ export function plannedCommercial(kind,seed,id){
    pane(0,s*h/2,p.width+.08,.08,.28,metal);
   }
   if(!p.wet)pane(0,0,.055,h,.24,metal);
+  if(hall){
+   pane(0,.17,p.width,.05,.22,metal);
+   pane(0,-h/2-.055,p.width+.24,.1,.38,cream);
+  }
   if(p.width>5)for(const s of [-1,1])pane(s*p.width/4,0,.055,h,.24,metal);
  }
  if(!office)for(let i=1;i<=levels;i++)for(const sign of [-1,1]){
   add(0,i*rise-.05,sign*(front+.09),w+.3,.15,.12,accent);
   add(sign*(w/2+.09),i*rise-.05,0,.12,.15,d,accent);
  }
- if(office)officeExterior(add,plan);
+ if(hall)hallExterior(group,add,surface,plan);
+ else if(office)officeExterior(add,plan);
  else add(0,top+.09,0,w+.16,.13,d+.16,metal);
- if(plan.industrial)industrialExterior(add,plan,accent);
+ if(plan.industrial&&!hall)industrialExterior(add,plan,accent);
  else if(kind==='retail'){
   add(0,2.77,front+.51,w-.3,.16,1.22,accent);
   add(0,2.65,front+1.1,w-.3,.2,.09,accent);
   add(0,2.58,front+1.15,w-.3,.05,.04,cream);
   for(const s of [-1,1])add(s*(w/2-.2),1.28,front+.1,.22,2.56,.25,accent);
  }
- else if(!office){
+ else if(!office&&!hall){
   for(let i=-5;i<=5;i++){
    const colour=i%2?accent:cream;
    add(i*.75,2.62,front+.57,.75,.1,1.18,colour,0,.18);
@@ -72,7 +80,7 @@ export function plannedCommercial(kind,seed,id){
   }
  }
  finish();panes.finish();
- return {group,plan,foundation,foundationInset:.06,fitAccess,w,d,shelterHeight:top,
+ return {group,plan,lodColours:{paint:facade,roof:hall?palette.roof:metal},foundation,foundationInset:.06,fitAccess,w,d,shelterHeight:top,
   colliders:plan.walls,interior:()=>interior(plan,accent),setInteriorVisible:panes.setInteriorVisible};
 }
 
@@ -93,7 +101,8 @@ function interior(plan,accent){
   function floor(x1,x2,z1,z2){
    if(x2-x1>.001&&z2-z1>.001)surface(commercialFloorFinish(r.type),(x1+x2)/2,y-slab/2,(z1+z2)/2,x2-x1,slab,z2-z1,floorColour(r));
   }
-  if(r.type==='landing'){
+  // Upper hall floors include their landing in the main work area.
+  if(r.type==='landing'||(plan.kind==='industrial-hall'&&r.level)){
    const s=plan.flights[r.level-1],lo=s.x-s.w/2,hi=s.x+s.w/2;
    floor(r.x1,lo,r.z1,r.z2);floor(hi,r.x2,r.z1,r.z2);
    floor(lo,hi,r.z1,s.end);floor(lo,hi,s.start,r.z2);
@@ -126,9 +135,32 @@ function interior(plan,accent){
  for(const s of plan.flights){
   stairFlight((x,y,...rest)=>add(x,y+s.level*rise,...rest),s,rise,plaster,accent);
  }
+ if(plan.kind==='industrial-hall')hallInterior(add,plan);
  for(const item of plan.furniture)furnish(add,item,rise,accent);
  finish();
  return group;
+}
+
+function hallInterior(add,plan){
+ const {shutterX:x,shutterWidth:w,accent}=plan.architecture,front=plan.d/2;
+ // Match the outside shutter, including its guides and roller housing.
+ add(x,1.75,front-.12,w,3.5,.09,0xa5aeb0);
+ for(let i=1;i<23;i++)add(x,i*.15,front-.17,w,.018,.025,0x667681);
+ for(const s of [-1,1])add(x+s*(w/2+.04),1.77,front-.16,.12,3.54,.2,metal);
+ add(x,3.58,front-.24,w+.32,.32,.48,accent);
+ for(const r of plan.rooms){
+  if(r.type!=='storage'&&r.type!=='machining')continue;
+  const y=r.level*plan.rise,top=y+plan.rise-.16;
+  // Floor paint and ceiling beams share the interior batch with the equipment.
+  for(const s of [-1,1])add(s*1.08,y+.009,r.z,.08,.008,r.d-.32,0xeeb841);
+  const rows=Math.ceil(r.d/4);
+  for(let i=1;i<rows;i++){
+   const z=r.z1+i*r.d/rows;
+   if(r.level<plan.levels-1&&Math.abs(z)<3)continue;
+   add(0,top-.12,z,r.w,.24,.09,metal);
+   add(0,top-.24,z,r.w,.04,.22,accent);
+  }
+ }
 }
 
 function furnish(add,item,rise,accent){

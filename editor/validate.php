@@ -63,7 +63,7 @@ function world_features_valid($features) {
                 } else $length += $span;
             }
             if ($length > 1000) return false;
-        } elseif (in_array($feature->kind, ['tarmac-drive', 'flower-bed', 'patch-sand', 'patch-gravel', 'patch-tarmac'], true)) {
+        } elseif (in_array($feature->kind, ['tarmac-drive', 'flower-bed', 'patch-sand', 'patch-gravel', 'patch-tarmac', 'patch-parking', 'patch-concrete', 'patch-loading', 'patch-oil'], true)) {
             if ($count < 3) return false;
             $xs = array_column($points, 'x'); $zs = array_column($points, 'z');
             if (max($xs) - min($xs) > 200 || max($zs) - min($zs) > 200) return false;
@@ -273,7 +273,11 @@ function valid_world($world) {
     foreach ($world->records as $record) {
         if (!is_object($record) || !isset($record->id, $record->kind, $record->x, $record->z, $record->yaw, $record->seed) ||
             !is_string($record->id) || isset($ids[$record->id]) ||
-            !in_array($record->kind, ['person', 'house', 'office', 'warehouse', 'factory', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel'], true) ||
+            !in_array($record->kind, ['person', 'house', 'office', 'warehouse', 'factory', 'industrial-hall', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel'], true) ||
+            (property_exists($record, 'hall') && ($record->kind !== 'industrial-hall' || !is_object($record->hall) ||
+                !world_number($record->hall->width ?? null) || $record->hall->width < 8 || $record->hall->width > 64 ||
+                !world_number($record->hall->length ?? null) || $record->hall->length < 8 || $record->hall->length > 96 ||
+                !is_int($record->hall->floors ?? null) || $record->hall->floors < 1 || $record->hall->floors > 6)) ||
             !world_number($record->x) || !world_number($record->z) || !world_number($record->yaw) || !world_number($record->seed) ||
             (property_exists($record, 'person') && ($record->kind !== 'person' || !world_person_valid($record->person))) ||
             (property_exists($record, 'treeSpecies') && ($record->kind !== 'tree' ||
@@ -287,6 +291,7 @@ function valid_world($world) {
                 'factory' => ['assembly', 'machining', 'packing'],
                 'retail' => ['market', 'boutique', 'homewares'],
                 'warehouse' => ['pallet-store', 'fulfilment', 'cross-dock'],
+                'industrial-hall' => ['brick-apex', 'brick-flat', 'steel'],
                 default => [],
             }, true)) ||
             abs($record->x) >= 1e12 || abs($record->z) >= 1e12) return false;

@@ -31,6 +31,26 @@ export function splitObjectChunks(world){
   chunk[name].push(item);chunks.set(key,chunk);
  }
  for(const record of world.records??[])put('records',record);
+ // A hall and its contents can straddle a chunk boundary. Stream the
+ // support's chunk whenever any descendant enters the visible area.
+ const supported=(world.records??[]).filter(r=>r.supportId!==undefined);
+ if(supported.length){
+  const byId=new Map(world.records.map(r=>[r.id,r]));
+  for(const item of supported){
+   const seen=new Set([item.id]),home=objectChunkKey(item);
+   let parent=byId.get(item.supportId);
+   while(parent&&!seen.has(parent.id)){
+    seen.add(parent.id);
+    const key=objectChunkKey(parent);
+    if(key!==home){
+     const b=featureBounds[key]??={minX:item.x,maxX:item.x,minZ:item.z,maxZ:item.z};
+     b.minX=Math.min(b.minX,item.x);b.maxX=Math.max(b.maxX,item.x);
+     b.minZ=Math.min(b.minZ,item.z);b.maxZ=Math.max(b.maxZ,item.z);
+    }
+    parent=byId.get(parent.supportId);
+   }
+  }
+ }
  for(const feature of world.features??[]){
   put('features',feature);
   const key=objectChunkKey(feature),points=[...feature.points,...(feature.segments??[]).filter(segment=>segment.kind==='quadratic').map(segment=>segment.control)];

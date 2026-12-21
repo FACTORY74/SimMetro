@@ -263,7 +263,101 @@ function turbine({box,cylinder},group){
  const blades=rotor.mesh();blades.position.set(0,20,2.04);head.add(nacelle.mesh(),blades);group.add(head);
  return {head,blades};
 }
+// Each prop uses one batched mesh. Local +Z is the public or working face.
+const yard={
+ bollard({cylinder}){
+  cylinder(0,.045,0,.14,.09,dark);cylinder(0,.52,0,.092,1,yellow);
+  for(const y of [.42,.76])cylinder(0,y,0,.094,.135,dark);
+  cylinder(0,.95,0,.095,.06,light);
+ },
+ 'wheel-stop'({box}){
+  box(0,.065,0,1.65,.13,.18,dark);
+  for(const x of [-.6,-.2,.2,.6])box(x,.072,0,.21,.13,.184,yellow);
+ },
+ 'bike-rack'({box,beam}){
+  for(const s of sides)box(0,.04,s*.36,2.4,.08,.08,metal);
+  for(let i=-2;i<=2;i++){
+   for(const s of sides)beam([i*.54,0,s*.36],[i*.54,.72,s*.28],.045,light);
+   box(i*.54,.72,0,.045,.045,.6,light);
+  }
+ },
+ 'tool-chest'({box,cylinder}){
+  box(0,.52,0,1.06,.78,.55,red);box(0,.94,0,1.1,.07,.58,dark);
+  for(let i=0;i<5;i++)box(0,.27+i*.14,.28,.93,.035,.02,light);
+  for(const s of sides)for(const t of sides)cylinder(s*.44,.07,t*.2,.067,.14,dark);
+ },
+ 'utility-cabinet'({box}){
+  box(0,.12,0,1.25,.24,.65,concrete);box(0,.94,0,1.2,1.45,.59,0x485c51);
+  for(const s of sides){
+   box(s*.29,.95,.3,.56,1.32,.03,0x607266);
+   for(let i=0;i<5;i++)box(s*.29,1.25+i*.05,.32,.4,.021,.014,dark);
+   box(s*.09,.94,.32,.03,.16,.02,light);
+  }
+ },
+ transformer({box,cylinder}){
+  box(0,.1,0,2.2,.2,1.65,concrete);box(0,.88,0,1.85,1.36,1.12,0x526568);
+  for(const s of sides)for(let i=-8;i<=8;i++)box(i*.1,.86,s*.65,.048,1.13,.26,metal);
+  box(0,1.59,0,2,.09,1.32,dark);
+  for(const x of [-.65,0,.65]){
+   cylinder(x,1.87,0,.06,.49,metal);
+   for(let j=0;j<4;j++)cylinder(x,1.71+j*.09,0,.115,.045,0x724637);
+  }
+ },
+ 'warning-sign'({box,beam}){
+  box(0,.8,0,.065,1.6,.065,metal);box(0,1.48,.04,.58,.62,.04,dark);
+  box(0,1.48,.065,.52,.56,.018,yellow);
+  beam([.07,1.69,.08],[-.08,1.47,.08],.05,dark);
+  box(0,1.48,.08,.19,.05,.05,dark);beam([.08,1.49,.08],[-.06,1.27,.08],.05,dark);
+ },
+ 'security-panel'({box}){
+  for(const s of sides)box(s*1.21,1,0,.08,2,.1,0x354a40);
+  for(const y of [.22,1.78])box(0,y,0,2.43,.055,.055,0x354a40);
+  for(let i=-11;i<=11;i++)box(i*.1,1,0,.025,1.95,.025,metal);
+ },
+ 'entry-steps'({box,beam}){
+  for(let i=0;i<4;i++)box(0,.08*(i+1),.5625-i*.375,1.9,.16*(i+1),.375,concrete);
+  for(const s of sides){
+   for(const t of sides)box(s*.87,.85-t*.24,t*.56,.045,.94,.045,metal);
+   beam([s*.87,1.56,-.56],[s*.87,1.08,.56],.055,yellow);
+  }
+ },
+ 'entry-sign'({box,beam}){
+  for(const s of sides)box(s*.55,.77,0,.06,1.54,.06,metal);
+  box(0,1.5,0,1.35,.46,.08,0x245478);box(0,1.5,.05,.91,.064,.02,light);
+  for(const s of sides)beam([.48,1.5,.05],[.26,1.5+s*.15,.05],.06,light);
+ },
+ 'storage-rack'({box,beam}){
+  for(const s of sides){
+   for(const t of sides)box(s*1.45,1.35,t*.54,.09,2.7,.1,0x305476);
+   beam([s*1.45,.2,-.54],[s*1.45,2.55,.54],.045,metal);
+  }
+  for(const y of [.18,1.31,2.44]){
+   box(0,y,0,3,.08,1.19,0xa68255);
+   for(const s of sides)box(0,y-.04,s*.56,3,.13,.08,0xd16c24);
+  }
+ },
+ 'timber-stack'({box}){
+  for(let i=0;i<6;i++)for(let j=-2;j<=2;j++)box(0,.07+i*.14,j*.22,3.6,.133,.213,(i+j)%2?0xbf945b:0xd5ae78);
+  for(const s of sides)box(s*1.18,.42,0,.048,.854,1.1,0x285857);
+ },
+ 'pipe-stack'({local,cylinder,box}){
+  for(const s of sides)box(s*1.1,.06,0,.16,.12,1.2,0x996c43);
+  for(let i=0;i<3;i++)for(let j=0;j<4-i;j++){
+   local(0,.27+i*.26,(j-1.5+i*.5)*.3,0,0,Math.PI/2,()=>{
+    cylinder(0,0,0,.15,3.39,metal);cylinder(0,0,0,.126,3.4,dark);
+   });
+  }
+ },
+ 'covered-load'({box,beam}){
+  box(0,.08,0,1.6,.16,1.2,0x92734e);box(0,.65,0,1.55,1,1.15,0x30687b);
+  for(const s of sides){
+   box(s*.52,.66,0,.045,1.02,1.17,0xbba46a);
+   beam([-.74,.23,s*.58],[.74,1.06,s*.58],.019,light);
+  }
+ }
+};
 const builders={
+ ...yard,
  'k-rail':rail,'cell-tower':tower,'fuel-tank':tank,
  barrel,skip,dumpster:a=>bin(a,false),'wheelie-bin':a=>bin(a,true),crate,'solar-array':solar
 };
@@ -272,6 +366,7 @@ export function industrial(record){
  const result={group,w,d,colliders:[{x:0,z:0,w,d}]};
  if(record.kind==='wind-turbine'){
   const {head,blades}=turbine(body,group),direction=new T.Vector3(),rotation=new T.Quaternion();
+  result.rotor={head,blades};
   blades.rotation.z=record.seed%6;
   result.spin=(dt,wind)=>{
    const speed=Math.hypot(wind.windX,wind.windZ);

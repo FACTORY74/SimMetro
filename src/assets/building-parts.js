@@ -8,7 +8,7 @@ export const cube=new T.BoxGeometry();
 const white=new T.MeshLambertMaterial();
 
 // One batch for permanent details and one for the streamed interior.
-export function parts(group){
+export function parts(group,materialFor=interiorMaterial){
  const items=[],surfaces=new Map();
  function add(x,y,z,w,h,d,colour,rz=0,rx=0){
   items.push({x,y,z,w,h,d,colour,rz,rx});
@@ -28,11 +28,16 @@ export function parts(group){
    const positions=[],normals=[],uv=[],colours=[],position=cube.getAttribute('position'),normal=cube.getAttribute('normal'),colour=new T.Color();
    for(const b of boxes){
     colour.setHex(b.colour);
+    const c=Math.cos(b.rz),s=Math.sin(b.rz);
     for(let i=0;i<cube.index.count;i++){
-     const k=cube.index.getX(i),x=position.getX(k)*b.w+b.x,y=position.getY(k)*b.h+b.y,z=position.getZ(k)*b.d+b.z;
+     const k=cube.index.getX(i),u=position.getX(k)*b.w,v=position.getY(k)*b.h,z=position.getZ(k)*b.d+b.z;
      const nx=normal.getX(k),ny=normal.getY(k),nz=normal.getZ(k);
-     positions.push(x,y,z);normals.push(nx,ny,nz);colours.push(colour.r,colour.g,colour.b);
-     uv.push(nx?z:x,ny?z:y);
+     positions.push(b.x+c*u-s*v,b.y+s*u+c*v,z);
+     normals.push(c*nx-s*ny,s*nx+c*ny,nz);colours.push(colour.r,colour.g,colour.b);
+     // Keep texture scale in metres on sloping sheets, with ribs running
+     // down the pitch. Wall UVs stay aligned across window cutouts.
+     if(b.rz)uv.push(z,u);
+     else uv.push(nx?z:u+b.x,ny?z:v+b.y);
     }
    }
    const geometry=new T.BufferGeometry();
@@ -41,12 +46,12 @@ export function parts(group){
    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
    geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3));
    (group.userData.owned??=[]).push(geometry);
-   group.add(new T.Mesh(geometry,interiorMaterial(kind)));
+   group.add(new T.Mesh(geometry,materialFor(kind)));
   }
  }
- function surface(kind,x,y,z,w,h,d,colour){
+ function surface(kind,x,y,z,w,h,d,colour,rz=0){
   if(!surfaces.has(kind))surfaces.set(kind,[]);
-  surfaces.get(kind).push({x,y,z,w,h,d,colour});
+  surfaces.get(kind).push({x,y,z,w,h,d,colour,rz});
  }
  return {add,surface,finish};
 }

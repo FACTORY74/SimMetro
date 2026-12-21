@@ -1,7 +1,7 @@
 const groups=[
  {id:'roads',label:'Roads',select:'road-type',draw:'road-draw'},
  {id:'airfield',label:'Airfield',select:'airfield-kind',draw:'airfield-draw',items:['runway','taxiway','apron']},
- {id:'patches',label:'Surface patches',select:'patch-kind',draw:'feature-draw',items:['patch-sand','patch-gravel','patch-tarmac']}
+ {id:'patches',label:'Surface patches',select:'patch-kind',draw:'feature-draw'}
 ];
 
 export function createTerrainPatchPicker({$,setCategory,draw,thumbnail}){

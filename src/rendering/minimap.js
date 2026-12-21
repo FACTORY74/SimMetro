@@ -46,7 +46,7 @@ export function drawMinimap(ctx,{player,yaw,roads,buildings,features,records,tre
  for(let record of records)if(record.kind==='tree'&&nearby(record.x,record.z,5)){
   let p=point(record);ctx.fillStyle='#416d3c';ctx.beginPath();ctx.arc(p.x,p.y,2.4,0,Math.PI*2);ctx.fill();
  }
- const featureColors={'tarmac-drive':'#777b72','flower-bed':'#a1836a','patch-sand':'#cbb88c','patch-gravel':'#99958a','patch-tarmac':'#55575a'};
+ const featureColors={'tarmac-drive':'#777b72','flower-bed':'#a1836a','patch-sand':'#cbb88c','patch-gravel':'#99958a','patch-tarmac':'#55575a','patch-parking':'#626e81','patch-concrete':'#a3a095','patch-loading':'#a7945a'};
  for(let feature of features)if(featureColors[feature.kind]){
   let xs=feature.points.map(p=>p.x),zs=feature.points.map(p=>p.z);
   if(Math.max(...xs)>=player.x-range&&Math.min(...xs)<=player.x+range&&Math.max(...zs)>=player.z-range&&Math.min(...zs)<=player.z+range)polygon(feature.points,featureColors[feature.kind]);

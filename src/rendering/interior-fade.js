@@ -1,8 +1,8 @@
 import {prepareSurfaceDetails,clonePreparedMaterial} from './surface-detail.js';
 
 export function createInteriorFade(group){
- const materials=new Map(),registered=new WeakSet();
- return visibility=>{
+ const materials=new Map(),registered=new WeakMap();
+ function fade(visibility){
   group.traverse(object=>{
    if(!object.isMesh||registered.has(object))return;
    prepareSurfaceDetails(object);
@@ -25,10 +25,22 @@ export function createInteriorFade(group){
     }
     return materials.get(source);
    });
+   registered.set(object,object.material);
    object.material=Array.isArray(object.material)?faded:faded[0];
-   registered.add(object);
   });
   group.visible=visibility>0;
   for(const [source,material] of materials)material.opacity=source.opacity*visibility;
+ }
+ // A placed prop can be dragged outside while its mesh stays resident.
+ // Restore shared outdoor materials and release only this fade's copies.
+ fade.restore=()=>{
+  group.traverse(object=>{
+   if(registered.has(object))object.material=registered.get(object);
+  });
+  const copies=new Set(materials.values());
+  group.userData.owned=(group.userData.owned??[]).filter(m=>!copies.has(m));
+  for(const material of copies)material.dispose();
+  group.visible=true;
  };
+ return fade;
 }

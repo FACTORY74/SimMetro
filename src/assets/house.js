@@ -120,7 +120,7 @@ export function house(seed,id){
  add(0,2.32,front+1.39,2.51,.12,.12,cream);
  const fitAccess=entranceSteps(group,stone,d);
  finish();panes.finish();
- return {group,plan,w,d,foundation,foundationInset:groundSlab,fitAccess,shelterHeight:top,colliders:plan.walls,interior:()=>interior(plan),setInteriorVisible:panes.setInteriorVisible};
+ return {group,plan,w,d,lodColours:{paint:wall,roof:tile},foundation,foundationInset:groundSlab,fitAccess,shelterHeight:top,colliders:plan.walls,interior:()=>interior(plan),setInteriorVisible:panes.setInteriorVisible};
 }
 
 function interior(plan){

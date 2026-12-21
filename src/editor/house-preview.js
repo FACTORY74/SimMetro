@@ -1,6 +1,10 @@
 import {housePlans,buildHousePlan} from '../world/house-plans.js';
 import {commercialPlans,buildCommercialPlan} from '../world/commercial-plans.js';
 import {windowOpening} from '../world/building-windows.js';
+import {hallPlans,defaultHall,validHall} from '../world/hall-plans.js';
+
+const hallFields=['width','length','floors'];
+export const hallDimensions=$=>Object.fromEntries(hallFields.map(key=>[key,$('hall-'+key).valueAsNumber]));
 
 const equipment={
  checkout:'#ac5c3f',supply:'#acb8c5',gondola:'#679791',chiller:'#82b4ce',rail:'#987b95',display:'#d7aa74',lampStand:'#d7aa74',
@@ -14,15 +18,26 @@ export function setupBuildingPreview($){
   if(!kinds.has(p.kind))kinds.set(p.kind,[]);
   kinds.get(p.kind).push(p);
  }
+ const industrial=document.createElement('optgroup');
+ industrial.label='Industrial buildings';
+ asset.querySelector('optgroup').after(industrial);
+ industrial.append(...['warehouse','factory'].map(kind=>asset.querySelector('[value="'+kind+'"]')));
  for(const [kind,plans] of kinds){
   const generic=asset.querySelector('[value="'+kind+'"]');
   const prefix={house:'',office:'Office · ',cafe:'Café · ',factory:'Factory · ',retail:'Shop · ',warehouse:'Warehouse · '}[kind];
   generic.after(...plans.map(p=>new Option(prefix+label(p),kind+':'+p.id)));
  }
  let level=0,kind;
+ for(const p of hallPlans)industrial.append(new Option(p.name,p.kind+':'+p.id));
+ kinds.set('industrial-hall',hallPlans);
  function refresh(){
   const seed=Number($('seed').value),id=layout.value||undefined;
-  const plan=kind==='house'?buildHousePlan(seed,id):buildCommercialPlan(kind,seed,id);
+  const hall=kind==='industrial-hall'?hallDimensions($):undefined;
+  if(hall&&!validHall(hall)){
+   $('plan-caption').textContent='Choose a width of 8–64 m, length of 8–96 m and 1–6 whole floors.';
+   $('plan-preview').replaceChildren();levels.replaceChildren();return;
+  }
+  const plan=kind==='house'?buildHousePlan(seed,id):buildCommercialPlan(kind,seed,id,hall);
   level=Math.min(level,plan.levels-1);
   $('plan-caption').textContent=label(plan)+' · '+plan.w+' × '+plan.d+' m';
   levels.hidden=plan.levels===1;
@@ -38,9 +53,18 @@ export function setupBuildingPreview($){
   $('plan-preview').replaceChildren(drawPlan(plan,level));
  }
  layout.onchange=refresh;
- $('seed').oninput=()=>{if(kinds.has(kind)&&(!layout.value||kind==='office'))refresh();};
+ for(const key of hallFields)$('hall-'+key).oninput=()=>{if(kind==='industrial-hall')refresh();};
+ $('hall-reroll').onclick=()=>{
+  $('seed').value=1+Math.floor(Math.random()*2147483647);
+  $('seed').dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ $('seed').oninput=()=>{if(kinds.has(kind)&&(!layout.value||kind==='office'||kind==='industrial-hall'))refresh();};
  return record=>{
   kind=record?.kind;
+  $('hall-options').hidden=kind!=='industrial-hall';
+  if(kind==='industrial-hall'){
+   for(const key of hallFields)$('hall-'+key).value=(record.hall??defaultHall)[key];
+  }
   $('house-options').hidden=!kinds.has(kind);
   $('office-seed-help').hidden=kind!=='office';
   if(!kinds.has(kind))return;

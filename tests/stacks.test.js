@@ -3,6 +3,37 @@ import assert from 'node:assert/strict';
 import {stackAbove,carryStack,validStacks,stackable} from '../src/world/stacks.js';
 import {validObjectRecords,addWorldObject} from '../src/world/objects.js';
 import {initialIslandWorld,islandFile,validIslandWorld} from '../src/world/alderney-world.js';
+import {splitObjectChunks,objectChunksNear,objectChunkKey} from '../src/world/object-chunks.js';
+import {buildHallPlan} from '../src/world/hall-plans.js';
+
+test('a floor supports a full stack across chunk boundaries, reloads and rotations',()=>{
+ const hall={id:'hall',kind:'industrial-hall',hall:{width:18,length:22,floors:3},x:-1,z:8,yaw:0,seed:5};
+ const pallet={id:'p',kind:'pallet',x:2,z:8,yaw:0,seed:1,supportId:'hall',floorLevel:2};
+ const crate={...pallet,id:'c',kind:'crate',supportId:'p',floorLevel:undefined};
+ const records=[crate,pallet,hall];
+ const world=JSON.parse(JSON.stringify(islandFile({...initialIslandWorld(),records})));
+ assert.ok(validIslandWorld(world));
+ const {manifest}=splitObjectChunks(world);
+ assert.notEqual(objectChunkKey(hall),objectChunkKey(crate));
+ assert.ok(objectChunksNear(manifest,crate,0).includes(objectChunkKey(hall)));
+ const moved={...hall,x:12,z:24,yaw:Math.PI/2};
+ carryStack(stackAbove(records,hall.id),hall,moved);
+ assert.ok(validStacks([crate,moved,pallet]));
+ assert.deepEqual([crate.x,crate.z,pallet.floorLevel],[12,21,2]);
+});
+
+test('floor attachments require an actual room slab at the selected level',()=>{
+ const hall={id:'h',kind:'industrial-hall',hall:{width:18,length:22,floors:2},x:0,z:0,yaw:0,seed:5};
+ const item={id:'p',kind:'pallet',x:0,z:0,yaw:0,seed:1,supportId:'h',floorLevel:1};
+ const stair=buildHallPlan(hall.seed,undefined,hall.hall).flights[0];
+ for(const change of [{x:stair.x},{x:10},{floorLevel:2},{floorLevel:-1},{floorLevel:1.5},{floorLevel:undefined},{supportId:undefined}]){
+  assert.equal(validStacks([hall,{...item,...change}]),false);
+ }
+ assert.ok(validStacks([hall,item]));
+ assert.ok(validStacks([{...hall,kind:'house',housePlan:'terrace',hall:undefined},{...item,x:2}]));
+ assert.ok(validStacks([{...hall,kind:'warehouse',hall:undefined},{...item,floorLevel:0}]));
+ assert.equal(validStacks([{...hall,kind:'crate',hall:undefined},item]),false);
+});
 
 test('moving and rotating a support carries every level in support order, independent of save order',()=>{
  const base={id:'a',kind:'iso-container',x:1,z:1,yaw:0,seed:1};
