@@ -1,13 +1,18 @@
 import http from 'node:http';
-import {readFile,rename,unlink,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,rename,unlink,writeFile} from 'node:fs/promises';
 import {createHash,randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {initialIslandWorld,validIslandWorld,tileWorld} from '../src/world/alderney-world.js';
+import {initialIslandWorld,validIslandManifest,validIslandWorld,tileWorld} from '../src/world/alderney-world.js';
+import {mergeObjectChunks,objectChunkFilename,splitObjectChunks,validObjectChunk} from '../src/world/object-chunks.js';
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const limit=20*1024*1024;
 const hash=data=>createHash('sha256').update(data).digest('hex');
+function canonicalWorld(world){
+ const {manifest,chunks}=splitObjectChunks(tileWorld(world));
+ return {manifest,chunks,world:mergeObjectChunks(manifest,chunks)};
+}
 const json=(response,status,value)=>{
  response.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
  response.end(JSON.stringify(value));
@@ -15,6 +20,7 @@ const json=(response,status,value)=>{
 
 export function createLocalServer(worldPath=path.join(root,'alderney-world.json')){
  let writes=Promise.resolve();
+ const chunksPath=path.join(path.dirname(worldPath),path.basename(worldPath,'.json')+'-chunks');
  const server=http.createServer(async(req,res)=>{
   const address=server.address(),host=`127.0.0.1:${address.port}`;
   if(req.headers.host!==host){json(res,403,{error:'Invalid host.'});return;}
@@ -30,11 +36,31 @@ export function createLocalServer(worldPath=path.join(root,'alderney-world.json'
      return Buffer.from(JSON.stringify(initialIslandWorld(),null,2)+'\n');
     }
    }
+   async function loadWorld(data){
+    let world=JSON.parse(data);
+    if(Array.isArray(world.objectChunks)){
+     if(!validIslandManifest(world))throw Error('Project world manifest is invalid.');
+     const chunks=new Map();
+     for(const key of world.objectChunks){
+      const filename=world.objectChunkFiles?.[key]??objectChunkFilename(key);
+      const contents=await readFile(path.join(chunksPath,filename));
+      const expectedHash=filename.match(/\.([a-f0-9]{64})\.json$/)?.[1];
+      if(expectedHash&&hash(contents)!==expectedHash)throw Error(`Object chunk ${key} failed its content hash.`);
+      const chunk=JSON.parse(contents.toString('utf8'));
+      if(!validObjectChunk(key,chunk))throw Error(`Object chunk ${key} is invalid.`);
+      chunks.set(key,chunk);
+     }
+     world=mergeObjectChunks(world,chunks);
+    }
+    if(!validate(world))throw Error('Project world is invalid.');
+    return world;
+   }
    if(req.method==='GET'){
     try{
-     let data=await currentFile(),world=JSON.parse(data);
-     if(!validate(world))throw Error('Project world is invalid.');
-     json(res,200,{world:tileWorld(world),revision:hash(data),usingDefault});
+     let data=await currentFile(),stored=JSON.parse(data),world=canonicalWorld(await loadWorld(data)).world;
+     let resultWorld=url.searchParams.get('manifest')==='1'&&Array.isArray(stored.objectChunks)
+      ?{...stored,records:[],features:[]}:world;
+     json(res,200,{world:resultWorld,revision:hash(JSON.stringify(world)),usingDefault});
     }catch(error){console.error('Cannot load project world:',error);json(res,500,{error:'Cannot load project world. Check the server console.'});}
     return;
    }
@@ -42,30 +68,64 @@ export function createLocalServer(worldPath=path.join(root,'alderney-world.json'
    if(req.headers.origin!==`http://${host}`||req.headers['x-simmetro-local']!=='1'||req.headers['content-type']!=='application/json'){
     json(res,403,{error:'Invalid save request.'});return;
    }
-   let chunks=[],size=0;
+   let bodyChunks=[],size=0;
    try{
-    for await(const chunk of req){size+=chunk.length;if(size<=limit)chunks.push(chunk);}
+    for await(const chunk of req){size+=chunk.length;if(size<=limit)bodyChunks.push(chunk);}
     if(size>limit){json(res,413,{error:'World exceeds the 20 MB limit.'});return;}
-    let input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    let input=JSON.parse(Buffer.concat(bodyChunks).toString('utf8'));
     if(typeof input.revision!=='string'||!/^[a-f0-9]{64}$/.test(input.revision)||!validate(input.world)){
      json(res,400,{error:'Invalid world or revision.'});return;
     }
     input.world=tileWorld(input.world);
-    let data=Buffer.from(JSON.stringify(input.world,null,2)+'\n');
+    let {manifest,chunks:objectChunks,world:canonical}=canonicalWorld(input.world);
+    if([...objectChunks].some(([key,chunk])=>!validObjectChunk(key,chunk))){json(res,400,{error:'Invalid object chunk.'});return;}
+    let chunkWrites=[];
+    manifest.objectChunkFiles={};
+    for(const [key,chunk] of objectChunks){
+     const contents=Buffer.from(JSON.stringify(chunk,null,2)+'\n'),filename=objectChunkFilename(key,hash(contents));
+     manifest.objectChunkFiles[key]=filename;chunkWrites.push({filename,contents});
+    }
+    let data=Buffer.from(JSON.stringify(manifest,null,2)+'\n');
     let operation=writes.then(async()=>{
-     let current=await currentFile(),currentHash=hash(current),newHash=hash(data);
-     if(currentHash===newHash)return {revision:currentHash};
-     if(currentHash!==input.revision)return {conflict:true};
+     let current=await currentFile(),currentWorld=canonicalWorld(await loadWorld(current)).world;
+     let currentRevision=hash(JSON.stringify(currentWorld)),newRevision=hash(JSON.stringify(canonical));
+     if(currentRevision===newRevision)return {revision:currentRevision};
+     if(currentRevision!==input.revision)return {conflict:true};
+     await mkdir(chunksPath,{recursive:true});
+     for(const {filename,contents} of chunkWrites){
+      let chunkPath=path.join(chunksPath,filename),temporary=`${chunkPath}.${randomUUID()}.tmp`;
+      try{
+       const existing=await readFile(chunkPath);
+       if(existing.equals(contents))continue;
+       throw Error('Object chunk revision collision.');
+      }catch(error){if(error.code!=='ENOENT')throw error;}
+      try{await writeFile(temporary,contents,{flag:'wx'});await rename(temporary,chunkPath);}
+      catch(error){try{await unlink(temporary);}catch(cleanupError){if(cleanupError.code!=='ENOENT')console.error('Cannot remove temporary object chunk:',cleanupError);}throw error;}
+     }
      let temporary=`${target}.${randomUUID()}.tmp`;
      try{await writeFile(temporary,data,{flag:'wx'});await rename(temporary,target);}
      catch(error){try{await unlink(temporary);}catch(cleanupError){if(cleanupError.code!=='ENOENT')console.error('Cannot remove temporary world file:',cleanupError);}throw error;}
-     return {revision:newHash};
+     return {revision:newRevision};
     });
     writes=operation.catch(error=>{console.error('Cannot save project world:',error);});
     let result=await operation;
     if(result.conflict)json(res,409,{error:'The project file changed elsewhere. Export your edits, then reload.'});
     else json(res,200,result);
    }catch(error){console.error('Local world save failed:',error);json(res,error instanceof SyntaxError?400:500,{error:error instanceof SyntaxError?'Invalid JSON.':'Cannot save project world. Check the server console.'});}
+   return;
+  }
+  if(url.pathname.startsWith('/api/alderney/chunks/')){
+   if(req.method!=='GET'&&req.method!=='HEAD'){json(res,405,{error:'Method not allowed.'});return;}
+   const filename=url.pathname.slice('/api/alderney/chunks/'.length);
+   if(!/^-?\d+_-?\d+(?:\.[a-f0-9]{64})?\.json$/.test(filename)){json(res,400,{error:'Invalid chunk filename.'});return;}
+   try{
+    const data=await readFile(path.join(chunksPath,filename));
+    res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+    res.end(req.method==='HEAD'?undefined:data);
+   }catch(error){
+    if(error.code==='ENOENT')json(res,404,{error:'Object chunk not found.'});
+    else{console.error('Cannot load object chunk:',error);json(res,500,{error:'Cannot load object chunk. Check the server console.'});}
+   }
    return;
   }
   if(url.pathname.startsWith('/api/')){json(res,404,{error:'Not found.'});return;}

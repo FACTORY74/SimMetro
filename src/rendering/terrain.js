@@ -13,9 +13,10 @@ import {airfieldHeight,boundsTouch} from '../world/airfield.js';
 import {addTerrainBlocks} from './terrain-block.js';
 import {polygonLayers,compiledQuays,quayBounds,splitQuayPolygon,quayTerrainSample,quayAt} from '../world/quays.js';
 import {addQuays} from './quays.js';
+import {addTerrainPatches} from './terrain-patches.js';
 
 
-export function createTerrainTile(t,origin,terrainMat,roads,grassAreas=[],landscape,showTileLines=true,airfield,removedTrees,structures=[],grid){
+export function createTerrainTile(t,origin,terrainMat,roads,grassAreas=[],landscape,showTileLines=true,airfield,removedTrees,structures=[],grid,patches=[]){
  const {quays,blocks}=polygonLayers(structures),surface=landscape?.terrainSurface??landscape;
  const height=surface?.height??((x,z)=>airfieldHeight(airfield,x,z,defaultHeight(x,z))),samples=[];
  let g=new T.Group(),n=subdivisions,step=t.size/n,verts=grid?Array.from(grid.positions):[],cover=[],sand=[],colors=[],idx=[],c=new T.Color();
@@ -113,13 +114,27 @@ export function createTerrainTile(t,origin,terrainMat,roads,grassAreas=[],landsc
   p.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
  };
  g.add(ground);g.userData.owned=[geo];
+ const overlayPositions=verts.slice(0,surfaceVertices*3);
+ let patchMesh;
+ g.userData.updatePatches=next=>{
+  if(patchMesh){g.remove(patchMesh);for(const resource of patchMesh.userData.owned)resource.dispose();}
+  patchMesh=addTerrainPatches(g,t,next,overlayPositions,surfaceIndices);
+  g.userData.updatePatchTrees?.(next);
+ };
+ g.userData.updatePatches(patches);
  if(landscape)addWater(g,t,n,samples,surfaceIndices,cut?verts:undefined);
  if(landscape?.roadNetwork)addLandscapeRoads(g,t,n,samples,surfaceIndices,landscape.roadNetwork,cut?verts:undefined);
  if(t.size===64)addGrass(g,t,landscape,roads,airfield,height,grassAreas);
- if(t.size<=128)addTrees(g,t,roads,landscape,verts,n,airfield,removedTrees,grid?.trees);
+ if(t.size<=128){
+  g.userData.updatePatchTrees=next=>{
+   for(const mesh of g.userData.treeMeshes??[]){g.remove(mesh);mesh.dispose();}
+   addTrees(g,t,roads,landscape,verts,n,airfield,removedTrees,grid?.trees,next);
+  };
+  g.userData.updatePatchTrees(patches);
+ }
  let region={minX:t.x,minZ:t.z,maxX:t.x+t.size,maxZ:t.z+t.size};
  if(!landscape)g.add(createRoadMesh(roads,height,region,Math.max(1,t.size/64)));
- addAirfield(g,t,airfield);
+ addAirfield(g,t,airfield,overlayPositions,surfaceIndices);
  addQuays(g,t,quays,surface,verts,topFaces);
  addTerrainBlocks(g,t,blocks,verts);
  g.position.set(...localPosition(t.x,0,t.z,origin));return g;

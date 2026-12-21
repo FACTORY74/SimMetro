@@ -1,0 +1,82 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-254:116",
+      "kind": "tree",
+      "x": -1872.5431355958187,
+      "z": 1024.1123528816993,
+      "yaw": 2.5011953328937486,
+      "seed": 3994740606,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-30,16"
+    },
+    {
+      "id": "edited-tree:-254:114",
+      "kind": "tree",
+      "x": -1889.074432056413,
+      "z": 1056.1249506523209,
+      "yaw": 1.843999313653053,
+      "seed": 2188052700,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-30,16"
+    },
+    {
+      "id": "edited-tree:-235:115",
+      "kind": "tree",
+      "x": -1859.189714175675,
+      "z": 1028.0320688716752,
+      "yaw": 4.237295330072888,
+      "seed": 2498241085,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-30,16"
+    },
+    {
+      "id": "edited-tree:-242:118",
+      "kind": "tree",
+      "x": -1886.2076850622832,
+      "z": 1044.0698550947616,
+      "yaw": 3.824110190201897,
+      "seed": 1791962641,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-30,16"
+    },
+    {
+      "id": "edited-tree:-224:114",
+      "kind": "tree",
+      "x": -1866.3963453255253,
+      "z": 1069.4262025369803,
+      "yaw": 3.5474385397285495,
+      "seed": 3325631182,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-30,16"
+    },
+    {
+      "id": "edited-tree:-221:114",
+      "kind": "tree",
+      "x": -1867.2796699492765,
+      "z": 1086.6703590574364,
+      "yaw": 3.5868359681267226,
+      "seed": 2466112752,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-30,16"
+    },
+    {
+      "id": "edited-tree:-230:116",
+      "kind": "tree",
+      "x": -1909.5653804912927,
+      "z": 1038.1771880924084,
+      "yaw": 2.14744030079958,
+      "seed": 2768199325,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-30,16"
+    }
+  ],
+  "features": []
+}

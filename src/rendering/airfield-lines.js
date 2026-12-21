@@ -10,6 +10,40 @@ function path(ctx,surface){
  ctx.beginPath();ctx.moveTo(surface.points[0].x,surface.points[0].z);
  for(const p of surface.points.slice(1))ctx.lineTo(p.x,p.z);
 }
+function surfacePath(ctx,surface){
+ if(surface.kind==='apron'||surface.kind==='runway'){
+  ctx.beginPath();polygon(ctx,surface.kind==='runway'?runwayOutline(surface):surface.points);
+ }else path(ctx,surface);
+}
+function surfaceWear(ctx,surface,x,z,width,height){
+ if(surface.surface==='grass')return;
+ ctx.save();
+ if(surface.kind==='taxiway'){
+  ctx.strokeStyle='rgba(20,20,20,.13)';ctx.lineWidth=surface.width*.22;
+  ctx.lineCap=ctx.lineJoin='round';path(ctx,surface);ctx.stroke();
+ }else{
+  surfacePath(ctx,surface);ctx.clip();
+  if(surface.surface==='concrete'){
+   ctx.strokeStyle='rgba(31,32,31,.22)';ctx.lineWidth=.045;
+   ctx.beginPath();
+   for(let u=Math.ceil(x/6)*6;u<=x+width;u+=6){ctx.moveTo(u,z);ctx.lineTo(u,z+height);}
+   for(let v=Math.ceil(z/6)*6;v<=z+height;v+=6){ctx.moveTo(x,v);ctx.lineTo(x+width,v);}
+   ctx.stroke();
+  }
+  if(surface.kind==='runway'){
+   const {a,length,dx,dz}=runwayFrame(surface);
+   ctx.translate(a.x,a.z);ctx.rotate(Math.atan2(dz,dx));
+   const trackWidth=Math.min(2.4,surface.width*.08),offset=Math.min(3.2,surface.width*.12);
+   ctx.fillStyle='rgba(17,18,18,.10)';
+   for(const side of [-1,1]){
+    ctx.fillRect(0,side*offset-trackWidth/2,length,trackWidth);
+    ctx.fillRect(45,side*offset-trackWidth/2,Math.min(length*.24,220),trackWidth);
+    ctx.fillRect(Math.max(0,length-Math.min(length*.24,220)-45),side*offset-trackWidth/2,Math.min(length*.24,220),trackWidth);
+   }
+  }
+ }
+ ctx.restore();
+}
 export function markingOrder(airfield){
  return (airfield?.surfaces??[]).map((surface,index)=>({surface,index}))
   .sort((a,b)=>(a.surface.kind==='runway'?2:a.surface.kind==='taxiway'?1:0)-(b.surface.kind==='runway'?2:b.surface.kind==='taxiway'?1:0)||
@@ -24,9 +58,10 @@ export function drawAirfield(ctx,airfield,x,z,scale,width,height,mini=false){
  ctx.save();ctx.translate(-x*scale,-z*scale);ctx.scale(scale,scale);
  for(const surface of ordered){
   ctx.fillStyle=ctx.strokeStyle=colors[surface.surface];ctx.lineWidth=surface.width;
-  if(surface.kind==='apron'||surface.kind==='runway'){
-   ctx.beginPath();polygon(ctx,surface.kind==='runway'?runwayOutline(surface):surface.points);ctx.fill();
-  }else{ctx.lineCap=ctx.lineJoin='round';path(ctx,surface);ctx.stroke();}
+  surfacePath(ctx,surface);
+  if(surface.kind==='apron'||surface.kind==='runway')ctx.fill();
+  else{ctx.lineCap=ctx.lineJoin='round';ctx.stroke();}
+  if(!mini&&scale>=2)surfaceWear(ctx,surface,x,z,width,height);
  }
  for(let i=0;i<ordered.length;i++){
   const surface=ordered[i];if(surface.kind==='apron')continue;

@@ -10,7 +10,6 @@ export function setupTour(landscape,visit,editable=true){
  document.title='SimMetro · '+landscape.name;
  $('hud').querySelector('small').textContent=' / ALDERNEY';
  $('loading').querySelector('.muted').textContent='Alderney · Island roads and traffic';
- $('start').textContent='Enter Alderney';
  $('mode').textContent='Enter editor [E]';
  $('island-flight').hidden=false;
  $('reset').textContent='Start point';

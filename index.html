@@ -55,22 +55,24 @@
 <aside id="editor" hidden>
  <h3>World editor</h3>
  <p>Right-drag to look. WASD fly, Space ascend, Q or C descend, Shift faster.</p>
- <label>Edit <select id="edit-kind"><option value="objects">Objects</option><option value="features">Features</option><option value="roads">Roads</option><option value="airfield">Airfield</option><option value="blocks">TerrainBlock</option><option value="marine">Marine</option><option value="terrain">Terrain</option></select></label>
+ <label>Edit <select id="edit-kind"><option value="objects">Objects</option><option value="features">Features</option><option value="terrain-patch">TerrainPatch</option><option value="blocks">TerrainBlock</option><option value="marine">Marine</option><option value="terrain">Terrain</option></select></label>
+ <label id="terrain-patch-tool-row" hidden>TerrainPatch tool <select id="terrain-patch-tool"><option value="roads">Roads</option><option value="airfield">Runways / taxiways / aprons</option><option value="patches">Sand / gravel / tarmac patches</option></select></label>
  <section id="terrain-edit" hidden>
   <label>Enable terrain brush <input id="terrain-enabled" type="checkbox" checked></label>
   <label>Land use <select id="terrain-cover" aria-label="Land-use brush"></select></label>
   <p id="terrain-hint">Drag on the ground to raise it. Hold still to build height.</p>
   <p id="level-help">Reduce Strength below 100% to blend gently towards a level height. Hold to keep levelling. At 100% or above, Level sets the height directly.</p>
   <div id="terrain-history"><button id="terrain-undo" disabled title="Undo stroke (Ctrl+Z)">↶ Undo</button><button id="terrain-redo" disabled title="Redo stroke (Ctrl+Shift+Z)">↷ Redo</button></div>
-  <p>Esc cancels a stroke or pauses the brush. Airfield surfaces and shoulders stay level.</p>
+  <p>Esc cancels a stroke or pauses the brush. Use Level to prepare runways and taxiways.</p>
  </section>
  <div id="features-edit" hidden>
-   <p>Draw on terrain, then finish. For fences and hedges, choose the shape before each endpoint. Select a feature to drag its points or curve controls.</p>
-   <label>Feature <select id="feature-kind"><option value="picket-fence">Picket fence</option><option value="tall-fence">Tall fence</option><option value="short-hedge">Short hedge</option><option value="tall-hedge">Tall hedge</option><option value="tarmac-drive">Tarmac drive</option><option value="flower-bed">Flower bed</option></select></label>
+   <p id="feature-help">Draw on terrain, then finish. For fences and hedges, choose the shape before each endpoint. Select a feature to drag its points or curve controls.</p>
+   <label id="feature-kind-row">Feature <select id="feature-kind"><option value="picket-fence">Picket fence</option><option value="tall-fence">Tall fence</option><option value="short-hedge">Short hedge</option><option value="tall-hedge">Tall hedge</option><option value="tarmac-drive">Tarmac drive</option><option value="flower-bed">Flower bed</option></select></label>
+   <label id="patch-kind-row" hidden>Patch material <select id="patch-kind"><option value="patch-sand">Sand</option><option value="patch-gravel">Gravel</option><option value="patch-tarmac">Tarmac</option></select></label>
    <label id="feature-draw-shape-row">Fence / hedge segment <select id="feature-draw-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
    <button id="feature-draw">Draw feature</button><button id="feature-finish" disabled>Finish feature</button><button id="feature-cancel" disabled>Cancel feature</button>
    <div id="feature-status"></div>
-   <label>Features <select id="feature-list"></select></label>
+   <label><span id="feature-list-label">Features</span> <select id="feature-list"></select></label>
    <div id="feature-edit" hidden>
     <label id="feature-segment-row">Segment <select id="feature-segment"></select></label>
     <label id="feature-shape-row">Shape <select id="feature-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
@@ -85,7 +87,7 @@
   <button id="road-draw">Draw road</button><button id="road-finish" disabled>Finish road</button><button id="road-cancel" disabled>Cancel road</button>
   <div id="road-draw-status"></div>
   <div id="road-selection">No road selected</div>
-  <label>Segment type <select id="road-type"><option value="residential">Residential</option><option value="distributor">Distributor</option></select></label>
+  <label>Segment type <select id="road-type"><option value="residential">Residential</option><option value="distributor">Distributor</option><option value="unclassified">Unclassified road</option><option value="service">Service road</option><option value="track">Track</option><option value="pedestrian">Pedestrian way</option><option value="footway">Footway</option><option value="path">Path</option><option value="steps">Steps</option></select></label>
   <label>Segment <select id="road-segment"></select></label>
   <label>Shape <select id="road-shape"><option value="line">Straight</option><option value="quadratic">Bézier curve</option></select></label>
   <label>Point <select id="road-point"></select></label>
@@ -95,7 +97,7 @@
  </div>
  <div id="airfield-edit" hidden>
   <p>Runways: click both ends. Taxiways: click a path, then Finish. Aprons: click corners, then Finish. Escape cancels. Select surfaces on the map or below; drag their points to edit.</p>
-  <p>All surfaces share one level. Terrain is graded around them and natural vegetation cleared from their footprint. Authored objects and roads are not deleted or rerouted.</p>
+  <p>Surfaces follow the terrain. Use the Terrain Level tool to prepare runways. Natural vegetation is cleared from their footprint; authored objects and roads are not deleted or rerouted.</p>
   <label>Draw <select id="airfield-kind"><option value="runway">Runway</option><option value="taxiway">Taxiway</option><option value="apron">Apron</option></select></label>
   <button id="airfield-draw">Draw airfield surface</button><button id="airfield-finish" disabled>Finish surface</button><button id="airfield-cancel" disabled>Cancel surface</button>
   <div id="airfield-status" role="status" aria-live="polite"></div>
@@ -105,7 +107,7 @@
   <label>Surface <select id="airfield-material"><option value="asphalt">Asphalt</option><option value="concrete">Concrete</option><option value="grass">Grass</option></select></label>
   <label>Width (m) <input id="airfield-width" type="number" min="6" max="150" step="1" value="30"></label>
   <label>Runway priority (higher wins) <input id="airfield-priority" type="number" min="0" max="99" step="1" value="0"></label>
-  <label>Airfield ground elevation (m, blank = first point) <input id="airfield-elevation" type="number" min="-100" max="2000" step="0.1"></label>
+  <label hidden>Airfield ground elevation <input id="airfield-elevation" type="number" min="-100" max="2000" step="0.1"></label>
   <label>Magnetic variation (&deg; east positive) <input id="airfield-variation" type="number" min="-180" max="180" step="0.1" value="0"></label>
   <button id="airfield-apply">Apply airfield settings</button>
   <label>Point <select id="airfield-point"><option value="">Select a surface first</option></select></label>
@@ -212,14 +214,23 @@
  <label for="terrain-strength"><span>Strength <output id="terrain-strength-value" for="terrain-strength">100%</output></span>
   <input type="range" id="terrain-strength" min="10" max="300" value="100" step="10"></label>
 </div>
-<section id="object-picker" aria-label="Object picker" hidden>
+<section id="object-picker" class="asset-picker" aria-label="Object picker" hidden>
  <div class="object-carousel-row">
-  <button id="object-previous" type="button" aria-label="Previous objects" aria-controls="object-carousel">&#8249;</button>
-  <div id="object-carousel" role="group" aria-label="Objects"></div>
-  <button id="object-next" type="button" aria-label="Next objects" aria-controls="object-carousel">&#8250;</button>
+  <button id="object-previous" class="asset-previous" type="button" aria-label="Previous objects" aria-controls="object-carousel">&#8249;</button>
+  <div id="object-carousel" class="asset-carousel" role="group" aria-label="Objects"></div>
+  <button id="object-next" class="asset-next" type="button" aria-label="Next objects" aria-controls="object-carousel">&#8250;</button>
  </div>
- <nav id="object-categories" aria-label="Object categories"></nav>
+ <nav id="object-categories" class="asset-categories" aria-label="Object categories"></nav>
  <p>Choose an object, then click terrain to place it. Esc cancels.</p>
+</section>
+<section id="terrain-patch-picker" class="asset-picker" aria-label="TerrainPatch picker" hidden>
+ <div class="object-carousel-row">
+  <button id="patch-previous" class="asset-previous" type="button" aria-label="Previous TerrainPatch items" aria-controls="patch-carousel">&#8249;</button>
+  <div id="patch-carousel" class="asset-carousel" role="group" aria-label="TerrainPatch items"></div>
+  <button id="patch-next" class="asset-next" type="button" aria-label="Next TerrainPatch items" aria-controls="patch-carousel">&#8250;</button>
+ </div>
+ <nav id="patch-categories" class="asset-categories" aria-label="TerrainPatch categories"></nav>
+ <p>Choose an item to draw it on the terrain. Esc cancels.</p>
 </section>
 <div id="help">Click world to capture mouse · WASD move · Shift run · Space jump / ascend · F enter nearby vehicle or aircraft · Esc get out / release mouse</div>
 <div id="touch-controller" hidden>
@@ -236,7 +247,7 @@
   </div>
  </div>
 </div>
-<div id="loading"><div><small>FACTORY74 / ALDERNEY</small><h1>SIMMETRO</h1><p id="status">Loading renderer…</p><progress id="progress" max="4" value="0"></progress><p class="muted">Alderney · Island roads and traffic</p><button id="start" hidden>Enter Alderney</button></div></div>
+<div id="loading"><div><small>FACTORY74 / ALDERNEY</small><h1>SIMMETRO</h1><p id="status">Loading renderer…</p><progress id="progress" max="4" value="0"></progress><p class="muted">Alderney · Island roads and traffic</p></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 <script type="module">import('./src/main.js').catch(e=>{document.querySelector('#status').textContent='Startup failed: '+e.message; console.error(e);});</script>
 </body></html>

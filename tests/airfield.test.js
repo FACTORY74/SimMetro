@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {validAirfield,requireAirfield,airfieldHeight,airfieldSample,onAirfield,runwayDesignation,surfaceDistance} from '../src/world/airfield.js';
 import {validWorld} from '../src/world/world-validation.js';
 import {islandFile,initialIslandWorld,validIslandWorld} from '../src/world/alderney-world.js';
+import {drawAirfield} from '../src/rendering/airfield-lines.js';
 
 const runway=(id,points,priority=0)=>({id,name:id,kind:'runway',surface:'asphalt',width:30,priority,points});
 function crossing(){
@@ -16,17 +17,46 @@ function crossing(){
 }
 const world=airfield=>({version:3,points:{},ways:[],records:[],features:[],airfield});
 
-test('crossing runways, taxiways and aprons grade to one level, with bounded smooth earthworks',()=>{
+function drawingContext(){
+ const operations=[],stack=[];
+ const ctx={operations,fillStyle:'',strokeStyle:'',lineWidth:1,
+  save(){stack.push({fillStyle:this.fillStyle,strokeStyle:this.strokeStyle,lineWidth:this.lineWidth});},
+  restore(){Object.assign(this,stack.pop());},
+  beginPath(){},moveTo(){},lineTo(){},closePath(){},rect(){},clip(){},translate(){},scale(){},rotate(){},setLineDash(){},
+  fill(){operations.push({type:'fill',style:this.fillStyle});},
+  stroke(){operations.push({type:'stroke',style:this.strokeStyle,width:this.lineWidth});},
+  fillRect(){operations.push({type:'fillRect',style:this.fillStyle});},
+  fillText(){operations.push({type:'fillText',style:this.fillStyle});}
+ };
+ return ctx;
+}
+
+test('airfield wear is drawn below the markings and omitted from the minimap and grass',()=>{
+ const a=crossing(),detail=drawingContext(),mini=drawingContext();
+ assert.ok(drawAirfield(detail,a,-256,-256,4,512,512));
+ const operations=detail.operations;
+ const runwayWear=operations.findIndex(operation=>operation.type==='fillRect'&&operation.style==='rgba(17,18,18,.10)');
+ const runwayMarkings=operations.findIndex(operation=>operation.type==='fillRect'&&operation.style==='#f4f3e7');
+ assert.ok(runwayWear>=0&&runwayWear<runwayMarkings);
+ assert.ok(operations.some(operation=>operation.type==='stroke'&&operation.style==='rgba(20,20,20,.13)'));
+ assert.ok(operations.some(operation=>operation.type==='stroke'&&operation.style==='rgba(31,32,31,.22)'));
+ assert.ok(operations.some(operation=>operation.type==='stroke'&&operation.style==='#edcd54'));
+ drawAirfield(mini,a,-256,-256,4,512,512,true);
+ assert.ok(mini.operations.every(operation=>!operation.style.startsWith('rgba(')));
+ const grass=drawingContext(),grassRunway={...a.surfaces[0],surface:'grass'};
+ drawAirfield(grass,{...a,surfaces:[grassRunway]},-256,-256,4,512,512);
+ assert.ok(grass.operations.every(operation=>!operation.style.startsWith('rgba(')));
+});
+
+test('airfield surfaces do not alter manually edited terrain',()=>{
  const a=crossing();assert.ok(validAirfield(a));
  for(const [x,z] of [[0,0],[190,0],[0,-190],[-100,55],[-180,90],[0,30]]){
-  assert.equal(airfieldHeight(a,x,z,150),72);
+  assert.equal(airfieldHeight(a,x,z,150),150);
  }
  assert.equal(airfieldHeight(a,300,300,150),150);
- const middle=airfieldHeight(a,0,-244,150);
- assert.ok(middle>72&&middle<150);
  assert.equal(airfieldHeight({...a,surfaces:[]},0,0,150),150,'deleting all surfaces restores natural terrain');
  const before=JSON.stringify(a);airfieldHeight(a,40,40,110);
- assert.equal(JSON.stringify(a),before,'compiled grading never changes saved geometry');
+ assert.equal(JSON.stringify(a),before,'sampling never changes saved geometry');
 });
 
 test('surface coverage respects runway end planes, round taxiway joins and concave aprons',()=>{
@@ -38,10 +68,10 @@ test('surface coverage respects runway end planes, round taxiway joins and conca
  assert.equal(surfaceDistance(apron,10,50),0);assert.equal(surfaceDistance(apron,40,40),20);
 });
 
-test('graded landscape samples drain surface water locally without changing natural areas',()=>{
+test('airfield surfaces do not alter terrain or water samples',()=>{
  const a=crossing(),wet={height:60,water:80,depth:20,slope:2,kind:'freshwater'};
  const p=airfieldSample(a,0,0,wet);
- assert.equal(p.height,72);assert.equal(p.kind,'grass');assert.equal(p.slope,0);assert.ok(p.depth<0);
+ assert.deepEqual(p,wet);
  assert.deepEqual(airfieldSample(a,500,500,wet),wet);
  assert.deepEqual(wet,{height:60,water:80,depth:20,slope:2,kind:'freshwater'});
 });

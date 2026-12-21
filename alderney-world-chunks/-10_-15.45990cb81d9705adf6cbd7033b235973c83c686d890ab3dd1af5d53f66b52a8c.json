@@ -1,0 +1,71 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-67:-127",
+      "kind": "tree",
+      "x": -600.9647791952008,
+      "z": -923.9523762792935,
+      "yaw": 1.0505601449611728,
+      "seed": 474647698,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-10,-15"
+    },
+    {
+      "id": "edited-tree:-67:-116",
+      "kind": "tree",
+      "x": -580.7354230004347,
+      "z": -912.090808757879,
+      "yaw": 3.5703450792492935,
+      "seed": 3319870771,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-10,-15"
+    },
+    {
+      "id": "edited-tree:-84:-119",
+      "kind": "tree",
+      "x": -624.6323092425846,
+      "z": -945.3865151138085,
+      "yaw": 2.951402169015561,
+      "seed": 241016538,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-10,-15"
+    },
+    {
+      "id": "edited-tree:-74:-124",
+      "kind": "tree",
+      "x": -597.8637654667452,
+      "z": -934.7892534879155,
+      "yaw": 5.887532974237522,
+      "seed": 4129637561,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-10,-15"
+    },
+    {
+      "id": "edited-tree:-75:-125",
+      "kind": "tree",
+      "x": -611.9458056415596,
+      "z": -941.632626906119,
+      "yaw": 3.392663410300299,
+      "seed": 625824518,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-10,-15"
+    },
+    {
+      "id": "edited-tree:-73:-126",
+      "kind": "tree",
+      "x": -587.369943078318,
+      "z": -927.7747679319282,
+      "yaw": 2.696287235254563,
+      "seed": 1537623467,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-10,-15"
+    }
+  ],
+  "features": []
+}

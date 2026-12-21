@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "id": "user-1797458202963-0",
+      "kind": "warehouse",
+      "commercialPlan": "fulfilment",
+      "x": -1727.2508495512745,
+      "z": 295.7386209566678,
+      "yaw": 0.890955676558084,
+      "seed": 1,
+      "tileKey": "-27,4"
+    }
+  ],
+  "features": []
+}

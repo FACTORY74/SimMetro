@@ -1,0 +1,27 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:161:-48",
+      "kind": "tree",
+      "x": 1305.003457868702,
+      "z": -392.4536210232094,
+      "yaw": 2.6351072038892567,
+      "seed": 3219803195,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "20,-7"
+    },
+    {
+      "id": "edited-tree:160:-47",
+      "kind": "tree",
+      "x": 1305.061302795512,
+      "z": -387.9920171529126,
+      "yaw": 4.259062910334264,
+      "seed": 1746169085,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "20,-7"
+    }
+  ],
+  "features": []
+}

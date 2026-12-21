@@ -1,0 +1,27 @@
+{
+  "records": [
+    {
+      "id": "user-1797856734407-1",
+      "kind": "iso-container",
+      "yaw": -0.8122587805857876,
+      "x": -1494.7679158478038,
+      "z": 450.1633108978081,
+      "seed": 2,
+      "containerSize": "20ft",
+      "doorsOpen": false,
+      "tileKey": "-24,7"
+    },
+    {
+      "id": "user-1797856745637-2",
+      "kind": "iso-container",
+      "yaw": -0.7860264819281118,
+      "x": -1492.7979568031667,
+      "z": 454.8696952400447,
+      "seed": 3,
+      "containerSize": "20ft",
+      "doorsOpen": false,
+      "tileKey": "-24,7"
+    }
+  ],
+  "features": []
+}

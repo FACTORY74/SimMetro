@@ -6,6 +6,10 @@ import {vectorizeRoads,simplifyRoadWays,compileRoads,validRoadVectors,moveRoadPo
 import {validObjectRecords,addWorldObject} from '../src/world/objects.js';
 import {validFeature,validFeatures,featurePath,grassExclusionArea,pointInFeatureArea} from '../src/world/features.js';
 import {spawnSync} from 'node:child_process';
+import {mappedStyle} from '../src/world/osm-roads.js';
+import {createTrafficGraph} from '../src/world/traffic.js';
+import {validWorld} from '../src/world/world-validation.js';
+import {islandFile,initialIslandWorld,validIslandWorld} from '../src/world/alderney-world.js';
 
 test('commercial buildings survive object validation and round trips',()=>{
  let records=[];
@@ -23,6 +27,14 @@ test('detailed vehicle variants are valid saved object types',()=>{
  }
  assert.ok(validObjectRecords(JSON.parse(JSON.stringify(records))));
  assert.equal(validObjectRecords([{...records[0],kind:'sports-car-unknown'}]),false);
+});
+
+test('object validation supports worlds larger than the former 9,999-record limit',()=>{
+ const records=Array.from({length:10000},(_,i)=>({id:`tree-${i}`,kind:'tree',x:i,z:0,yaw:0,seed:i}));
+ assert.equal(validObjectRecords(records),true);
+ assert.equal(validObjectRecords(records,9999),false);
+ addWorldObject(records,{id:'tree-10000',kind:'tree',x:10000,z:0,yaw:0,seed:10000});
+ assert.equal(records.length,10001);
 });
 
 test('new object kinds validate for tile objects',()=>{
@@ -47,7 +59,7 @@ test('features validate editable polygons and curved fence paths',()=>{
 
 test('drawn surface polygons exclude grass, including edges and concave boundaries',()=>{
  let points=[{x:0,z:0},{x:8,z:0},{x:8,z:3},{x:3,z:3},{x:3,z:8},{x:0,z:8}];
- for(let kind of ['tarmac-drive','flower-bed']){
+ for(let kind of ['tarmac-drive','flower-bed','patch-sand','patch-gravel','patch-tarmac']){
   let area=grassExclusionArea({kind,points});
   assert.deepEqual([area.minX,area.maxX,area.minZ,area.maxZ],[0,8,0,8]);
   assert.ok(pointInFeatureArea(1,6,area.points));
@@ -58,6 +70,22 @@ test('drawn surface polygons exclude grass, including edges and concave boundari
  }
  assert.equal(grassExclusionArea({kind:'picket-fence',points}),null);
  assert.equal(grassExclusionArea({kind:'tall-fence',points}),null);
+});
+
+test('terrain patches validate and survive island and chunk round trips',async t=>{
+ const {islandFile,initialIslandWorld,validIslandWorld}=await import('../src/world/alderney-world.js');
+ const {splitObjectChunks,mergeObjectChunks,objectChunksNear}=await import('../src/world/object-chunks.js');
+ const points=[{x:0,z:0},{x:120,z:0},{x:120,z:20},{x:0,z:20}];
+ const patches=['patch-sand','patch-gravel','patch-tarmac'].map(kind=>({id:kind,kind,points}));
+ const world=islandFile({...initialIslandWorld(),features:patches});
+ assert.ok(validIslandWorld(world));
+ const {manifest,chunks}=splitObjectChunks(world);
+ assert.ok(objectChunksNear(manifest,{x:120,z:10},1).includes('0,0'));
+ assert.deepEqual(mergeObjectChunks(manifest,chunks),world);
+ assert.equal(validFeature({...patches[0],points:[points[0],points[2],points[1],points[3]]}),false);
+ const result=spawnSync('php',['-r',`require 'editor/validate.php'; $features=json_decode(stream_get_contents(STDIN)); echo json_encode(world_features_valid($features));`],{input:JSON.stringify(patches),encoding:'utf8'});
+ if(result.error?.code==='ENOENT'){t.diagnostic('PHP CLI unavailable');return;}
+ assert.equal(result.status,0,result.stderr);assert.equal(JSON.parse(result.stdout),true);
 });
 
 test('short and tall hedges share editable straight and curved paths with host validation',t=>{
@@ -165,6 +193,36 @@ test('drawing road segments connects existing nodes and retains per-segment choi
  let control=points[way.segments[1].control];
  assert.deepEqual({x:control.x,z:control.z},{x:5,z:10});
  assert.ok(validRoadVectors(points,ways));assert.ok(compileRoads(points,ways).length>=3);
+});
+
+test('all mapped road classes can be authored with their surface and traffic behaviour',t=>{
+ const types=['residential','distributor','unclassified','service','track','pedestrian','footway','path','steps'];
+ const data={points:{},ways:[]};
+ for(const [index,type] of types.entries()){
+  addRoadWay(data,[{x:index*20,z:0},{x:index*20,z:30}],[{kind:'line',roadType:type}]);
+ }
+ const world={version:3,records:[],...data},restored=JSON.parse(JSON.stringify(world));
+ assert.ok(validWorld(restored));
+ const roads=compileRoads(restored.points,restored.ways),graph=createTrafficGraph(restored.points,restored.ways);
+ assert.deepEqual(roads.map(road=>road.width),[6.2,8,5.6,3.6,3.1,3.2,1.65,1.28,1.5]);
+ for(const [index,type] of types.entries()){
+  const road=roads[index];
+  if(index>1){
+   const style=mappedStyle({highway:type});
+   assert.equal(road.surface,style.surface);
+   assert.equal(road.rank,style.rank);
+   assert.equal(road.traffic,style.traffic);
+  }
+  assert.equal(graph.edges.some(edge=>edge.wayId===road.wayId),index<4);
+ }
+ const island=JSON.parse(JSON.stringify(islandFile({...initialIslandWorld(),...data})));
+ assert.ok(validIslandWorld(island));
+ assert.deepEqual(island.ways.map(way=>way.segments[0].roadType),types);
+ const invalid=structuredClone(restored);invalid.ways[0].segments[0].roadType='unknown';
+ const examples=[restored,invalid];
+ const result=spawnSync('php',['-r',`require 'editor/validate.php'; $worlds=json_decode(stream_get_contents(STDIN)); echo json_encode(array_map('valid_world',$worlds));`],{input:JSON.stringify(examples),encoding:'utf8'});
+ if(result.error?.code==='ENOENT'){t.diagnostic('PHP CLI unavailable');return;}
+ assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),examples.map(validWorld));
 });
 
 test('invalid drawn roads leave existing geometry untouched',()=>{

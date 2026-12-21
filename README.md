@@ -20,7 +20,9 @@ npm.cmd start
 
 On macOS or Linux, use `npm start`. Open <http://127.0.0.1:8001/> in your browser. No dependency installation is needed.
 
-The local server enables editing and saves changes to `alderney-world.json`. Wait for the saved status before closing the page or publishing the world file.
+The local server enables editing and saves the world manifest to `alderney-world.json` and object data to `alderney-world-chunks/`. Wait for the saved status before closing the page. Back up or publish the manifest and its chunk folder together. **Export Alderney world** creates a single-file JSON backup.
+
+The hosted app fetches nearby object chunks as you move. If you edit object data directly in a full-world JSON export, rebuild the canonical chunk files with `npm run build:world-chunks` before publishing.
 
 ## Tests
 

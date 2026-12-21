@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "id": "user-1797856734407-1",
+      "kind": "iso-container",
+      "yaw": 0,
+      "x": -1495.721563164191,
+      "z": 479.12379323232545,
+      "seed": 2,
+      "containerSize": "20ft",
+      "doorsOpen": false,
+      "tileKey": "-24,7"
+    }
+  ],
+  "features": []
+}

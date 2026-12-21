@@ -1,0 +1,48 @@
+{
+  "records": [
+    {
+      "id": "osm-building-604406847",
+      "kind": "house",
+      "x": -500.240610983548,
+      "z": -160.66381324506355,
+      "yaw": -0.7695173505903498,
+      "seed": 604406847,
+      "housePlan": "garden",
+      "tileKey": "-8,-3"
+    },
+    {
+      "id": "edited-tree:-63:-21",
+      "kind": "tree",
+      "x": -486.47583743826806,
+      "z": -170.1274804330588,
+      "yaw": 0.8138416883901481,
+      "seed": 3673513649,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-3"
+    },
+    {
+      "id": "edited-tree:-62:-20",
+      "kind": "tree",
+      "x": -475.56603894533,
+      "z": -145.27429815377437,
+      "yaw": 3.3937285273066973,
+      "seed": 2219337650,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-3"
+    },
+    {
+      "id": "edited-tree:-62:-21",
+      "kind": "tree",
+      "x": -478.69140850634795,
+      "z": -162.45629847965316,
+      "yaw": 5.016774638103395,
+      "seed": 2562660028,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-3"
+    }
+  ],
+  "features": []
+}

@@ -123,7 +123,7 @@ export function populateMappedBuildings(world,buildings,roads,terrain){
   if(!residential(source.tags)){skipped.nonResidential++;continue;}
   const id='osm-building-'+source.id;
   if(usedRecords.has(id)){skipped.existing++;continue;}
-  if(records.length>=9999){skipped.limit++;continue;}
+  if(records.length>=1_000_000){skipped.limit++;continue;}
   const box=source.box;
   const obstacles=[];
   const searchBox=source.envelopeBox;

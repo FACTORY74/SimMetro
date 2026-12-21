@@ -1,0 +1,82 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-153:-77",
+      "kind": "tree",
+      "x": -1230.343950985365,
+      "z": -569.7337828383158,
+      "yaw": 0.8991345434884919,
+      "seed": 1024394969,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-20,-9"
+    },
+    {
+      "id": "edited-tree:-155:-75",
+      "kind": "tree",
+      "x": -1252.3850995628925,
+      "z": -555.1406939704775,
+      "yaw": 4.968164016430169,
+      "seed": 995503599,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-20,-9"
+    },
+    {
+      "id": "edited-tree:-154:-76",
+      "kind": "tree",
+      "x": -1244.836030155885,
+      "z": -552.6797198445059,
+      "yaw": 0.6608299077495953,
+      "seed": 3839558394,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-20,-9"
+    },
+    {
+      "id": "edited-tree:-153:-76",
+      "kind": "tree",
+      "x": -1238.6783117247537,
+      "z": -556.8756529261383,
+      "yaw": 1.4201246855048264,
+      "seed": 3486847209,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-20,-9"
+    },
+    {
+      "id": "edited-tree:-153:-75",
+      "kind": "tree",
+      "x": -1251.17461557652,
+      "z": -559.2704107723698,
+      "yaw": 2.0205797154269924,
+      "seed": 2212669440,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-20,-9"
+    },
+    {
+      "id": "edited-tree:-156:-77",
+      "kind": "tree",
+      "x": -1273.5165053668252,
+      "z": -556.9135918936514,
+      "yaw": 1.9179946390553664,
+      "seed": 4188715369,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-20,-9"
+    },
+    {
+      "id": "edited-tree:-156:-75",
+      "kind": "tree",
+      "x": -1261.498302592448,
+      "z": -562.4906566774271,
+      "yaw": 4.3513569885359376,
+      "seed": 537382832,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-20,-9"
+    }
+  ],
+  "features": []
+}

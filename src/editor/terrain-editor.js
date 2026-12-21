@@ -117,7 +117,7 @@ export function createTerrainEditor({$,canvas,scene,camera,origin,tiles,height,e
   move(event);hover=pick();
   if(!hover)return;
   if(protectedAt(hover.x,hover.z)){
-   hint.textContent='Airfields and quays are protected. Edit the structure to change its height.';return;
+   hint.textContent='Quay aprons are protected. Edit the structure to change its height.';return;
   }
   const target=height(hover.x,hover.z);
   edits.begin(tool,tool==='paint'?Number(picker.value):target);painting=true;elapsed=0;
@@ -139,7 +139,7 @@ export function createTerrainEditor({$,canvas,scene,camera,origin,tiles,height,e
   if(moved)show(hover);
   if(moved&&hover&&!painting){
    const label=landUse.materialAt(hover.x,hover.z)?.label??'Unclassified';
-   hint.textContent=protectedAt(hover.x,hover.z)?'Airfields and quays are protected.':
+   hint.textContent=protectedAt(hover.x,hover.z)?'Quay aprons are protected.':
     hints[tool]+' '+label+' / '+height(hover.x,hover.z).toFixed(2)+' m';
   }
  }

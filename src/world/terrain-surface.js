@@ -1,7 +1,7 @@
 ﻿import {airfieldHeight,airfieldSample,onAirfield,airfieldSurfaceHeight} from './airfield.js';
 import {applyQuays} from './quays.js';
 
-// The renderer, collision queries and background tile jobs must grade the same field.
+// The renderer, collision queries and background tile jobs use the same surface.
 export function configureSurface(landscape,getAirfield,getQuays){
  const naturalHeight=landscape.height,airfieldTerrainHeight=(x,z)=>airfieldHeight(getAirfield(),x,z,naturalHeight(x,z));
  const sample=landscape.sample,field=landscape.field,ground=landscape.groundAt??naturalHeight,walkable=landscape.walkable;

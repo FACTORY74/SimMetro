@@ -63,7 +63,7 @@ function world_features_valid($features) {
                 } else $length += $span;
             }
             if ($length > 1000) return false;
-        } elseif (in_array($feature->kind, ['tarmac-drive', 'flower-bed'], true)) {
+        } elseif (in_array($feature->kind, ['tarmac-drive', 'flower-bed', 'patch-sand', 'patch-gravel', 'patch-tarmac'], true)) {
             if ($count < 3) return false;
             $xs = array_column($points, 'x'); $zs = array_column($points, 'z');
             if (max($xs) - min($xs) > 200 || max($zs) - min($zs) > 200) return false;
@@ -318,7 +318,7 @@ function valid_world($world) {
         }
         foreach ($way->segments as $segment) {
             if (!is_object($segment) || !isset($segment->kind) ||
-                !in_array($segment->roadType ?? ($way->roadType ?? null), ['residential', 'distributor'], true) ||
+                !in_array($segment->roadType ?? ($way->roadType ?? null), ['residential', 'distributor', 'unclassified', 'service', 'track', 'pedestrian', 'footway', 'path', 'steps'], true) ||
                 !in_array($segment->kind, ['line', 'quadratic'], true) ||
                 (($segment->kind === 'quadratic' || property_exists($segment, 'control')) &&
                 (!isset($segment->control) || !is_string($segment->control) || !property_exists($world->points, $segment->control)))) return false;

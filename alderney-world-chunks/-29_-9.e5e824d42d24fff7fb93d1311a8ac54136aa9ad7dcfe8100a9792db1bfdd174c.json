@@ -1,0 +1,59 @@
+{
+  "records": [
+    {
+      "id": "osm-building-273729838",
+      "kind": "house",
+      "x": -1818.5417427827463,
+      "z": -540.2643827169227,
+      "yaw": 1.2718798041341972,
+      "seed": 273729838,
+      "housePlan": "detached",
+      "tileKey": "-29,-9"
+    },
+    {
+      "id": "edited-tree:-229:-68",
+      "kind": "tree",
+      "x": -1838.1686134910897,
+      "z": -540.9536489799918,
+      "yaw": 5.392577659670538,
+      "seed": 2889426053,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-29,-9"
+    },
+    {
+      "id": "edited-tree:-229:-69",
+      "kind": "tree",
+      "x": -1830.2474692043618,
+      "z": -552.3185995172742,
+      "yaw": 3.657112949296502,
+      "seed": 3982086716,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-29,-9"
+    },
+    {
+      "id": "edited-tree:-227:-68",
+      "kind": "tree",
+      "x": -1807.2482581310694,
+      "z": -542.2681124432472,
+      "yaw": 1.2423885038394438,
+      "seed": 2025669374,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-29,-9"
+    },
+    {
+      "id": "edited-tree:-227:-67",
+      "kind": "tree",
+      "x": -1806.4245687184068,
+      "z": -524.917914201635,
+      "yaw": 5.096882074739674,
+      "seed": 2676336206,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-29,-9"
+    }
+  ],
+  "features": []
+}

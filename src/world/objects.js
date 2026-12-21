@@ -5,8 +5,8 @@ import {validPerson} from './person.js';
 import {isIndustrial,validContainerOptions} from './industrial.js';
 import {validStacks} from './stacks.js';
 
-export function validObjectRecords(records){
- if(!Array.isArray(records)||records.length>=10000)return false;
+export function validObjectRecords(records,limit=1_000_000){
+ if(!Array.isArray(records)||records.length>limit)return false;
  let ids=new Set();
  for(let record of records){
   if(!record||typeof record.id!=='string'||ids.has(record.id)||!validContainerOptions(record)||!isIndustrial(record.kind)&&!['person','house','office','warehouse','factory','retail','cafe','tree','car','saloon','hatchback','sports-car','f40','4x4-truck','cessna','a320','harbour12','harbour18','harbour24','bench','lamppost','litter-bin','postbox','road-sign','shrub','planter','picnic-table','van','lorry','bicycle','pallet'].includes(record.kind)||
@@ -23,7 +23,7 @@ export function validObjectRecords(records){
 }
 
 export function addWorldObject(records,record){
- if(!validObjectRecords([record])||records.length>=9999||records.some(existing=>existing.id===record.id)||!validStacks([...records,record]))throw Error('Cannot add object: invalid object, support, or object limit reached.');
+ if(!validObjectRecords([record])||records.length>=1_000_000||records.some(existing=>existing.id===record.id)||!validStacks([...records,record]))throw Error('Cannot add object: invalid object, support, or the one-million-object limit reached.');
  records.push(record);
 }
 

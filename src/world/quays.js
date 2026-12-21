@@ -148,7 +148,7 @@ export function validQuays(quays,limit=500,airfield){
  return true;
 }
 export function requireQuays(quays,limit=500,airfield){
- if(!validQuays(quays,limit,airfield))throw Error('Invalid quays: use separate simple polygons (3-64 corners), elevation 0.2-100 m, dredged depth 0.5-30 m and width 2-100 m. Keep clear of airfield grading.');
+ if(!validQuays(quays,limit,airfield))throw Error('Invalid quays: use separate simple polygons (3-64 corners), elevation 0.2-100 m, dredged depth 0.5-30 m and width 2-100 m. Keep clear of airfields.');
  return quays;
 }
 

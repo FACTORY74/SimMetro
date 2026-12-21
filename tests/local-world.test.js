@@ -1,14 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {copyFile,mkdir,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createLocalServer} from '../scripts/local-server.js';
-import {createLocalSaver,createLocalDraft} from '../src/world/local-world.js';
+import {createLocalSaver,createLocalDraft,loadEditableLocalWorld,loadLocalWorld} from '../src/world/local-world.js';
+import {objectChunkKey} from '../src/world/object-chunks.js';
 
 test('local server saves validated worlds, protects against conflicts, and reloads from disk',async()=>{
  let dir=await mkdtemp(path.join(os.tmpdir(),'simmetro-test-'));
  let file=path.join(dir,'alderney-world.json'),original=await readFile(new URL('../alderney-world.json',import.meta.url));
+ let chunkSource=new URL('../alderney-world-chunks/',import.meta.url),chunkDir=path.join(dir,'alderney-world-chunks');
+ await mkdir(chunkDir);
+ let originalChunks=new Map();
+ for(const name of await readdir(chunkSource)){
+  const contents=await readFile(new URL(name,chunkSource));
+  originalChunks.set(name,contents);
+  await copyFile(new URL(name,chunkSource),path.join(chunkDir,name));
+ }
  await writeFile(file,original);
  let server=createLocalServer(file);
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -23,6 +32,14 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   }
   let first=await get();
   assert.ok(first.world.records.length>100);
+  const manifest=await loadLocalWorld(`${base}/api/alderney`,{manifest:true});
+  assert.equal(manifest.revision,first.revision);
+  assert.deepEqual(manifest.world.records,[]);
+  assert.deepEqual(manifest.world.features,[]);
+  const key=manifest.world.objectChunks[0],filename=manifest.world.objectChunkFiles[key];
+  const chunk=await fetch(`${base}/api/alderney/chunks/${filename}`).then(response=>response.json());
+  assert.ok(chunk.records.length+chunk.features.length>0);
+  assert.equal((await fetch(`${base}/api/alderney/chunks/not-a-chunk`)).status,400);
   let changed=structuredClone(first.world);
   changed.records[0].x+=1;
   changed.removedTrees=['tree:80:2','tree:-80:3'];
@@ -42,13 +59,17 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   let saved=await put(first.revision,changed);
   assert.equal(saved.status,200);
   let revision=(await saved.json()).revision;
-  assert.equal((await get()).world.records[0].x,changed.records[0].x);
+  assert.equal((await get()).world.records.find(record=>record.id===changed.records[0].id).x,changed.records[0].x);
   assert.deepEqual((await get()).world.removedTrees,changed.removedTrees);
-  assert.deepEqual(JSON.parse(await readFile(file,'utf8')).removedTrees,changed.removedTrees);
+  const savedManifest=JSON.parse(await readFile(file,'utf8'));
+  assert.deepEqual(savedManifest.removedTrees,changed.removedTrees);
   assert.deepEqual((await get()).world.quays,changed.quays);
-  assert.deepEqual(JSON.parse(await readFile(file,'utf8')).quays,changed.quays);
+  assert.deepEqual(savedManifest.quays,changed.quays);
   assert.deepEqual((await get()).world.records.filter(r=>r.kind==='person'),expectedPeople);
-  assert.deepEqual(JSON.parse(await readFile(file,'utf8')).records.filter(r=>r.kind==='person'),expectedPeople);
+  assert.equal(Object.hasOwn(savedManifest,'records'),false);
+  const savedKey=objectChunkKey(changed.records.find(r=>r.id==='test-walker'));
+  const savedChunk=JSON.parse(await readFile(path.join(dir,'alderney-world-chunks',savedManifest.objectChunkFiles[savedKey]),'utf8'));
+  assert.deepEqual(savedChunk.records.filter(r=>people.some(person=>person.id===r.id)),expectedPeople.filter(record=>people.some(person=>person.id===record.id)));
   assert.deepEqual((await get()).world.records.find(r=>r.id===ferrari.id),{...ferrari,tileKey:'16,-21'});
   assert.deepEqual((await get()).world.records.find(r=>r.id===container.id),{...container,tileKey:'16,-21'});
   const invalidPerson=structuredClone(changed);invalidPerson.records.at(-1).person.height=-1;
@@ -64,6 +85,7 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   assert.equal((await fetch(`${base}/import/car_001.glb`)).status,404);
   assert.equal((await fetch(`${base}/import/%2e%2e%2falderney-world.json`)).status,404);
   await writeFile(file,original);
+  for(const [name,contents] of originalChunks)await writeFile(path.join(chunkDir,name),contents);
   assert.equal((await put(revision,stale)).status,409);
   assert.equal((await get()).revision,first.revision);
   let denied=await fetch(`${base}/src/%2e%2e%2feditor%2fstorage.php`);
@@ -72,6 +94,16 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
   await rm(dir,{recursive:true,force:true});
  }
+});
+
+test('switching from streamed exploration to editing rejects a changed or invalid project',async()=>{
+ const original=globalThis.fetch,revision='a'.repeat(64),world={records:[{id:'one'}],features:[]};
+ try{
+  globalThis.fetch=async()=>Response.json({revision,world});
+  assert.deepEqual(await loadEditableLocalWorld(revision,value=>value.records.length===1),world);
+  await assert.rejects(loadEditableLocalWorld('b'.repeat(64),()=>true),/changed elsewhere/);
+  await assert.rejects(loadEditableLocalWorld(revision,()=>false),/invalid/);
+ }finally{globalThis.fetch=original;}
 });
 
 test('local autosave serializes edits, retains failures, and retries the latest snapshot',async()=>{

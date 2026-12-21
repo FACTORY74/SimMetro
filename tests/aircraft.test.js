@@ -6,8 +6,11 @@ import {vehiclePoint,vehicleExit,vehicleDistance} from '../src/world/driving.js'
 import {gearFrame,skyhawk,airbusProfile,aircraftPaint,flightNumber,flightState,stepFlight} from '../src/world/aircraft.js';
 import {onAirfield,airfieldSurfaceHeight} from '../src/world/airfield.js';
 import {validIslandWorld} from '../src/world/alderney-world.js';
+import {mergeObjectChunks,objectChunkFilename} from '../src/world/object-chunks.js';
 
-const world=JSON.parse(readFileSync(new URL('../alderney-world.json',import.meta.url)));
+const manifest=JSON.parse(readFileSync(new URL('../alderney-world.json',import.meta.url)));
+const chunks=new Map((manifest.objectChunks??[]).map(key=>[key,JSON.parse(readFileSync(new URL(`../alderney-world-chunks/${manifest.objectChunkFiles?.[key]??objectChunkFilename(key)}`,import.meta.url)))]));
+const world=manifest.objectChunks?mergeObjectChunks(manifest,chunks):manifest;
 // Driving and flying update the live save. Use the original apron pose for tests.
 const aircraft={x:-1600,z:621,yaw:-.29};
 const floor=()=>world.airfield.elevation+airfieldSurfaceHeight;

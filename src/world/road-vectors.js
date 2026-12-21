@@ -4,7 +4,8 @@ import {mappedStyle} from './osm-roads.js';
 
 const styles={
  residential:{width:6.2,pavement:{width:1.5,sides:'both'}},
- distributor:{width:8,pavement:{width:1.5,sides:'both'},markings:{center:'dashed',edges:true}}
+ distributor:{width:8,pavement:{width:1.5,sides:'both'},markings:{center:'dashed',edges:true}},
+ ...Object.fromEntries(['unclassified','service','track','pedestrian','footway','path','steps'].map(type=>[type,mappedStyle({highway:type})]))
 };
 export function roadStyle(way,type){
  return type==='mapped'?mappedStyle(way.osm.tags):styles[type];

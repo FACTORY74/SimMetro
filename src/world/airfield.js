@@ -2,7 +2,7 @@ import {validPolygon} from './polygon.js';
 import {pointInFeatureArea} from './features.js';
 
 export const airfieldShoulder=24;
-const cache=new WeakMap(),shoulder=airfieldShoulder,bank=32;
+const cache=new WeakMap();
 export const airfieldSurfaceHeight=.25;
 const span=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
 function segmentDistance(x,z,a,b){
@@ -52,20 +52,14 @@ export function onAirfield(airfield,x,z,padding=0){
  return airfieldDistance(airfield,x,z,padding+1e-6)<=padding;
 }
 export function airfieldHeight(airfield,x,z,natural){
- const distance=airfieldDistance(airfield,x,z,shoulder+bank);
- if(distance>=shoulder+bank)return natural;
- const t=Math.max(0,(distance-shoulder)/bank),blend=t*t*(3-2*t);
- return airfield.elevation+(natural-airfield.elevation)*blend;
+ return natural;
 }
 export function airfieldSample(airfield,x,z,p){
- const height=airfieldHeight(airfield,x,z,p.height);
- if(height===p.height&&!onAirfield(airfield,x,z,shoulder))return p;
- const flat=onAirfield(airfield,x,z,shoulder),water=flat?Math.min(p.water,height-.2):p.water;
- return {...p,height,water,depth:water-height,...(flat?{slope:0,kind:'grass'}:{})};
+ return p;
 }
 export function changedAirfieldBounds(...airfields){
  return airfields.flatMap(airfield=>compiledAirfield(airfield).map(({bounds})=>({
-  minX:bounds.minX-shoulder-bank,minZ:bounds.minZ-shoulder-bank,maxX:bounds.maxX+shoulder+bank,maxZ:bounds.maxZ+shoulder+bank
+  minX:bounds.minX-56,minZ:bounds.minZ-56,maxX:bounds.maxX+56,maxZ:bounds.maxZ+56
  })));
 }
 export function runwayDesignation(surface,variation=0){

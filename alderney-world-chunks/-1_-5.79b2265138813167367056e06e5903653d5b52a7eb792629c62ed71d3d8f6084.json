@@ -1,0 +1,26 @@
+{
+  "records": [
+    {
+      "id": "osm-building-434323726",
+      "kind": "house",
+      "x": -12.440850983545246,
+      "z": -301.4016012451963,
+      "yaw": 5.033041910337203,
+      "seed": 434323726,
+      "housePlan": "terrace",
+      "tileKey": "-1,-5"
+    },
+    {
+      "id": "edited-tree:-10:-28",
+      "kind": "tree",
+      "x": -31.61795733389863,
+      "z": -267.9364640203762,
+      "yaw": 0.7576904481627498,
+      "seed": 2080355566,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-1,-5"
+    }
+  ],
+  "features": []
+}

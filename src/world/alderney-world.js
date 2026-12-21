@@ -2,6 +2,7 @@ import {nodes,ways,snapshot} from './alderney-osm.js';
 import {inRoadBounds,validRoadVectors} from './road-vectors.js';
 import {validWorldContents} from './world-validation.js';
 import {chunkKey} from './world.js';
+import {objectChunkFilename,validObjectChunkKey} from './object-chunks.js';
 
 export const origin={lat:49.71410654134827,lon:-2.1937513000557067};
 export const islandRoadLimit=4096;
@@ -28,7 +29,40 @@ export function islandFile(world){
  const {points,ways,records,features,airfield,quays=[],terrainEdits=[],landUseEdits=[],removedTrees=[]}=tileWorld({records:[],...world});
  return {version:3,landscape:'alderney',osmSnapshot:snapshot,
   attribution:'© OpenStreetMap contributors – https://www.openstreetmap.org/copyright – ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/',
-  roadSimplification:1,points,ways,records,features,...(airfield?{airfield}:{}),...(quays.length?{quays}:{}),...(landUseEdits.length?{landUseEdits}:{}),...(terrainEdits.length?{terrainEdits}:{}),...(removedTrees.length?{removedTrees}:{})};
+  roadSimplification:1,points,ways,records,features,...(Array.isArray(world.objectChunks)?{objectChunks:world.objectChunks}:{}),...(world.objectChunkFiles?{objectChunkFiles:world.objectChunkFiles}:{}),...(world.objectChunkBounds?{objectChunkBounds:world.objectChunkBounds}:{}),...(airfield?{airfield}:{}),...(quays.length?{quays}:{}),...(landUseEdits.length?{landUseEdits}:{}),...(terrainEdits.length?{terrainEdits}:{}),...(removedTrees.length?{removedTrees}:{})};
+}
+
+function validObjectChunkList(keys){
+ return Array.isArray(keys)&&keys.length<=100000&&new Set(keys).size===keys.length&&
+  keys.every(key=>validObjectChunkKey(key)&&key.split(',').map(Number).every(value=>Math.abs(value)<=64));
+}
+
+function validObjectChunkBounds(bounds,keys){
+ if(bounds===undefined)return true;
+ if(!bounds||typeof bounds!=='object'||Array.isArray(bounds))return false;
+ const available=new Set(keys);
+ return Object.entries(bounds).every(([key,box])=>available.has(key)&&
+  [box?.minX,box?.maxX,box?.minZ,box?.maxZ].every(Number.isFinite)&&
+  box.minX<=box.maxX&&box.minZ<=box.maxZ&&
+  Math.abs(box.minX)<=4096&&Math.abs(box.maxX)<=4096&&Math.abs(box.minZ)<=4096&&Math.abs(box.maxZ)<=4096);
+}
+
+function validObjectChunkFiles(files,keys){
+ if(files===undefined)return true;
+ if(!files||typeof files!=='object'||Array.isArray(files))return false;
+ const available=new Set(keys),entries=Object.entries(files);
+ return entries.length===keys.length&&entries.every(([key,file])=>{
+  if(!available.has(key)||typeof file!=='string')return false;
+  if(file===objectChunkFilename(key))return true;
+  const prefix=objectChunkFilename(key).slice(0,-5);
+  return new RegExp('^'+prefix+'\\.[a-f0-9]{64}\\.json$').test(file);
+ });
+}
+
+export function validIslandManifest(manifest){
+ return validObjectChunkList(manifest?.objectChunks)&&validObjectChunkBounds(manifest.objectChunkBounds,manifest.objectChunks)&&
+  validObjectChunkFiles(manifest.objectChunkFiles,manifest.objectChunks)&&
+  validIslandWorld({...manifest,records:[],features:[]});
 }
 
 // Each OSM reference becomes a native shared point ID. Keep even short
@@ -44,6 +78,9 @@ export function initialIslandWorld(){
 
 export function validIslandWorld(world){
  if(world?.version!==3||world.landscape!=='alderney'||world.osmSnapshot!==snapshot||
+    world.objectChunks!==undefined&&!validObjectChunkList(world.objectChunks)||
+    !validObjectChunkFiles(world.objectChunkFiles,world.objectChunks??[])||
+    !validObjectChunkBounds(world.objectChunkBounds,world.objectChunks??[])||
     !world.points||typeof world.points!=='object'||Array.isArray(world.points)||
     !validWorldContents(world,islandRoadLimit)||
     !Array.isArray(world.ways)||world.roadSimplification!==1)return false;

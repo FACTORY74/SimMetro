@@ -4,8 +4,9 @@ import {houseFootprint} from './house-plans.js';
 import {buildingFootprint} from './plan-geometry.js';
 import {isIndustrial,industrialSpec} from './industrial.js';
 
-const linearKinds=['picket-fence','tall-fence','short-hedge','tall-hedge'],areaKinds=['tarmac-drive','flower-bed'];
+const linearKinds=['picket-fence','tall-fence','short-hedge','tall-hedge'],areaKinds=['tarmac-drive','flower-bed','patch-sand','patch-gravel','patch-tarmac'];
 export const isLinearFeature=kind=>linearKinds.includes(kind);
+export const isTerrainPatch=kind=>['patch-sand','patch-gravel','patch-tarmac'].includes(kind);
 const pointValid=(p,limit)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=limit&&Math.abs(p.z)<=limit;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);

@@ -1,0 +1,87 @@
+{
+  "records": [
+    {
+      "id": "osm-building-672254446",
+      "kind": "house",
+      "x": -112.79551808963656,
+      "z": -575.8915280321775,
+      "yaw": -3.067866393466206,
+      "seed": 672254446,
+      "housePlan": "terrace",
+      "tileKey": "-2,-9"
+    },
+    {
+      "id": "osm-building-672255001",
+      "kind": "house",
+      "x": -120.19430098354196,
+      "z": -542.1317302454415,
+      "yaw": -1.40511590070363,
+      "seed": 672255001,
+      "housePlan": "terrace",
+      "tileKey": "-2,-9"
+    },
+    {
+      "id": "osm-building-672255002",
+      "kind": "house",
+      "x": -99.44549062258778,
+      "z": -540.0289285655249,
+      "yaw": 0.2658645254819368,
+      "seed": 672255002,
+      "housePlan": "terrace",
+      "tileKey": "-2,-9"
+    },
+    {
+      "id": "osm-building-672255013",
+      "kind": "house",
+      "x": -82.65209246650765,
+      "z": -549.6875852163245,
+      "yaw": 0.2192453225350821,
+      "seed": 672255013,
+      "housePlan": "terrace",
+      "tileKey": "-2,-9"
+    },
+    {
+      "id": "edited-tree:-14:-68",
+      "kind": "tree",
+      "x": -122.9575224734805,
+      "z": -530.509473277538,
+      "yaw": 3.088297343980511,
+      "seed": 1907437871,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-2,-9"
+    },
+    {
+      "id": "edited-tree:-15:-72",
+      "kind": "tree",
+      "x": -117.76893958618996,
+      "z": -566.5568738455619,
+      "yaw": 0.5355913796107741,
+      "seed": 1248752224,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-2,-9"
+    },
+    {
+      "id": "edited-tree:-11:-73",
+      "kind": "tree",
+      "x": -79.18244176165311,
+      "z": -573.9128086039136,
+      "yaw": 3.38876200820267,
+      "seed": 133317331,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-2,-9"
+    },
+    {
+      "id": "user-1797461953034-12",
+      "kind": "car",
+      "x": -107.15489737695955,
+      "z": -525.2841659453346,
+      "yaw": 0,
+      "seed": 13,
+      "tileKey": "-2,-9"
+    }
+  ],
+  "features": []
+}

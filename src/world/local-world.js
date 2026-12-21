@@ -1,6 +1,6 @@
-export async function loadLocalWorld(endpoint='./api/alderney'){
+export async function loadLocalWorld(endpoint='./api/alderney',{manifest=false}={}){
  let response;
- try{response=await fetch(endpoint,{cache:'no-store'});}
+ try{response=await fetch(manifest?`${endpoint}?manifest=1`:endpoint,{cache:'no-store'});}
  catch(error){throw Error(`Cannot reach the local world server: ${error.message}. Start it as described in README.`);}
  if(!response.ok){
   if(response.status===404&&endpoint==='./api/alderney')return null;
@@ -13,6 +13,13 @@ export async function loadLocalWorld(endpoint='./api/alderney'){
  try{result=await response.json();}catch{throw Error('The local world server returned invalid JSON.');}
  if(typeof result.revision!=='string'||!/^[a-f0-9]{64}$/.test(result.revision))throw Error('Invalid local world revision.');
  return result;
+}
+
+export async function loadEditableLocalWorld(revision,validWorld,endpoint='./api/alderney'){
+ const loaded=await loadLocalWorld(endpoint);
+ if(!loaded||loaded.revision!==revision)throw Error('The project changed elsewhere. Reload before editing.');
+ if(!validWorld(loaded.world))throw Error('The project world is invalid.');
+ return loaded.world;
 }
 
 export function createLocalDraft(key,getStorage=()=>localStorage){

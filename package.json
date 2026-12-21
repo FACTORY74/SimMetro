@@ -1,1 +1,1 @@
-{"name":"simmetro","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node --watch scripts/local-server.js","test":"node --test tests/*.test.js","check":"npm test"},"engines":{"node":">=22"}}
+{"name":"simmetro","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node --watch scripts/local-server.js","build:world-chunks":"node scripts/build-object-chunks.js","test":"node --test tests/*.test.js","check":"npm test"},"engines":{"node":">=22"}}

@@ -4,7 +4,7 @@ import {requireAirfield,surfaceDistance,runwayDesignation,runwayFrame} from '../
 
 export function createAirfieldEditor({$,scene,height,get,set,limit,beforeDraw}){
  let active=false,selected=null,pointIndex=0,draft=null,moving=null,automaticElevation=false,origin={x:0,y:0,z:0};
- const level=(x,z)=>get()?.elevation??height(x,z),handles=createFeatureHandles(level),outline=createFillOutline(level);
+ const handles=createFeatureHandles(height),outline=createFillOutline(height);
  scene.add(handles.group,outline.group);handles.group.visible=outline.group.visible=false;
  const message=text=>{$('message').textContent=text;};
  const number=id=>{if($(id).value==='')throw Error('Enter all numeric airfield values.');return Number($(id).value);};
@@ -76,7 +76,7 @@ export function createAirfieldEditor({$,scene,height,get,set,limit,beforeDraw}){
    let id=`airfield-${Date.now()}`,suffix=0;while(airfield?.surfaces.some(s=>s.id===id))id=`airfield-${Date.now()}-${++suffix}`;
    const surface={id,kind,...config,name:config.name||`${kind[0].toUpperCase()+kind.slice(1)} ${(airfield?.surfaces.length??0)+1}`,points:draft.points};
    commit({...settings(),surfaces:[...(airfield?.surfaces??[]),surface]});
-   cancel();select(id);message('Airfield surface saved; terrain graded to the shared elevation.');
+   cancel();select(id);message('Airfield surface saved; use Terrain Level to prepare the ground.');
   }catch(error){message(error.message);}
  }
  $('airfield-draw').onclick=()=>{
@@ -116,7 +116,7 @@ export function createAirfieldEditor({$,scene,height,get,set,limit,beforeDraw}){
  $('airfield-delete').onclick=()=>{
   const airfield=get();
   if(!current()){message('Select an airfield surface first.');return;}
-  commit({...airfield,surfaces:airfield.surfaces.filter(s=>s.id!==selected)});select(null);message('Surface deleted; natural terrain restored where no airfield remains.');
+  commit({...airfield,surfaces:airfield.surfaces.filter(s=>s.id!==selected)});select(null);message('Airfield surface deleted.');
  };
  return {
   refresh(){

@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "id": "user-1797458290416-3",
+      "kind": "factory",
+      "commercialPlan": "machining",
+      "x": -1517.3535700421128,
+      "z": 449.51414828282645,
+      "yaw": -4.9264885197268224,
+      "seed": 4,
+      "tileKey": "-24,7"
+    }
+  ],
+  "features": []
+}

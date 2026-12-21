@@ -1,0 +1,36 @@
+{
+  "records": [
+    {
+      "id": "user-1797458493420-6",
+      "kind": "retail",
+      "commercialPlan": "market",
+      "x": -25.627306359366152,
+      "z": -704.417036609611,
+      "yaw": 0,
+      "seed": 7,
+      "tileKey": "-1,-12"
+    },
+    {
+      "id": "user-1797458518293-7",
+      "kind": "retail",
+      "commercialPlan": "boutique",
+      "x": -9.040319756951234,
+      "z": -708.0934120620124,
+      "yaw": 0,
+      "seed": 8,
+      "tileKey": "-1,-12"
+    },
+    {
+      "id": "edited-tree:-6:-89",
+      "kind": "tree",
+      "x": -50.0865030032394,
+      "z": -719.1463067067402,
+      "yaw": 4.501840836495091,
+      "seed": 2854973299,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-1,-12"
+    }
+  ],
+  "features": []
+}

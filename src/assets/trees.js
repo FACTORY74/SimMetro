@@ -2,6 +2,7 @@ import * as T from 'three';
 import {treeMesh} from '../world/tree-mesh.js';
 import {meshHeight,treeForm,treesForTile} from '../world/trees.js';
 import {onAirfield} from '../world/airfield.js';
+import {pointInFeatureArea} from '../world/features.js';
 import {TREE_EFFECT_RADIUS,effectWeight,treeSwayAngle} from '../world/object-effects.js';
 
 const geometries=new Map(),leavesAndBark=new T.MeshLambertMaterial({vertexColors:true});
@@ -46,9 +47,9 @@ export function tree(seed,species,style){
  return group;
 }
 
-export function addTrees(group,tile,roads,landscape,vertices,n,airfield,removedTrees,preparedTrees){
+export function addTrees(group,tile,roads,landscape,vertices,n,airfield,removedTrees,preparedTrees,patches=[]){
  const candidates=preparedTrees??treesForTile(tile,roads,landscape,removedTrees);
- const distant=tile.size>64,batches=new Map(),trees=candidates.filter(tree=>!removedTrees?.has(tree.id)&&!onAirfield(airfield,tree.x,tree.z,(tree.radius??5)+2));
+ const distant=tile.size>64,batches=new Map(),trees=candidates.filter(tree=>!removedTrees?.has(tree.id)&&!onAirfield(airfield,tree.x,tree.z,(tree.radius??5)+2)&&!patches.some(patch=>pointInFeatureArea(tree.x,tree.z,patch.points)));
  group.userData.minimapTrees=trees;
  group.userData.treeMeshes=[];
  for(const form of trees){

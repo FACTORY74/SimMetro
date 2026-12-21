@@ -1,0 +1,67 @@
+{
+  "records": [
+    {
+      "id": "osm-building-434323703",
+      "kind": "house",
+      "x": -38.66722598354494,
+      "z": -208.73309724492697,
+      "yaw": -3.8374139821308657,
+      "seed": 434323703,
+      "housePlan": "villa",
+      "tileKey": "-1,-4"
+    },
+    {
+      "id": "edited-tree:-9:-27",
+      "kind": "tree",
+      "x": -56.03543628348541,
+      "z": -206.01666880839622,
+      "yaw": 4.41365062532738,
+      "seed": 3936423376,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-1,-4"
+    },
+    {
+      "id": "edited-tree:-9:-28",
+      "kind": "tree",
+      "x": -44.01284760394236,
+      "z": -250.83312985485514,
+      "yaw": 3.2033373450011706,
+      "seed": 2692803469,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-1,-4"
+    },
+    {
+      "id": "edited-tree:-4:-27",
+      "kind": "tree",
+      "x": -28.25908523271221,
+      "z": -197.14204052260192,
+      "yaw": 3.313244105458899,
+      "seed": 2779204908,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-1,-4"
+    },
+    {
+      "id": "user-1797461973903-15",
+      "kind": "car",
+      "x": -41.75247843112586,
+      "z": -222.10304988878454,
+      "yaw": 0,
+      "seed": 16,
+      "tileKey": "-1,-4"
+    },
+    {
+      "id": "user-1797807598691-1",
+      "kind": "office",
+      "commercialPlan": "suites",
+      "x": -4.642899844791259,
+      "z": -192.2435570771367,
+      "yaw": -3.9830682458538136,
+      "seed": 28,
+      "tileKey": "-1,-4"
+    }
+  ],
+  "features": []
+}

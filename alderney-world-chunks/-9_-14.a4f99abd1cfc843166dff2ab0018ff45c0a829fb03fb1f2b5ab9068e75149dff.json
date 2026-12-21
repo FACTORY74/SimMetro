@@ -1,0 +1,69 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-73:-106",
+      "kind": "tree",
+      "x": -534.3568439069417,
+      "z": -848.2868340461795,
+      "yaw": 3.14901902994532,
+      "seed": 4230284745,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-14"
+    },
+    {
+      "id": "edited-tree:-74:-107",
+      "kind": "tree",
+      "x": -524.1371929085044,
+      "z": -846.2079399087726,
+      "yaw": 3.093152987060393,
+      "seed": 4107793425,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-14"
+    },
+    {
+      "id": "edited-tree:-71:-108",
+      "kind": "tree",
+      "x": -535.3886046521748,
+      "z": -855.9328195137643,
+      "yaw": 3.9551925538056363,
+      "seed": 1409826900,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-14"
+    },
+    {
+      "id": "user-1797813797297-1",
+      "kind": "wind-turbine",
+      "yaw": 0,
+      "x": -568.5688976114325,
+      "z": -847.458766110292,
+      "seed": 2,
+      "tileKey": "-9,-14"
+    },
+    {
+      "id": "edited-tree:-68:-117",
+      "kind": "tree",
+      "x": -555.0813017436399,
+      "z": -889.1860539186205,
+      "yaw": 0.06890875046319288,
+      "seed": 1130004978,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-14"
+    },
+    {
+      "id": "edited-tree:-66:-115",
+      "kind": "tree",
+      "x": -571.4245122517217,
+      "z": -889.8621968580385,
+      "yaw": 4.303465253584373,
+      "seed": 214281078,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-14"
+    }
+  ],
+  "features": []
+}

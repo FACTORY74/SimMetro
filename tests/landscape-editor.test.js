@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {initialIslandWorld,islandFile,validIslandWorld,islandRoadLimit as landscapeEditLimit} from '../src/world/alderney-world.js';
 import {validFeature} from '../src/world/features.js';
+import {objectChunkKey} from '../src/world/object-chunks.js';
 import {createLocalServer} from '../scripts/local-server.js';
 
 function authoredWorld(world){
@@ -71,7 +72,9 @@ test('only the Alderney endpoint loads and saves content; removed world endpoint
   assert.equal(save.status,200);
   const restored=await fetch(url).then(r=>r.json());
   assert.deepEqual(restored.world,expected);
-  assert.deepEqual(JSON.parse(await readFile(file,'utf8')),expected,'legacy references never reach the saved file');
+  const savedManifest=JSON.parse(await readFile(file,'utf8'));
+  assert.equal(Object.hasOwn(savedManifest,'records'),false,'object records stay in chunk files');
+  assert.ok(savedManifest.objectChunks.includes(objectChunkKey(expected.records[0])));
   assert.equal(restored.usingDefault,false);
   await writeFile(file,JSON.stringify(world));
   const legacy=await fetch(url).then(r=>r.json());

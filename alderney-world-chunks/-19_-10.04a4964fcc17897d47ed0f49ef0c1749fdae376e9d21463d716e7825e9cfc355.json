@@ -1,0 +1,91 @@
+{
+  "records": [
+    {
+      "id": "osm-building-1235311674",
+      "kind": "house",
+      "x": -1176.7765409835386,
+      "z": -605.0822502449549,
+      "yaw": 1.651737518812234,
+      "seed": 1235311674,
+      "housePlan": "terrace",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "osm-building-1235311675",
+      "kind": "house",
+      "x": -1200.4181309835421,
+      "z": -600.7780362452324,
+      "yaw": -1.4546753939548211,
+      "seed": 1235311675,
+      "housePlan": "terrace",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-147:-76",
+      "kind": "tree",
+      "x": -1163.8439201778071,
+      "z": -605.7874722028928,
+      "yaw": 5.454495502065778,
+      "seed": 3097860256,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-148:-76",
+      "kind": "tree",
+      "x": -1162.6042291547133,
+      "z": -617.1412740816756,
+      "yaw": 6.153326740380468,
+      "seed": 33707589,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-150:-76",
+      "kind": "tree",
+      "x": -1159.391733003799,
+      "z": -631.6586694347897,
+      "yaw": 0.5801621061947247,
+      "seed": 766067569,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-151:-75",
+      "kind": "tree",
+      "x": -1208.23819420289,
+      "z": -589.4867094613703,
+      "yaw": 5.059992360032128,
+      "seed": 2098512638,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-150:-75",
+      "kind": "tree",
+      "x": -1189.3186664855573,
+      "z": -593.1000734677228,
+      "yaw": 0.5572209906051769,
+      "seed": 2645879090,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-149:-76",
+      "kind": "tree",
+      "x": -1190.763804539199,
+      "z": -605.256930842774,
+      "yaw": 5.978755356690195,
+      "seed": 1579273532,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    }
+  ],
+  "features": []
+}
