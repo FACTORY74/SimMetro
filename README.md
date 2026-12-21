@@ -4,6 +4,10 @@ SimMetro is a browser-based 3D world and exploration project, including Alderney
 
 ![A view along a SimMetro street](progress/2026-12-21.png)
 
+![Animated view of traffic in Starter town](progress/2026-12-21.gif)
+
+[Watch the Starter town video](progress/2026-12-21.webm)
+
 **Play online:** [www.factory74.com/world](https://www.factory74.com/world/)
 
 The hosted version is view-only. To edit the world, run SimMetro locally; the local editor can change terrain, roads, buildings, vehicles, airfields and harbours, and saves changes to the project world file.
