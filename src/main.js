@@ -1,6 +1,7 @@
 import {f40Paint} from './world/f40-paint.js';
 import {createTerrainPool,workerCount} from './streaming/terrain-pool.js';
 import {createTileStream} from './streaming/tiles.js';
+import {createModelQueue} from './streaming/models.js';
 import {createCells,featureBounds} from './streaming/cells.js';
 import * as T from 'three';
 import {loadLandscape,setupTour} from './landscape-tour.js';
@@ -18,7 +19,6 @@ import {createTerrainTile,GRASS_RADIUS} from './rendering/terrain.js';
 import {createRoadEditor} from './rendering/road-editor.js';
 import {createFillOutline} from './rendering/fill-outline.js';
 import {createAdaptiveLod} from './rendering/adaptive-lod.js';
-import {createObjectLod,prepareObjectLod} from './rendering/object-lod.js';
 import {createAirTraffic} from './rendering/air-traffic.js';
 import {createEnvironment} from './environment/environment.js';
 import {transformFromKeys} from './editor/transform.js';
@@ -51,6 +51,8 @@ import {createObjectPicker} from './editor/object-picker.js';
 import {createTerrainPatchPicker} from './editor/terrain-patch-picker.js';
 import {terrainPatchPreview} from './rendering/terrain-patch-preview.js';
 import {createAirfieldEditor} from './editor/airfield-editor.js';
+import {quayMaterials} from './rendering/quays.js';
+import {blockMaterial} from './rendering/terrain-block.js';
 import {createBlockEditor} from './editor/terrain-block-editor.js';
 import {polygonLayers,isTerrainBlock,validQuays,quayAt,changedQuayBounds,requireQuays} from './world/quays.js';
 import {createQuayEditor} from './editor/quay-editor.js';
@@ -76,14 +78,15 @@ const worldEditor=island;
 const camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.08,35000);
 const scene=new T.Scene(),environment=createEnvironment(scene,landscape,camera),streetlights=createStreetlights(scene),interiorLighting=createInteriorLighting(scene);
 const updateVehicleLights=createVehicleLights(scene);
-const renderer=new T.WebGLRenderer({antialias:true});renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));$('viewport').append(renderer.domElement);const canvas=renderer.domElement;
-const worldView=await createWorldView(renderer,scene,camera);
-const objectLod=createObjectLod(scene);
+const showTimings=new URLSearchParams(location.search).has('perf');
+const worldView=await createWorldView(scene,camera,showTimings);
+const {renderer}=worldView,canvas=renderer.domElement;
+$('viewport').append(canvas);
 // Keep high-altitude overflights in range. Local terrain still uses its
 // usual streaming radius and distance fog.
 const updateAirTraffic=createAirTraffic(scene);
 stage('Preparing terrain…',1);
-const origin={x:0,y:0,z:0},player={x:0,y:0,z:14},eye={x:0,y:1.65,z:14};let yaw=0,pitch=0,mode='walk',vy=0,selected=null,selectionBox=null,keys=new Set(),look=false,drag=null;const tiles=new Map(),entities=new Map(),featureEntities=new Map(),lod=createAdaptiveLod(),roadData={points:{},ways:[],roads:[]};let records=[],features=[],serial=0;const sharedMode=starterTown||document.body.dataset.worldMode!=='local';let localSaver=null;
+const origin=new T.Vector3(),player={x:0,y:0,z:14},eye={x:0,y:1.65,z:14};let yaw=0,pitch=0,mode='walk',vy=0,selected=null,selectionBox=null,keys=new Set(),look=false,drag=null;const tiles=new Map(),entities=new Map(),featureEntities=new Map(),lod=createAdaptiveLod(),roadData={points:{},ways:[],roads:[]};let records=[],features=[],serial=0;const sharedMode=starterTown||document.body.dataset.worldMode!=='local';let localSaver=null;
 $('mode').hidden=sharedMode;
 const positionScope=(sharedMode?'shared:':'local:')+new URL('.',location.href).pathname;
 let playerPosition,updateMap,savedPlayerPosition=null;
@@ -306,7 +309,7 @@ function refreshPatches(changed){
  for(const {t,g} of tiles.values())if(changed.some(bounds=>bounds&&tileTouches(t,bounds)))g.userData.updatePatches(tilePatches(t));
  lastMinimap=0;
 }
-const groundMaterial=createGroundMaterial(renderer,origin,landscape.landUse,terrainEdits);
+const groundMaterial=createGroundMaterial(origin,landscape.landUse,terrainEdits);
 function buildTerrain(t,grid){
  return createTerrainTile(t,origin,groundMaterial,roadData.roads,tileGrassAreas(t),landscape,showTileLines,airfield,removedTrees,quays,grid,tilePatches(t));
 }
@@ -332,15 +335,20 @@ function refreshGrass(changed=[],updated=[],removed=[]){
 }
 function refreshActiveObjectChunks(){
  if(!objectChunkStream)return;
- const previousPatches=features.filter(feature=>isTerrainPatch(feature.kind)).map(featureBounds);
  const nextRecords=objectChunkStream.records,nextFeatures=objectChunkStream.features;
- const recordIds=new Set(nextRecords.map(record=>record.id)),featureIds=new Set(nextFeatures.map(feature=>feature.id));
- for(const id of entities.keys())if(!recordIds.has(id))removeEntity(id);
- for(const id of featureEntities.keys())if(!featureIds.has(id))removeFeatureEntity(id);
+ // Retained chunks reuse their record references. Only changed footprints
+ // can invalidate grass and patch meshes on the already mounted tiles.
+ const nextObjects=new Set(nextRecords),nextAreas=new Set(nextFeatures);
+ const removed=records.filter(r=>!nextObjects.has(r));
+ const added=nextRecords.filter(r=>objectCells.get(r.id)!==r);
+ const lost=features.filter(f=>!nextAreas.has(f));
+ const changed=lost.concat(nextFeatures.filter(f=>featureCells.get(f.id)!==f));
+ for(const r of removed)removeEntity(r.id);
+ for(const f of lost)removeFeatureEntity(f.id);
  records=nextRecords;features=nextFeatures;
- objectCells.reset(records);featureCells.reset(features);loadGrassAreas();
- refreshPatches([...previousPatches,...features.filter(feature=>isTerrainPatch(feature.kind)).map(featureBounds)]);
- for(const {t,g} of tiles.values())if(g.userData.updateGrass)g.userData.updateGrass(tileGrassAreas(t));
+ objectCells.reset(records);featureCells.reset(features);
+ if(changed.length)refreshPatches(changed.filter(f=>isTerrainPatch(f.kind)).map(featureBounds));
+ refreshGrass(changed.map(grassExclusionArea),added,removed);
 }
 if(objectChunkManifest){
  const folder=sharedMode?'./alderney-world-chunks/':'./api/alderney/chunks/';
@@ -529,10 +537,21 @@ function buildEntity(r){
   :new T.Box3().setFromObject(e.group);
  return e;
 }
-function createEntity(r){
- const e=buildEntity(r);
- prepareObjectLod(e,vehicleKinds.has(r.kind));
+const modelQueue=createModelQueue({
+ prepare:model=>worldView.prepareModel(model.group),
+ release:model=>dispose(model.group)
+});
+function createEntity(r,e=buildEntity(r)){
  enableObjectShadows(e.group);positionEntity(e);scene.add(e.group);entities.set(r.id,e);return e;
+}
+function streamedEntity(r,p,defer){
+ const current=entities.get(r.id);
+ if(current)return current;
+ if(!defer)return addEntity(r);
+ // Load stacks from the bottom up. A support may itself still be queued.
+ if(r.supportId!==undefined&&!entities.has(r.supportId))return null;
+ const model=modelQueue.request(r,Math.hypot(r.x-p.x,r.z-p.z),()=>buildEntity(r));
+ return model&&createEntity(r,model);
 }
 function addEntity(r){
  const chain=[],seen=new Set();
@@ -553,46 +572,85 @@ function removeFeatureEntity(id){let e=featureEntities.get(id);if(e){dispose(e.g
 const residentBuildingKinds=new Set(['house','office','warehouse','factory','industrial-hall','retail','cafe']);
 const residentBuildings=items=>items.filter(item=>residentBuildingKinds.has(item.kind));
 const buildingSignature=items=>JSON.stringify(items.map(({id,kind,x,z})=>[id,kind,x,z]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));
-let trafficBuildings=residentBuildings(records);
+const activeParkingIds=new Set(['yard-1797872392409-3-p0','yard-1797872419964-4-p0']);
+function parkingVisitInputs(items,areas){
+ const lots=areas.filter(feature=>feature.kind==='patch-parking'&&activeParkingIds.has(feature.id));
+ const bays=lots.flatMap(parkingBays);
+ return {features:lots,records:items.filter(record=>record.kind==='hatchback'&&
+  bays.some(bay=>Math.hypot(record.x-bay.x,record.z-bay.z)<.75))};
+}
+// Reuse the existing startup scan. First use of the vessel material groups
+// otherwise compiles several GPU pipelines during the first harbour flyby.
+const warmModels=new Map();
+function scanResidents(items){
+ for(const r of items){
+  if(r.kind==='harbour12'||r.kind==='harbour18'||r.kind==='harbour24'){
+   const paint=r.kind==='harbour12'?0:Math.abs(Math.trunc(r.seed))%4;
+   warmModels.set(r.kind+':'+paint,r);
+  }else if(['house','car','hatchback','f40','cessna','industrial-hall','iso-container','lamppost'].includes(r.kind)&&!warmModels.has(r.kind)){
+   warmModels.set(r.kind,r);
+  }
+ }
+ return residentBuildings(items);
+}
+let trafficBuildings=scanResidents(records);
+let trafficParking=parkingVisitInputs(records,features);
 if(objectChunkManifest){
  stage('Preparing resident journeys…',1);
  await new Promise(requestAnimationFrame);
  if(!sharedMode){
   const full=await loadEditableLocalWorld(localStreamRevision,validCurrentWorld);
-  trafficBuildings=residentBuildings(full.records);
+  trafficBuildings=scanResidents(full.records);
+  trafficParking=parkingVisitInputs(full.records,full.features??[]);
  }else{
   trafficBuildings=[];
+  const parkingRecords=[],parkingFeatures=[];
   for(let i=0;i<objectChunkManifest.objectChunks.length;i+=16){
    const chunks=await loadSharedObjectChunks(objectChunkManifest,objectChunkManifest.objectChunks.slice(i,i+16));
-   for(const chunk of chunks.values())trafficBuildings.push(...residentBuildings(chunk.records));
+   for(const chunk of chunks.values()){
+    trafficBuildings.push(...scanResidents(chunk.records));
+    parkingRecords.push(...chunk.records.filter(record=>record.kind==='hatchback'));
+    parkingFeatures.push(...chunk.features.filter(feature=>activeParkingIds.has(feature.id)));
+   }
   }
+  trafficParking=parkingVisitInputs(parkingRecords,parkingFeatures);
  }
 }
-let trafficBuildingSignature=buildingSignature(trafficBuildings),trafficNoticeShown=false;
+let trafficBuildingSignature=buildingSignature(trafficBuildings),trafficParkingSignature=JSON.stringify(trafficParking),trafficNoticeShown=false;
 function startTraffic(){
  const town=trafficBuildings.some(building=>building.kind==='house')
   ?generateTown(trafficBuildings):{households:[],residents:[],workplaces:[]};
  return createTrafficStream(roadData.points,roadData.ways,{count:island?96:36,scaleToRoads:true,
-  residentTown:{records:trafficBuildings,town,...(starterTown?{parking:features.filter(feature=>feature.kind==='patch-parking')}:{})}});
+  residentTown:{records:trafficBuildings,town,...(starterTown?{parking:features.filter(feature=>feature.kind==='patch-parking')}:{})},
+  parkingVisits:trafficParking});
 }
 let traffic=startTraffic();
 const journeyOverlay=createJourneyOverlay((x,z)=>landscape.groundAt(x,z)),journeySelector=createJourneySelector(),journeyProjection=new T.Vector3();
 scene.add(journeyOverlay.group);
 let highlightedJourney=null,journeyRefresh=0;
+const showInternalData=$('show-internal-data');
+function clearJourneyOverlay(){
+ traffic.select(null);
+ journeySelector.reset();journeyOverlay.clear();highlightedJourney=null;journeyRefresh=0;
+}
+showInternalData.onchange=()=>{
+ if(!showInternalData.checked)clearJourneyOverlay();
+};
 // A vehicle keeps the same seed and id until the roads change. Cache its
 // model on first sight (at most one per fleet member), but keep distant
 // models out of the scene, shadow passes and headlight selection.
 const trafficModels=new Map(),trafficEntities=new Map();
 function rebuildTraffic(){
- if(!objectChunkStream)trafficBuildings=residentBuildings(records);
+ if(!objectChunkStream){trafficBuildings=residentBuildings(records);trafficParking=parkingVisitInputs(records,features);}
  trafficBuildingSignature=buildingSignature(trafficBuildings);trafficNoticeShown=false;
- journeySelector.reset();journeyOverlay.clear();highlightedJourney=null;journeyRefresh=0;
+ trafficParkingSignature=JSON.stringify(trafficParking);
+ clearJourneyOverlay();
  traffic.dispose();
  for(const e of trafficModels.values())dispose(e.group);
  trafficModels.clear();trafficEntities.clear();
  traffic=startTraffic();
 }
-function updateTraffic(dt,p){
+function updateTraffic(dt,p,defer){
  const fleet=traffic.update(dt);
  if(traffic.ready&&!fleet.length&&!trafficNoticeShown){
   $('message').textContent='No resident car journeys: connected homes and workplaces or shops are needed.';
@@ -602,22 +660,30 @@ function updateTraffic(dt,p){
  // the closest missing car so distant ones never delay nearby traffic.
  let next=null,nearest=420;
  for(const vehicle of fleet){
+  if(mode==='editor'&&vehicle.parkingVisit)continue;
   if(vehicle.parked&&!vehicle.visibleParked||vehicle.visible===false)continue;
   if(trafficModels.has(vehicle.id))continue;
   const distance=Math.hypot(vehicle.x-p.x,vehicle.z-p.z);
-  if(distance<nearest){next=vehicle;nearest=distance;}
+  if(distance>=nearest)continue;
+  if(defer){
+   const {id,seed}=vehicle,kind=vehicle.kind??'car';
+   const model=modelQueue.request('traffic:'+id,distance,()=>generate(kind,seed));
+   if(model){
+    enableObjectShadows(model.group);
+    trafficModels.set(id,{group:model.group,r:{kind,seed}});
+   }
+  }else{next=vehicle;nearest=distance;}
  }
  if(next){
-  const {group}=generate('car',next.seed);
+  const {group}=generate(next.kind??'car',next.seed);
   enableObjectShadows(group);
-  const e={group,r:{kind:'car',seed:next.seed}};
-  prepareObjectLod(e,true);
+  const e={group,r:{kind:next.kind??'car',seed:next.seed}};
   trafficModels.set(next.id,e);
  }
  for(const vehicle of fleet){
   const {id,x,z,yaw}=vehicle;
   let e=trafficEntities.get(id);
-  if(vehicle.parked&&!vehicle.visibleParked||vehicle.visible===false){
+  if(mode==='editor'&&vehicle.parkingVisit||vehicle.parked&&!vehicle.visibleParked||vehicle.visible===false){
    if(e){scene.remove(e.group);trafficEntities.delete(id);}
    continue;
   }
@@ -653,22 +719,29 @@ function updateJourneyOverlay(now){
   journeyRefresh=now+100;
  }else journeyOverlay.move(vehicle);
 }
-function streamFeatures(p){
+function streamFeatures(p,defer=false){
  const nearby=featureCells.query(p,380,mode==='editor'?selectedFeature?.id:null);
  for(const id of featureEntities.keys())if(!nearby.has(id))removeFeatureEntity(id);
  for(const feature of nearby.values())if(!featureEntities.has(feature.id)){
   if(isTerrainPatch(feature.kind))continue;
-  const e=createFeature(feature,height);e.group.userData.featureId=feature.id;
+  const first=feature.points[0];
+  const e=defer?modelQueue.request(feature,Math.hypot(first.x-p.x,first.z-p.z),()=>createFeature(feature,height)):createFeature(feature,height);
+  if(!e)continue;
+  e.group.userData.featureId=feature.id;
   featureEntities.set(feature.id,e);
   at(e.group,e.x,e.y,e.z);scene.add(e.group);
  }
 }
 const largeBuildings=new Set(['house','office','warehouse','factory','retail','cafe','industrial-hall']);
-function streamGlazedInterior(e,distance,dt){
- const state=buildingInteriorState(distance,e.w,e.d,e.interiorOpacity??0,dt,e.inside?.userData.interiorReady!==false);
+function streamGlazedInterior(e,distance,dt,defer){
+ const flying=mode==='fly'||driving?.entity.aircraft;
+ const aboveRoof=flying?eye.y-e.y-(e.shelterHeight??6):0;
+ const state=buildingInteriorState(distance,e.w,e.d,e.interiorOpacity??0,dt,e.inside?.userData.interiorReady!==false,aboveRoof);
  if(!e.inside&&!state.load)return;
  if(!e.inside){
-  e.inside=e.interior();enableObjectShadows(e.inside);e.group.add(e.inside);
+  const inside=defer?modelQueue.request(e,distance,()=>({group:e.interior()}))?.group:e.interior();
+  if(!inside)return;
+  e.inside=inside;enableObjectShadows(inside);e.group.add(inside);
   e.fadeInterior=createInteriorFade(e.inside);
  }
  e.interiorOpacity=e.inside.userData.interiorReady===false?0:state.visibility;
@@ -677,9 +750,8 @@ function streamGlazedInterior(e,distance,dt){
   e.group.remove(e.inside);dispose(e.inside);e.inside=null;e.fadeInterior=null;
  }
 }
-const showTimings=new URLSearchParams(location.search).has('perf');
 const costs={terrain:0,objects:0,motion:0,render:0};
-function stream(force=false,dt=0){
+function stream(force=false,dt=0,defer=false){
  const p=mode==='walk'?player:eye;
  if(objectChunkStream&&performance.now()>=objectChunkRetryAt){
   const pinned=[];
@@ -693,6 +765,8 @@ function stream(force=false,dt=0){
  const after=showTimings?performance.now():0;
  const pin=mode==='editor'?selected:null;
  const nearby=objectCells.query(p,380,pin);
+ const simulatedCars=mode==='editor'||!traffic.ready?new Set():new Set(traffic.vehicles.map(vehicle=>vehicle.sourceId).filter(Boolean));
+ for(const id of simulatedCars)nearby.delete(id);
  for(const [id,r] of nearby){
   const distance=Math.hypot(r.x-p.x,r.z-p.z),limit=r.population===1?(largeBuildings.has(r.kind)?190:110):380;
   if(distance>=limit&&id!==pin&&r!==driving?.entity.r)nearby.delete(id);
@@ -707,8 +781,8 @@ function stream(force=false,dt=0){
  // Resolve building lifetimes before any of their contents. Otherwise
  // addEntity would recreate an unloaded pallet for every box on top of it.
  for(const r of nearby.values())if(largeBuildings.has(r.kind)){
-  const e=entities.get(r.id)??addEntity(r);
-  streamGlazedInterior(e,Math.hypot(r.x-p.x,r.z-p.z),dt);
+  const e=streamedEntity(r,p,defer);
+  if(e)streamGlazedInterior(e,Math.hypot(r.x-p.x,r.z-p.z),dt,defer);
  }
  for(const r of nearby.values()){
   if(r===driving?.parked||largeBuildings.has(r.kind))continue;
@@ -718,13 +792,15 @@ function stream(force=false,dt=0){
    removeEntity(r.id);
    continue;
   }
-  const e=entities.get(r.id)??addEntity(r);
+  const e=streamedEntity(r,p,defer);
+  if(!e)continue;
   if(e.interior){
    const distance=Math.hypot(r.x-p.x,r.z-p.z);
-   if(e.setInteriorVisible){streamGlazedInterior(e,distance,dt);continue;}
+   if(e.setInteriorVisible){streamGlazedInterior(e,distance,dt,defer);continue;}
    const inside=distance<Math.max(17,Math.hypot(e.w,e.d)/2+4)&&(r.kind!=='iso-container'||r.doorsOpen);
    if(inside&&!e.inside){
-    e.inside=e.interior();enableObjectShadows(e.inside);e.group.add(e.inside);
+    e.inside=defer?modelQueue.request(e,distance,()=>({group:e.interior()}))?.group:e.interior();
+    if(e.inside){enableObjectShadows(e.inside);e.group.add(e.inside);}
    }else if(!inside&&e.inside){
     e.group.remove(e.inside);dispose(e.inside);e.inside=null;
    }
@@ -1072,7 +1148,8 @@ function setMode(){
   pitch=island?-.72:-.55;
  }else{
   cancelRoadDrawing();cancelFeatureDrawing();cancelPlacement();
-  if(buildingSignature(residentBuildings(records))!==trafficBuildingSignature)rebuildTraffic();
+  if(buildingSignature(residentBuildings(records))!==trafficBuildingSignature||
+   JSON.stringify(parkingVisitInputs(records,features))!==trafficParkingSignature)rebuildTraffic();
   if(aboard){
    const r=records.find(r=>r.id===aboard.e.r.id);
    if(r)positionPlayer({...onBoat({r,y:landscape.field(r.x,r.z).water},aboard.p),yaw});
@@ -1846,7 +1923,7 @@ function placeGroup({x,z}){
  $('message').textContent=`Placed ${items.length} objects and ${patches.length} patches. Edit each separately.`;
  return true;
 }
-const objectPicker=createObjectPicker({$,place:startPlacement,cancel:cancelPlacement});
+const objectPicker=createObjectPicker({$,renderer,place:startPlacement,cancel:cancelPlacement});
 const terrainPatchPicker=createTerrainPatchPicker({$,thumbnail:terrainPatchPreview,
  setCategory(category){
   $('terrain-patch-tool').value=category;$('terrain-patch-tool').dispatchEvent(new Event('change'));
@@ -2000,9 +2077,34 @@ function updateSky(elapsed,weather){
  const pixelAngle=2/(camera.projectionMatrix.elements[5]*innerHeight);
  updateAirTraffic(elapsed,eye,origin,weather,pixelAngle);
 }
-updateSky(0,environment.update(0,eye,origin));stage('Preparing GPU…',3);await renderer.compileAsync(scene,camera);stage('Ready',4);$('loading').hidden=true;localStreamingReady=true;
+updateSky(0,environment.update(0,eye,origin));
+stage('Preparing GPU…',3);
+const warmup=new T.Group();
+warmup.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new T.Vector3()),30);
+for(const r of warmModels.values()){
+ if(!entities.has(r.id))warmup.add(buildEntity(r).group);
+}
+warmModels.clear();
+// These textured surfaces may be outside the starting camera frustum.
+const surfaces=quays.some(q=>!isTerrainBlock(q))?quayMaterials():[];
+const block=quays.find(isTerrainBlock);
+if(block)surfaces.push(blockMaterial(block.material));
+for(const material of surfaces){
+ const mesh=new T.Mesh(new T.PlaneGeometry(),material);
+ // A render hook routes this sample through the ordinary draw path used
+ // by newly streamed tiles while their meshlets are still being prepared.
+ mesh.onBeforeRender=()=>{};
+ mesh.userData.owned=[mesh.geometry];
+ warmup.add(mesh);
+}
+enableObjectShadows(warmup);
+scene.add(warmup);
+try{await worldView.prepare();}
+finally{dispose(warmup);warmup.clear();}
+worldView.render();
+stage('Ready',4);$('loading').hidden=true;localStreamingReady=true;
 if(!sharedMode&&!objectChunkStream)resumeLocalStreaming();
-let last=performance.now(),frames=0,lastStats=last,lastPositionSave=last;
+let last=performance.now(),frames=0,lastStats=last,lastPositionSave=last,longestFrame=0;
 const minimap=$('minimap'),minimapContext=minimap.getContext('2d');
 const windIndicator=$('wind-indicator'),windArrow=$('wind-arrow'),windSpeed=$('wind-speed');
 function timings(){
@@ -2010,11 +2112,14 @@ function timings(){
  const average=key=>(costs[key]/frames).toFixed(1);
  const summary=`\nTerrain workers ${terrainPool.count} / queued ${tileStream.pending}\nTraffic ${traffic.threaded?'worker':'local'} / ${trafficEntities.size} active / ${trafficModels.size} cached\nCPU ms/frame\nTerrain ${average('terrain')}  Objects ${average('objects')}\nMotion ${average('motion')}  Render ${average('render')}`;
  for(const key in costs)costs[key]=0;
- return summary+'\nObject LOD (full / medium / far / culled) '+objectLod.counts.join(' / ');
+ const peak=longestFrame;
+ longestFrame=0;
+ return summary+worldView.timings()+'\nLongest frame '+peak.toFixed(1)+' ms / models queued '+modelQueue.pending;
 }
 function tick(now){
  const start=showTimings?performance.now():0;
  const elapsed=Math.max(0,(now-last)/1000);
+ if(showTimings)longestFrame=Math.max(longestFrame,elapsed*1000);
  let dt=Math.min(.05,elapsed);last=now;
  yaw+=(Number(pressed('TurnLeft'))-Number(pressed('TurnRight')))*1.8*dt;
  let f=Number(pressed('KeyW'))-Number(pressed('KeyS')),s=Number(pressed('KeyD'))-Number(pressed('KeyA')),l=Math.hypot(f,s)||1,spd=(mode==='walk'?(keys.has('ShiftLeft')?8:4.3):(keys.has('ShiftLeft')?65:18))*dt;
@@ -2075,17 +2180,21 @@ function tick(now){
  }
  rebase();
  if(showTimings)costs.motion+=performance.now()-start;
- stream(false,dt);
+ const deferModels=mode==='fly'||!!driving?.entity.aircraft;
+ modelQueue.begin();
+ stream(false,dt,deferModels);
  const featuresStart=showTimings?performance.now():0;
- streamFeatures(mode==='walk'?player:eye);
+ streamFeatures(mode==='walk'?player:eye,deferModels);
  const motionStart=showTimings?performance.now():0;
  if(showTimings)costs.objects+=motionStart-featuresStart;
- updateBoatBobbing(now/1000);updatePersons(dt);updateTraffic(dt,mode==='walk'?player:eye);
+ updateBoatBobbing(now/1000);updatePersons(dt);updateTraffic(dt,mode==='walk'?player:eye,deferModels);
+ modelQueue.finish();
  if(showTimings)costs.motion+=performance.now()-motionStart;
  at(camera,eye.x,eye.y,eye.z);
  if(driving&&!driving.entity.aircraft)camera.quaternion.copy(driving.entity.group.quaternion).multiply(driverLook.setFromEuler(driverEuler.set(pitch,wrappedAngle(yaw-driving.entity.r.yaw),0)));
  else camera.rotation.set(pitch,yaw,0,'YXZ');
- camera.updateMatrixWorld();updateJourneyOverlay(now);
+ camera.updateMatrixWorld();
+ if(showInternalData.checked)updateJourneyOverlay(now);
  if(mode==='editor'&&editKind()==='terrain'){camera.updateMatrixWorld();terrainEditor.update(dt);}
  if(placing)updatePlacementPreview();
  avatar.visible=mode==='editor';at(avatar,player.x,player.y,player.z);avatar.rotation.y=yaw;
@@ -2118,7 +2227,7 @@ function tick(now){
  updateSky(elapsed,weather);streetlights.update(weather.time,eye,entities.values());interiorLighting.update(entities.values(),eye,origin,weather,dt);
  updateVehicleLights(weather.time,camera.position,trafficEntities.values(),driving?.entity.group);
  const renderStart=showTimings?performance.now():0;
- objectLod.render(worldView,camera,canvas.height,entities.values(),trafficEntities.values(),selected,driving?.entity,aboard?.e,dt);
+ worldView.render();
  if(showTimings)costs.render+=performance.now()-renderStart;
  minimap.hidden=!$('loading').hidden;
  windIndicator.hidden=minimap.hidden;
@@ -2134,6 +2243,6 @@ function tick(now){
   lastPositionSave=now;
  }
  lod.update(now,!document.hidden&&$('loading').hidden&&!tileStream.pending);
- frames++;if(now-lastStats>500){updateMap?.(eye,yaw);$('stats').textContent=`${Math.round(frames*1000/(now-lastStats))} FPS  ·  ${tiles.size} tiles  ·  LOD ${lod.detail.toFixed(2)}\nX ${eye.x.toFixed(2)}  Y ${eye.y.toFixed(2)}  Z ${eye.z.toFixed(2)}\n${records.length} objects loaded  ·  ${renderer.info.render.calls} draws  ·  ${renderer.info.render.triangles.toLocaleString()} tris`+timings();let hours=Math.floor(weather.time),minutes=Math.floor((weather.time-hours)*60);$('environment-status').textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')} · ${weather.weather} · wind ${Math.round(weather.windDegrees)}° / ${Math.hypot(weather.windX,weather.windZ).toFixed(1)} m/s`;$('time').value=weather.time;frames=0;lastStats=now;}requestAnimationFrame(tick);
+ frames++;if(now-lastStats>500){updateMap?.(eye,yaw);$('stats').textContent=`${Math.round(frames*1000/(now-lastStats))} FPS  ·  ${tiles.size} tiles  ·  Terrain ${lod.detail.toFixed(2)}\nX ${eye.x.toFixed(2)}  Y ${eye.y.toFixed(2)}  Z ${eye.z.toFixed(2)}\n${records.length} objects loaded  ·  ${worldView.stats()}`+timings();let hours=Math.floor(weather.time),minutes=Math.floor((weather.time-hours)*60);$('environment-status').textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')} · ${weather.weather} · wind ${Math.round(weather.windDegrees)}° / ${Math.hypot(weather.windX,weather.windZ).toFixed(1)} m/s`;$('time').value=weather.time;frames=0;lastStats=now;}requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

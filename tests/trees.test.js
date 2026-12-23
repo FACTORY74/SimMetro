@@ -28,12 +28,12 @@ test('tree wind motion is bounded, varies over time and stays still in calm air'
  assert.ok(treeSwayAngle(3,10,42)<treeSwayAngle(8,10,42));
 });
 
-test('near and distant trunks cross the soil and extend into the crown',()=>{
- for(const species of treeSpecies)for(const variant of [0,1])for(const distant of [false,true]){
-  const {positions,colors,trunkTriangles}=treeMesh(species,variant,distant);
+test('tree trunks cross the soil and extend into the crown',()=>{
+ for(const species of treeSpecies)for(const variant of [0,1]){
+  const {positions,colors,trunkTriangles}=treeMesh(species,variant);
   assert.ok(positions.every(Number.isFinite));
   assert.equal(positions.length,colors.length*9);
-  assert.ok(colors.length<=(distant?300:1300));
+  assert.ok(colors.length<=1300);
   const y=positions.filter((_,i)=>i%3===1),trunk=y.slice(0,trunkTriangles*3);
   assert.ok(Math.min(...trunk)<0&&Math.max(...trunk)>4,species);
   assert.ok(Math.max(...y)>Math.max(...trunk),species);

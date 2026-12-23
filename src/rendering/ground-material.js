@@ -1,83 +1,114 @@
-import * as THREE from 'three';
-import {parallaxShader} from './parallax.js';
-import {createLandSplat,splatShader} from './land-splat.js';
-import {groundDetail,groundNoiseShader,cliffShader} from './ground-detail.js';
+import * as T from 'three';
+import {attribute,uniform,uniformArray,texture,textureLoad,positionWorld,normalWorldGeometry,
+ vec2,vec3,vec4,ivec2,float,mix,smoothstep,fract,select,normalView,positionView,faceDirection} from 'three/tsl';
+import {createLandSplat} from './land-splat.js';
+import {groundDetail} from './ground-detail.js';
 
-// All streamed leaves share the same maps. The live origin restores absolute
-// coordinates after a rebase, including the vertical shift during flight.
-export function createGroundMaterial(renderer,origin,land,edits){
-  const splat=createLandSplat(land,edits);
-  const detail=groundDetail();
-  function groundTexture(data,colorSpace = THREE.NoColorSpace) {
-    const texture = new THREE.DataTexture(data,detail.size,detail.size);
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.magFilter = THREE.LinearFilter; texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.generateMipmaps = true; texture.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
-    texture.colorSpace = colorSpace; texture.needsUpdate = true;
-    return texture;
-  }
-  const material=new THREE.MeshStandardMaterial({
-    vertexColors:true,side:THREE.DoubleSide,roughness:1,
-    map:groundTexture(detail.color,THREE.SRGBColorSpace),
-    bumpMap:groundTexture(detail.height),bumpScale:.055
-  });
-  const cliffMap=groundTexture(detail.rock,THREE.SRGBColorSpace);
-  const seabedMap=groundTexture(detail.seabedColor,THREE.SRGBColorSpace);
-  const seabedBumpMap=groundTexture(detail.seabedHeight);
-  const sandMap=groundTexture(detail.sandColor,THREE.SRGBColorSpace);
-  const sandBumpMap=groundTexture(detail.sandHeight);
-  material.userData.parallaxDepth=0; // Custom projections below handle relief.
-  material.userData.refreshPaint=splat.refresh;
-  material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,splat.uniforms);
-    shader.uniforms.cliffMap={value:cliffMap};
-    shader.uniforms.groundOrigin={value:origin};
-    shader.uniforms.seabedMap={value:seabedMap};shader.uniforms.seabedBumpMap={value:seabedBumpMap};
-    shader.uniforms.sandMap={value:sandMap};shader.uniforms.sandBumpMap={value:sandBumpMap};
-    shader.vertexShader=shader.vertexShader.replace('#include <common>',
-      '#include <common>\nvarying vec3 terrainNormal; attribute float landMask,sandMask; varying float coverMask,sandMaskValue; uniform vec3 groundOrigin;\nvarying vec2 groundPosition;\nvarying float groundHeight;')
-      .replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nterrainNormal=mat3(modelMatrix)*normal;coverMask=landMask;sandMaskValue=sandMask;vec4 groundWorld=modelMatrix*vec4(position,1.0);\ngroundPosition=groundWorld.xz+groundOrigin.xz;\ngroundHeight=groundWorld.y+groundOrigin.y;');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+groundNoiseShader+parallaxShader('groundSampleGrad')+splatShader+cliffShader+
-      '\nvarying float groundHeight;\nuniform sampler2D seabedMap;\nuniform sampler2D seabedBumpMap;\nuniform sampler2D sandMap;\nuniform sampler2D sandBumpMap;')
-      .replace('#include <map_fragment>','')
-      .replace('#include <color_fragment>',`#include <color_fragment>
-        diffuseColor.rgb=splat(diffuseColor.rgb,groundPosition,mineral);
-        vec2 groundUv=groundPosition/8.0;
-        float dry=max(smoothstep(-.3,1.4,groundHeight),coverMask);
-        mineral=mix(1.,mineral,dry);
-        grassDetail*=dry;
-        sandDetail*=dry;
-        vec2 ray=reliefRay(vViewPosition);
-        vec2 dx=dFdx(groundUv),dy=dFdy(groundUv);
-        vec4 red=vec4(1.,0.,0.,0.);
-        seabedShift=reliefOffset(seabedBumpMap,red,groundUv,dx,dy,ray*.016*mineral);
-        grassShift=reliefOffset(bumpMap,red,groundUv,dx,dy,ray*.012*grassDetail);
-        vec3 stone=groundSampleGrad(seabedMap,groundUv+seabedShift,dx,dy).rgb;
-        vec3 blades=groundSampleGrad(map,groundUv+grassShift,dx,dy).rgb;
-        vec3 sand=vec3(.49);
-        sandShift=vec2(0.);
-        if(sandDetail>.001){
-          sandShift=reliefOffset(sandBumpMap,red,groundUv,dx,dy,ray*.008*sandDetail);
-          sand=groundSampleGrad(sandMap,groundUv+sandShift,dx,dy).rgb;
-        }
-        diffuseColor.rgb*=vec3(.49)*(1.-mineral-grassDetail-sandDetail)+stone*mineral+blades*grassDetail+sand*sandDetail;
-        diffuseColor.rgb=cliffColour(diffuseColor.rgb,vec3(groundPosition.x,groundHeight,groundPosition.y),ray);`+
-        '\ndiffuseColor.rgb*=.88+.2*groundNoise(groundPosition*.025)+.1*groundNoise(groundPosition*.22);')
-      .replace('#include <bumpmap_pars_fragment>',THREE.ShaderChunk.bumpmap_pars_fragment
-        .replaceAll('vBumpMapUv','groundPosition/8.0').replaceAll('texture2D( bumpMap,','groundRelief(')
-        .replace('return vec2( dBx, dBy );',`return mix(vec2(dBx,dBy),
-          vec2(dFdx(cliffHeight),dFdy(cliffHeight))/max(vec2(.01),
-            vec2(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)))),cliffWeight);`)
-        .replace('uniform float bumpScale;',`uniform float bumpScale;
-          vec2 seabedShift,grassShift,sandShift;
-          vec4 groundRelief(vec2 uv){
-            vec2 dx=dFdx(uv),dy=dFdy(uv);
-            vec4 value=groundSample(seabedBumpMap,uv+seabedShift)*mineral+groundSample(bumpMap,uv+grassShift)*grassDetail;
-            if(sandDetail>.001)value+=groundSampleGrad(sandBumpMap,uv+sandShift,dx,dy)*sandDetail;
-            return value;
-          }`));
-  };
-  material.customProgramCacheKey=()=> 'simmetro-streamed-ground-v7';
-  return material;
+function groundHash(p){
+ const q=fract(p.mul(vec2(.1031,.11369)));
+ const r=q.add(q.dot(q.yx.add(19.19)));
+ return fract(r.x.mul(r.y).mul(23.17));
+}
+
+function groundNoise(p){
+ const cell=p.floor(),f=fract(p);
+ const w=f.pow(3).mul(f.mul(f.mul(6).sub(15)).add(10));
+ return mix(
+  mix(groundHash(cell),groundHash(cell.add(vec2(1,0))),w.x),
+  mix(groundHash(cell.add(vec2(0,1))),groundHash(cell.add(1)),w.x),w.y);
+}
+
+// Each corner of a triangular grid owns a fixed translation. Neighbouring
+// triangles agree along shared edges. Use the original derivatives for mip
+// selection so jumps in the random offsets never produce blurry grid lines.
+function groundSampler(uv){
+ const grid=uv.mul(2),cell=grid.floor(),f=fract(grid);
+ const upper=f.x.add(f.y).greaterThan(1);
+ const local=select(upper,f.oneMinus(),f);
+ const w=smoothstep(0,1,vec3(local.x.add(local.y).oneMinus(),local));
+ const weights=w.div(w.x.add(w.y).add(w.z));
+ const dx=uv.dFdx(),dy=uv.dFdy();
+ function translated(x,y){
+  const corner=vec2(x,y);
+  const p=cell.add(select(upper,corner.oneMinus(),corner));
+  return uv.add(vec2(groundHash(p),groundHash(p.add(vec2(19.1,73.7)))).mul(32));
+ }
+ const a=translated(0,0),b=translated(1,0),c=translated(0,1);
+ return map=>texture(map,a).grad(dx,dy).mul(weights.x)
+  .add(texture(map,b).grad(dx,dy).mul(weights.y))
+  .add(texture(map,c).grad(dx,dy).mul(weights.z));
+}
+
+// Derive the surface gradient from the blended alpha channel. This keeps
+// relief aligned with colour without another set of three samples per layer.
+function reliefNormal(height){
+ const x=positionView.dFdx().normalize(),y=positionView.dFdy().normalize();
+ const r1=y.cross(normalView),r2=normalView.cross(x);
+ const det=x.dot(r1).mul(faceDirection);
+ const gradient=r1.mul(height.dFdx()).add(r2.mul(height.dFdy()));
+ return normalView.mul(det.abs()).sub(gradient.mul(det.sign())).normalize();
+}
+
+// The editor packs four 2 m paint cells into each RG32Uint texel.
+// Interpolate premultiplied palette colours, never the packed indices.
+function paintLayer(map,palette,point){
+ const colours=uniformArray(palette);
+ const grid=point.mul(.5).add(2048),cell=ivec2(grid.floor());
+ const f=smoothstep(0,1,fract(grid));
+ function sample(x,z){
+  const p=cell.add(ivec2(x,z));
+  const pair=textureLoad(map,ivec2(p.x.shiftRight(1),p.y.shiftRight(1))).element(p.y.bitAnd(1));
+  const raw=pair.shiftRight(p.x.bitAnd(1).mul(16)).bitAnd(511);
+  const index=raw.bitAnd(7).add(raw.shiftRight(5).bitAnd(8));
+  const alpha=float(raw.shiftRight(3).bitAnd(31)).div(31);
+  return vec4(colours.element(index).mul(alpha),alpha);
+ }
+ return mix(mix(sample(0,0),sample(1,0),f.x),mix(sample(0,1),sample(1,1),f.x),f.y);
+}
+
+export function createGroundMaterial(origin,land,edits){
+ const {refresh,uniforms}=createLandSplat(land,edits);
+ const detail=groundDetail();
+ function map(data,height){
+  if(height)for(let i=0;i<data.length;i+=4)data[i+3]=height[i];
+  const tex=new T.DataTexture(data,detail.size,detail.size);
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;
+  tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+  tex.generateMipmaps=true;tex.anisotropy=4;
+  tex.colorSpace=T.SRGBColorSpace;
+  tex.needsUpdate=true;
+  return tex;
+ }
+ // Tile seams, road overlays and the CPU height sampler must agree. Let the
+ // quadtree own this grid; leave vertexColors on for the regular drawing path.
+ const material=new T.MeshStandardNodeMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
+ material.userData.refreshPaint=refresh;
+ const p=positionWorld.add(uniform(origin)),point=p.xz,uv=point.div(8);
+ const bounds=uniform(uniforms.coverBounds.value),coverUV=point.sub(bounds.xy).div(bounds.zw);
+ const a=texture(uniforms.coverA.value,coverUV),b=texture(uniforms.coverB.value,coverUV);
+ const inside=coverUV.greaterThanEqual(vec2(0)).all().and(coverUV.lessThanEqual(vec2(1)).all());
+ const mask=attribute('landMask','float').mul(float(inside));
+ const palette=uniforms.palette.value,weights=[a.x,a.y,a.z,a.w,b.x,b.y,b.z,b.w];
+ const base=attribute('baseTint','vec3');
+ let tint=base;
+ weights.forEach((weight,i)=>{
+  if(i!==6)tint=tint.add(uniform(palette[i]).sub(base).mul(weight).mul(mask));
+ });
+ const paint=paintLayer(uniforms.coverPaint.value,palette,point);
+ tint=tint.mul(paint.a.oneMinus()).add(paint.rgb);
+ const dry=smoothstep(-.3,1.4,p.y).max(mask);
+ const mineral=b.x.add(b.y).mul(mask).max(dry.oneMinus());
+ const sand=attribute('sandMask','float').mul(dry);
+ const sample=groundSampler(uv);
+ const grass=sample(map(detail.color,detail.height)),bed=sample(map(detail.seabedColor,detail.seabedHeight));
+ const beach=sample(map(detail.sandColor,detail.sandHeight));
+ const surface=mix(mix(grass.rgb,bed.rgb,mineral),beach.rgb,sand);
+ const relief=mix(mix(grass.a.mul(.055),bed.a.mul(.04),mineral),beach.a.mul(.025),sand);
+ const rock=map(detail.rock),slope=normalWorldGeometry.abs();
+ const cliff=mix(groundSampler(p.zy.div(6))(rock),groundSampler(p.xy.div(6))(rock),slope.z);
+ const steep=smoothstep(.4,.85,slope.y).oneMinus();
+ const variation=groundNoise(point.mul(.025)).mul(.2).add(groundNoise(point.mul(.22)).mul(.1)).add(.88);
+ material.colorNode=tint.mul(mix(surface,cliff.rgb,steep)).mul(variation);
+ material.normalNode=reliefNormal(mix(relief,cliff.a.mul(.055),steep));
+ return material;
 }

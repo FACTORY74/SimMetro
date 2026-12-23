@@ -1,0 +1,26 @@
+{
+  "records": [
+    {
+      "id": "osm-building-318796805",
+      "kind": "house",
+      "x": -700.419050983541,
+      "z": -972.8033752451105,
+      "yaw": 1.328068187546219,
+      "seed": 318796805,
+      "housePlan": "villa",
+      "tileKey": "-11,-16"
+    },
+    {
+      "id": "edited-tree:-84:-127",
+      "kind": "tree",
+      "x": -649.830412566577,
+      "z": -995.6205403960703,
+      "yaw": 2.8325080020591344,
+      "seed": 806903992,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-11,-16"
+    }
+  ],
+  "features": []
+}

@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {aircraftPaint,flightNumber,skyhawk} from '../world/aircraft.js';
 
@@ -280,7 +281,7 @@ export function cessna(seed){
  details.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  details.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  details.computeVertexNormals();
- const paint=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
+ const paint=tinted(new T.MeshStandardNodeMaterial({side:T.DoubleSide}));
  group.add(new T.Mesh(details,paint));owned.push(details,paint);
 
  // Recessed backplate between the engine and rotating spinner.

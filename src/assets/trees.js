@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {treeMesh} from '../world/tree-mesh.js';
 import {meshHeight,treeForm,treesForTile} from '../world/trees.js';
@@ -5,11 +6,11 @@ import {onAirfield} from '../world/airfield.js';
 import {pointInFeatureArea} from '../world/features.js';
 import {TREE_EFFECT_RADIUS,effectWeight,treeSwayAngle} from '../world/object-effects.js';
 
-const geometries=new Map(),leavesAndBark=new T.MeshLambertMaterial({vertexColors:true});
-function geometry(form,distant){
- const key=form.species+':'+(distant?'far':form.variant);
+const geometries=new Map(),leavesAndBark=tinted(new T.MeshLambertNodeMaterial());
+function geometry(form){
+ const key=form.species+':'+form.variant;
  if(!geometries.has(key)){
-  const data=treeMesh(form.species,distant?0:form.variant,distant);
+  const data=treeMesh(form.species,form.variant);
   const geo=new T.BufferGeometry(),colors=[],c=new T.Color();
   for(const hex of data.colors){
    c.setHex(hex);
@@ -27,7 +28,7 @@ export function tree(seed,species,style){
  const natural=style==='landscape',form=treeForm(seed,species,!natural),group=new T.Group();
  const paint=natural?leavesAndBark.clone():leavesAndBark;
  if(natural){paint.color.setScalar(form.tint);group.userData.owned=[paint];}
- const mesh=new T.Mesh(geometry(form,false),paint);
+ const mesh=new T.Mesh(geometry(form),paint);
  mesh.scale.set(form.width,form.height,form.width);
  mesh.rotation.y=natural?0:form.yaw;
  const rest=mesh.quaternion.clone(),tilt=new T.Quaternion(),axis=new T.Vector3();
@@ -49,11 +50,11 @@ export function tree(seed,species,style){
 
 export function addTrees(group,tile,roads,landscape,vertices,n,airfield,removedTrees,preparedTrees,patches=[]){
  const candidates=preparedTrees??treesForTile(tile,roads,landscape,removedTrees);
- const distant=tile.size>64,batches=new Map(),trees=candidates.filter(tree=>!removedTrees?.has(tree.id)&&!onAirfield(airfield,tree.x,tree.z,(tree.radius??5)+2)&&!patches.some(patch=>pointInFeatureArea(tree.x,tree.z,patch.points,landscape?.id==='starter-town'&&patch.kind==='patch-parking'?(tree.radius??5):0)));
+ const batches=new Map(),trees=candidates.filter(tree=>!removedTrees?.has(tree.id)&&!onAirfield(airfield,tree.x,tree.z,(tree.radius??5)+2)&&!patches.some(patch=>pointInFeatureArea(tree.x,tree.z,patch.points,landscape?.id==='starter-town'&&patch.kind==='patch-parking'?(tree.radius??5):0)));
  group.userData.minimapTrees=trees;
  group.userData.treeMeshes=[];
  for(const form of trees){
-  const geo=geometry(form,distant);
+  const geo=geometry(form);
   if(!batches.has(geo))batches.set(geo,[]);
   batches.get(geo).push(form);
  }
@@ -74,7 +75,7 @@ export function addTrees(group,tile,roads,landscape,vertices,n,airfield,removedT
   });
   mesh.computeBoundingSphere();mesh.boundingSphere.radius+=3;
   batchesToAnimate.push({mesh,forms,heights,active:new Uint8Array(forms.length),activeCount:0});
-  mesh.castShadow=!distant;mesh.receiveShadow=true;
+  mesh.castShadow=true;mesh.receiveShadow=true;
   group.add(mesh);group.userData.treeMeshes.push(mesh);
  }
  group.userData.updateTreeWind=(wind,seconds,eye)=>{

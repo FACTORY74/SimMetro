@@ -85,7 +85,7 @@ export function createTerrainTile(t,origin,terrainMat,roads,grassAreas=[],landsc
    for(let i=0;i<n;i++)idx.push(edge[i],base+i,edge[i+1],edge[i+1],base+i,base+i+1);
   }
  }
- let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setAttribute('landMask',new T.Float32BufferAttribute(cover,1));geo.setAttribute('sandMask',new T.Float32BufferAttribute(sand,1));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
+ let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setAttribute('landMask',new T.Float32BufferAttribute(cover,1));geo.setAttribute('sandMask',new T.Float32BufferAttribute(sand,1));geo.setAttribute('baseTint',new T.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
  let edges=grid?.edges;
  let normal=geo.getAttribute('normal'),lined,smooth;
  g.userData.setTileLines=visible=>{

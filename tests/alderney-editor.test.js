@@ -10,6 +10,7 @@ import {createTrafficGraph,createTrafficSimulation} from '../src/world/traffic.j
 import {validWorld} from '../src/world/world-validation.js';
 import {indexRoads} from '../src/world/osm-roads.js';
 import {createLocalServer} from '../scripts/local-server.js';
+import {rectanglesOverlap} from '../src/world/driving.js';
 
 test('the island uses native shared points and editable curves beyond the suburb boundary',()=>{
  const world=initialIslandWorld(),{points,ways}=world;
@@ -77,6 +78,32 @@ test('cars circulate continuously across the mapped island network',()=>{
  }
  assert.ok(visited.size>100);
  assert.ok(sim.vehicles.filter(v=>v.speed>0).length>70);
+});
+
+test('a turn across the Alderney main road waits without stopping through traffic',()=>{
+ const world=initialIslandWorld(),node='13279494818',p=world.points[node];
+ world.roadLimit=islandRoadLimit;
+ const branch=addRoadWay(world,[{...p,nodeId:node},{x:p.x+40,z:p.z+28}],[{kind:'line',roadType:'service'}]).way;
+ const sim=createTrafficSimulation(world.points,world.ways,{count:0});
+ const incoming=sim.graph.edges.filter(edge=>edge.wayId==='4066552'&&edge.to===node);
+ const approach=incoming.find(edge=>edge.from==='3251778762'),opposing=incoming.find(edge=>edge!==approach);
+ const outgoing=sim.graph.edges.find(edge=>edge.wayId==='4066552'&&edge.from===node&&edge.to===opposing.from);
+ const exit=sim.graph.edges.find(edge=>edge.wayId===branch.id&&edge.from===node);
+ const main={id:'main',edge:approach,along:Math.max(0,approach.length-11),speed:7,maxSpeed:7,next:outgoing};
+ const turning={id:'turning',edge:opposing,along:opposing.length-11,speed:7,maxSpeed:7,next:exit};
+ sim.vehicles.push(main,turning);
+ for(let i=0;i<200&&main.edge!==outgoing;i++){
+  sim.update(.1);
+  assert.ok(main.speed>4,'through traffic on the real curved road keeps moving');
+  assert.equal(turning.edge,opposing,'the crossing turn stays out of the priority lane');
+  assert.ok(!rectanglesOverlap({...main,w:2.1,d:4.4},{...turning,w:2.1,d:4.4}));
+ }
+ assert.equal(main.edge,outgoing);
+ for(let i=0;i<200&&turning.edge!==exit;i++){
+  sim.update(.1);
+  assert.ok(!rectanglesOverlap({...main,w:2.1,d:4.4},{...turning,w:2.1,d:4.4}));
+ }
+ assert.equal(turning.edge,exit,'the turning car clears after through traffic passes');
 });
 
 test('Alderney saves, reloads and handles stale edits in its own project file',async()=>{

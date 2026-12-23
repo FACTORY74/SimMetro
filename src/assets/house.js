@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {rng} from '../world/world.js';
 import {buildHousePlan,storey} from '../world/house-plans.js';
@@ -7,6 +8,8 @@ import {windowOpening} from '../world/building-windows.js';
 import {roomLights} from '../world/interior-lighting.js';
 const cream=0xf4ebd8, zinc=0x42494b, oak=0x966641, plaster=0xe8decd;
 const groundSlab=.06,upperSlab=.15,ceiling=.13;
+const stone=new T.MeshLambertMaterial({color:0x9a927c});
+const roofFinish=tinted(new T.MeshLambertNodeMaterial({side:T.DoubleSide}));
 const floorColour=type=>type==='bedroom'?0xc6b7a4:['bathroom','utility'].includes(type)?0xabc0bc:0xc09970;
 
 function roof(group,add,plan,y,colour,wall){
@@ -50,9 +53,8 @@ function roof(group,add,plan,y,colour,wall){
  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
  geo.computeVertexNormals();
- const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
- group.add(new T.Mesh(geo,mat));
- (group.userData.owned??=[]).push(geo,mat);
+ group.add(new T.Mesh(geo,roofFinish));
+ (group.userData.owned??=[]).push(geo);
 }
 
 // Position glazing and trim along the outward normal of each elevation.
@@ -88,7 +90,6 @@ export function house(seed,id){
  const wall=[0xe5d5b3,0xc9b5a0,0xd1d9c4,0xe3c5a0][Math.floor(random()*4)];
  const tile=[0x824b3d,0x52616a,0x75665a][Math.floor(random()*3)];
  const top=floors.length*storey,front=d/2;
- const stone=new T.MeshLambertMaterial({color:0x9a927c});
  const foundation=new T.Mesh(cube,stone);
  foundation.scale.set(w,1,d);foundation.position.y=-.5-groundSlab;group.add(foundation);
  // The ground floor also closes the foundation when the interior streams out.
@@ -101,7 +102,6 @@ export function house(seed,id){
  const shutter=random()>.45?tile:null;
  for(const p of plan.windows)windowUnit(add,panes,plan,p,shutter);
  roof(group,add,plan,top,tile,wall);
- group.userData.owned.push(stone);
  for(const sign of [-1,1]){
   for(const y of floors.length===1?[.18]:[.18,storey]){
    if(sign===1&&y===.18){
@@ -120,7 +120,7 @@ export function house(seed,id){
  add(0,2.32,front+1.39,2.51,.12,.12,cream);
  const fitAccess=entranceSteps(group,stone,d);
  finish();panes.finish();
- return {group,plan,w,d,lodColours:{paint:wall,roof:tile},foundation,foundationInset:groundSlab,fitAccess,shelterHeight:top,colliders:plan.walls,interior:()=>interior(plan),setInteriorVisible:panes.setInteriorVisible};
+ return {group,plan,w,d,foundation,foundationInset:groundSlab,fitAccess,shelterHeight:top,colliders:plan.walls,interior:()=>interior(plan),setInteriorVisible:panes.setInteriorVisible};
 }
 
 function interior(plan){

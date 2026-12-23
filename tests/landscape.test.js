@@ -4,8 +4,12 @@ import {loadLandscape} from '../src/landscape-tour.js';
 import {alderney,origin,elevation} from '../src/world/alderney.js';
 import {seaLevel} from '../src/world/landscape.js';
 
-test('Alderney is the only world, including the default entry and old world selectors',async()=>{
- for(const selector of [undefined,null,'unknown','highlands','alderney'])assert.equal(await loadLandscape(selector),alderney);
+test('Alderney and Starter town are playable landscapes',async()=>{
+ assert.equal(await loadLandscape(),alderney);
+ assert.equal(await loadLandscape('alderney'),alderney);
+ const {starterTown}=await import('../src/world/starter-town.js');
+ assert.equal(await loadLandscape('starter-town'),starterTown);
+ for(const selector of [null,'unknown','highlands'])await assert.rejects(loadLandscape(selector),/Unknown landscape/);
 });
 
 test('island coordinates use metres east and south from the supplied origin',()=>{

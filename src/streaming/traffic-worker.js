@@ -7,7 +7,9 @@ self.onmessage=({data})=>{
  if(!simulation){
   simulation=createTrafficSimulation(data.points,data.ways,data.options);
   // These fields stay constant until a road edit replaces this worker.
-  fleet=simulation.vehicles.map(({id,seed,driver,visibleParked})=>({id,seed,...(driver?{residentId:driver.id}:{}),...(visibleParked?{visibleParked:true}:{})}));
+  fleet=simulation.vehicles.map(({id,seed,driver,visibleParked,sourceId,kind,parkingVisit})=>({id,seed,
+   ...(driver?{residentId:driver.id}:{}),...(visibleParked?{visibleParked:true}:{}),
+   ...(sourceId?{sourceId}:{}),...(kind?{kind}:{}),...(parkingVisit?{parkingVisit:true}:{})}));
  }
  const frames=trafficFrames(simulation,data.count);
  const route=data.routeId?trafficJourneyTrace(simulation.vehicles.find(vehicle=>vehicle.id===data.routeId)):null;

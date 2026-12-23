@@ -94,6 +94,7 @@ export function createTrafficStream(points,ways,options,spawn=()=>new Worker(
     const v=vehicles[i],k=i*4;
     v.visible=Boolean(a[k+3]&&b[k+3]);
     v.parked=a[k+3]===2;
+    v.visibleParked=a[k+3]===2;
     v.x=a[k]+(b[k]-a[k])*t;
     v.z=a[k+1]+(b[k+1]-a[k+1])*t;
     v.yaw=a[k+2]+wrappedAngle(b[k+2]-a[k+2])*t;

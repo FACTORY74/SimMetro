@@ -15,6 +15,9 @@ function concreteMaterial(vertical){
  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
  return new T.MeshLambertMaterial({map,side:vertical?T.DoubleSide:T.FrontSide});
 }
+export function quayMaterials(){
+ return [concrete??=concreteMaterial(false),wall??=concreteMaterial(true)];
+}
 function mesh(group,positions,uv,indices,material){
  if(!indices.length)return;
  const geometry=new T.BufferGeometry();

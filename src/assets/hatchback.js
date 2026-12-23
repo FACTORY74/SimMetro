@@ -1,7 +1,8 @@
+import {tinted} from '../rendering/tinted.js';
 ﻿import * as T from 'three';
 import {batch} from './vehicle-mesh.js';
 
-const finish=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:35,specular:0x444b50});
+const finish=tinted(new T.MeshPhongNodeMaterial({side:T.DoubleSide,shininess:35,specular:0x444b50}));
 const tint=new T.MeshPhongMaterial({color:0x223746,specular:0x819bad,shininess:24,side:T.DoubleSide});
 const clear=new T.MeshPhongMaterial({color:0xb4dcec,transparent:true,opacity:.065,depthWrite:false,side:T.DoubleSide});
 const black=0x141a20,trim=0x303940,chrome=0xc5cbd0,red=0xd42125,white=0xf6fbff;
@@ -250,16 +251,28 @@ function cockpit(group){
 }
 const steeringRing=new T.TorusGeometry(.168,.016,6,24);
 
-export function hatchback(paint){
- const group=new T.Group(),body=batch(),glass=batch();
+// The vehicle palette is finite. Share the meshlet source geometry, keeping
+// lamps, steering, glass visibility and cockpit ownership per vehicle.
+const shells=new Map();
+let sharedWheel;
+function shellMeshes(paint){
+ if(shells.has(paint))return shells.get(paint);
+ const body=batch(),glass=batch();
  const heads=batch(),tails=batch();
  shell(body,glass,paint);ends(body,paint,heads,tails);
  const windows=glass.mesh(tint);
  windows.userData.noShadow=true;
  const head=heads.mesh(finish),tail=tails.mesh(finish);
- group.add(body.mesh(finish),windows,head,tail);
+ const meshes=[body.mesh(finish),windows,head,tail];
+ shells.set(paint,meshes);
+ return meshes;
+}
+export function hatchback(paint){
+ const group=new T.Group();
+ const [body,windows,head,tail]=shellMeshes(paint).map(mesh=>mesh.clone());
+ group.add(body,windows,head,tail);
  group.userData.lamps={heads:[head],tails:[tail],x:.58,y:.61,z:2.06};
- const wheel=makeWheel(),front=[];
+ const wheel=sharedWheel??=makeWheel(),front=[];
  for(const s of sides)for(const z of axles){
   const tyre=wheel.clone();
   tyre.scale.x=s;
@@ -267,7 +280,7 @@ export function hatchback(paint){
   group.add(tyre);
   if(z===axles[1])front.push(tyre);
  }
- const owned=group.userData.owned=[group.children[0].geometry,windows.geometry,wheel.geometry,head.geometry,tail.geometry];
+ const owned=group.userData.owned=[];
  let inside,steering;
  group.userData.driver={
   seat:new T.Vector3(.385,1.186,-.276),wheelbase:axles[1]-axles[0],

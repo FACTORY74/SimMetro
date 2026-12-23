@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {textureRoad} from './road-surface.js';
+import {textureRoad} from './road-material.js';
 import {parkingBays} from '../world/parking.js';
 
 const colors={'patch-sand':'#cbb88c','patch-gravel':'#99958a','patch-tarmac':'#55575a',
@@ -58,7 +58,7 @@ export function addTerrainPatches(group,tile,patches,positions,indices){
  drawTerrainPatches(canvas.getContext('2d'),patches,tile,canvas.width/tile.size);
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const geometry=terrainOverlayGeometry(tile,positions,indices);
- const material=new T.MeshLambertMaterial({map,alphaTest:.05,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-.5});
+ const material=new T.MeshLambertNodeMaterial({map,alphaTest:.05,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-.5});
  textureRoad(material,tile);
  const mesh=new T.Mesh(geometry,material);mesh.renderOrder=1;mesh.receiveShadow=true;
  mesh.userData.owned=[geometry,material,map];group.add(mesh);

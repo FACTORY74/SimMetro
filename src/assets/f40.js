@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import {batch} from './vehicle-mesh.js';
 import {f40Paint} from '../world/f40-paint.js';
 import {f40Performance} from '../world/driving.js';
@@ -8,7 +9,7 @@ import * as T from 'three';
 const front=1.17,rear=-1.28,signs=[-1,1];
 const red=0xe51e17,shade=0x971712,black=0x131619,rubber=0x202124,grey=0x41474a,
  silver=0xc1c7ca,white=0xf7fcff,amber=0xff9416,glass=0x243947;
-const coat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:48,specular:0x353535});
+const coat=tinted(new T.MeshPhongNodeMaterial({side:T.DoubleSide,shininess:48,specular:0x353535}));
 const glazing=new T.MeshPhongMaterial({color:glass,side:T.DoubleSide,specular:0x8597a3,shininess:24});
 const clear=new T.MeshPhongMaterial({color:0xaecbd4,transparent:true,opacity:.085,depthWrite:false,side:T.DoubleSide});
 // Cross sections traced from the side and three-quarter references.
@@ -218,22 +219,37 @@ function interior(group){
  group.add(dash.mesh(),steering,speedo);return {steering,speedo};
 }
 
-export function f40(seed){
- const finish=f40Paint(seed);
+// Keep a template per paint finish. Moving parts are cloned for each driver.
+const shells=new Map();
+function shellMeshes(finish){
+ if(shells.has(finish))return shells.get(finish);
  const group=new T.Group(),body=batch(),trim=batch(),windows=batch(),frontWheels=[];
  const heads=batch(),tails=batch();
  shell(body,trim,finish);cabin(body,trim,windows,finish);trimPanels(body,trim,finish,heads,tails);
  const panes=windows.mesh(glazing);panes.userData.noShadow=true;
  const head=heads.mesh(),tail=tails.mesh();
  group.add(body.mesh(coat),trim.mesh(),panes,head,tail);
- group.userData.lamps={heads:[head],tails:[tail],x:.63,y:.55,z:2.21};
  for(const s of signs)for(const axle of [front,rear]){
   const tyre=wheel(s,axle===rear);
   tyre.position.set(s*(axle===front ? .811 : .805),.332,axle);group.add(tyre);
   if(axle===front)frontWheels.push(tyre);
  }
  const {steering,speedo}=interior(group);
- group.userData.owned=group.children.map(m=>m.geometry);
+ const template={group,panes,head,tail,steering,speedo,frontWheels};
+ shells.set(finish,template);
+ return template;
+}
+export function f40(seed){
+ const template=shellMeshes(f40Paint(seed)),group=new T.Group();
+ const copies=new Map();
+ for(const mesh of template.group.children){
+  const copy=mesh.clone();
+  copies.set(mesh,copy);
+  group.add(copy);
+ }
+ const panes=copies.get(template.panes),steering=copies.get(template.steering),speedo=copies.get(template.speedo);
+ const frontWheels=template.frontWheels.map(mesh=>copies.get(mesh));
+ group.userData.lamps={heads:[copies.get(template.head)],tails:[copies.get(template.tail)],x:.63,y:.55,z:2.21};
  const driver={
   seat:new T.Vector3(.37,1.02,-.19),wheelbase:front-rear,
   setOccupied(active){panes.material=active?clear:glazing;},

@@ -6,7 +6,7 @@ import {compiledQuays} from '../world/quays.js';
 const materials=new Map();
 // A four-metre repeat. Staggered courses share joint positions across the
 // wrap. Relief and colour are generated from the same mortar and form ties.
-function blockMaterial(finish){
+export function blockMaterial(finish){
  if(materials.has(finish))return materials.get(finish);
  const stone=finish==='stonework',size=512;
  const color=new Uint8ClampedArray(size*size*4),height=new Uint8ClampedArray(color.length);
@@ -49,7 +49,6 @@ function blockMaterial(finish){
  const map=texture(color);map.colorSpace=T.SRGBColorSpace;
  const mat=new T.MeshStandardMaterial({map,bumpMap:texture(height),bumpScale:stone?.52:.28,
   roughness:.94,side:T.DoubleSide});
- mat.userData.parallaxDepth=stone?.035:.009;
  materials.set(finish,mat);
  return mat;
 }

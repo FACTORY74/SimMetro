@@ -1,4 +1,4 @@
-﻿import {groundNoiseShader} from './ground-detail.js';
+import {giveWayLineDistance,throughArms} from '../world/traffic-rules.js';
 
 export function roadPaint(road){
  const oneWay=['yes','1','true','-1'].includes(road.tags?.oneway);
@@ -7,6 +7,27 @@ export function roadPaint(road){
   centre:paved&&!oneWay&&road.tags?.lanes!=='1'&&(road.width>=4.8||road.markings?.center==='dashed'),
   edges:paved&&(road.width>=5.5||!!road.markings?.edges)
  };
+}
+
+export function giveWayMarkings(node){
+ const arms=node.arms.filter(arm=>arm.road.traffic!==false&&!['private','no'].includes(arm.road.tags?.access));
+ if(arms.length<3)return [];
+ const through=throughArms(arms);
+ const lines=[];
+ for(const arm of arms){
+  if(!arm.incoming||through.has(arm))continue;
+  const {road,sign}=arm,oneWay=['yes','1','true','-1'].includes(road.tags?.oneway);
+  for(const distance of [giveWayLineDistance,giveWayLineDistance+.45]){
+   const along=arm.along+sign*distance;
+   if(along<0||along>road.length)continue;
+   const segment=road.segments.find(s=>along>=s.start&&along<=s.start+s.span);
+   if(!segment)continue;
+   const t=(along-segment.start)/segment.span,dx=sign*segment.dx/segment.span,dz=sign*segment.dz/segment.span;
+   const x=segment.a.x+t*segment.dx,z=segment.a.z+t*segment.dz,half=road.width/2;
+   lines.push({a:{x:x-(oneWay?dz*half:0),z:z+(oneWay?dx*half:0)},b:{x:x+dz*half,z:z-dx*half}});
+  }
+ }
+ return lines;
 }
 
 // The terrain grid has two triangles per cell, in row-major order.
@@ -126,28 +147,11 @@ export function drawRoadSurface(canvas,{runs,junctions},left,top,scale){
    ground.restore();
   }
  }
-}
-
-// The canvas carries the road layout. Sample aggregate and weathering in
-// world metres so they stay fixed when the camera rebases or LOD changes.
-export function textureRoad(material,tile){
- material.onBeforeCompile=shader=>{
-  shader.uniforms.roadOrigin={value:[tile.x,tile.z]};
-  shader.vertexShader=shader.vertexShader.replace('#include <common>',
-   '#include <common>\nuniform vec2 roadOrigin; varying vec2 groundPosition;')
-   .replace('#include <begin_vertex>','#include <begin_vertex>\ngroundPosition=position.xz+roadOrigin;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+groundNoiseShader)
-   .replace('#include <map_fragment>',`#include <map_fragment>
-    vec2 p=groundPosition;
-    float footprint=length(fwidth(p));
-    float fine=1.-smoothstep(.035,.23,footprint);
-    float chips=groundNoise(p*17.)-.5;
-    float grit=groundNoise(p*5.3)-.5;
-    float weather=groundNoise(p*.38)-.5;
-    float aggregate=1.+.32*weather+.26*grit*(1.-smoothstep(.12,.65,footprint))+.62*chips*fine;
-    float paint=smoothstep(.32,.69,diffuseColor.g);
-    float worn=smoothstep(.48,.75,-chips-grit*.75)*fine;
-    diffuseColor.rgb*=aggregate*(1.-.65*paint*worn);`);
- };
- material.customProgramCacheKey=()=>'alderney-road-surface-1';
+ ground.save();
+ ground.lineCap='butt';ground.setLineDash([.6,.45]);ground.lineDashOffset=0;
+ for(const node of junctions)for(const marking of giveWayMarkings(node)){
+  const line=new Path2D();line.moveTo(marking.a.x,marking.a.z);line.lineTo(marking.b.x,marking.b.z);
+  stroke(ground,line,.18,'#f4ecd2');
+ }
+ ground.restore();
 }

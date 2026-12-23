@@ -1,14 +1,22 @@
 import {parkingBays} from './parking.js';
 
+export function trafficTurnChoices(graph,incoming){
+ const options=graph.outgoing.get(incoming.to)??[];
+ const forward=options.filter(edge=>edge.to!==incoming.from);
+ return forward.length?forward:options;
+}
+
 // Buildings are reached at the nearest usable point on a driving lane.
-function anchorsFor(place,edges){
+function anchorsFor(place,edges,shortEdges=false){
  const anchors=[];
  for(const edge of edges){
-  if(edge.length<20)continue;
+  if(edge.length<(shortEdges?5:20))continue;
   let best=null;
   for(const segment of edge.segments){
    const t=Math.max(0,Math.min(segment.span,(place.x-segment.a.x)*segment.dx+(place.z-segment.a.z)*segment.dz));
-   const along=Math.max(8,Math.min(edge.length-10,segment.start+t));
+   // Short-road anchors must remain between the junction connectors.
+   const margin=shortEdges?Math.min(4,edge.length/3):8;
+   const along=Math.max(margin,Math.min(edge.length-(shortEdges?margin:10),segment.start+t));
    const s=edge.segments.find(part=>along<=part.start+part.span)??edge.segments.at(-1);
    const x=s.a.x+s.dx*(along-s.start),z=s.a.z+s.dz*(along-s.start);
    const distance=Math.hypot(place.x-x,place.z-z);
@@ -20,7 +28,7 @@ function anchorsFor(place,edges){
  return anchors.filter(anchor=>anchor.distance<=anchors[0].distance+(place.entry ? .25 : 5)).slice(0,6);
 }
 
-export function createResidentJourneyPlanner(graph,records,town,parking){
+export function createResidentJourneyPlanner(graph,records,town,parking,visitParking=[]){
  const buildings=new Map(records.map(record=>[record.id,record]));
  const lots=parking&&new Map();
  if(lots)for(const feature of parking){
@@ -43,6 +51,11 @@ export function createResidentJourneyPlanner(graph,records,town,parking){
   const building=buildings.get(workplace.buildingId);
   if(building)addPlace(building);
  }
+ for(const feature of visitParking){
+  const bays=parkingBays(feature).map(bay=>({...bay,lotId:feature.id}));
+  const anchors=bays.flatMap(spot=>anchorsFor(spot,graph.edges,true).map(anchor=>({...anchor,spot})));
+  places.set(feature.id,{id:feature.id,bays,anchors});
+ }
  const households=new Map(town.households.map(home=>[home.id,home]));
  const workplaces=new Map(town.workplaces.map(work=>[work.id,work]));
  const shops=town.workplaces.filter(work=>work.kind==='retail'||work.kind==='cafe')
@@ -52,24 +65,27 @@ export function createResidentJourneyPlanner(graph,records,town,parking){
   return places.get(home)?.anchors.length?[{id:resident.id,name:resident.name,home,work}]:[];
  });
  const paths=new Map(),trips=new Map();
- function path(from,to){
-  const key=JSON.stringify([from,to]);
+ function path(incoming,destination){
+  const key=JSON.stringify([incoming.id,destination.id]);
   if(paths.has(key))return paths.get(key);
-  const distance=new Map([[from,0]]),previous=new Map(),visited=new Set();
+  const distance=new Map([[incoming,0]]),previous=new Map(),visited=new Set();
+  let final=null;
   while(true){
-   let node,best=Infinity;
-   for(const [id,value] of distance)if(!visited.has(id)&&value<best){node=id;best=value;}
-   if(node===undefined||node===to)break;
-   visited.add(node);
-   for(const edge of graph.outgoing.get(node)??[]){
+   let current,best=Infinity;
+   for(const [edge,value] of distance)if(!visited.has(edge)&&value<best){current=edge;best=value;}
+   if(!current)break;
+   const choices=trafficTurnChoices(graph,current);
+   if(current.to===destination.from&&choices.includes(destination)){final=current;break;}
+   visited.add(current);
+   for(const edge of choices){
     const next=best+edge.length;
-    if(next<(distance.get(edge.to)??Infinity)){distance.set(edge.to,next);previous.set(edge.to,{node,edge});}
+    if(next<(distance.get(edge)??Infinity)){distance.set(edge,next);previous.set(edge,current);}
    }
   }
-  if(!distance.has(to)){paths.set(key,null);return null;}
+  if(!final){paths.set(key,null);return null;}
   const edges=[];
-  for(let node=to;node!==from;){const item=previous.get(node);edges.unshift(item.edge);node=item.node;}
-  const result={edges,length:distance.get(to)};paths.set(key,result);return result;
+  for(let edge=final;edge!==incoming;edge=previous.get(edge))edges.unshift(edge);
+  const result={edges,length:distance.get(final)};paths.set(key,result);return result;
  }
  function trip(fromId,toId,startSpot,destinationSpot){
   const key=JSON.stringify([fromId,toId,startSpot,destinationSpot]);
@@ -81,7 +97,7 @@ export function createResidentJourneyPlanner(graph,records,town,parking){
    if(start.edge===destination.edge&&destination.along>start.along+1){
     edges=[start.edge];length=destination.along-start.along;
    }else{
-    const middle=path(start.edge.to,destination.edge.from);
+    const middle=path(start.edge,destination.edge);
     if(!middle)continue;
     edges=[start.edge,...middle.edges,destination.edge];
     length=start.edge.length-start.along+middle.length+destination.along;
@@ -99,7 +115,7 @@ export function createResidentJourneyPlanner(graph,records,town,parking){
    let edges,length;
    if(first===destination.edge){edges=[first];length=destination.along;}
    else{
-    const middle=path(first.to,destination.edge.from);
+    const middle=path(first,destination.edge);
     if(!middle)continue;
     edges=[first,...middle.edges,destination.edge];length=first.length+middle.length+destination.along;
    }

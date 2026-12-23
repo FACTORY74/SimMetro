@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {indexRoads} from '../src/world/osm-roads.js';
 import {createRoadNetwork} from '../src/world/roads.js';
-import {roadPaint,roadTriangles} from '../src/rendering/road-surface.js';
+import {giveWayMarkings,roadPaint,roadTriangles} from '../src/rendering/road-surface.js';
+import {giveWayLineDistance} from '../src/world/traffic-rules.js';
 
 const main={id:'through',rank:3,width:6,surface:'asphalt'};
 const network=defs=>indexRoads(createRoadNetwork(defs));
@@ -61,4 +62,46 @@ test('adjacent T junctions keep through paint across split ways and open only th
  assert.deepEqual(second.through,new Set(['south']));
  assert.equal(first.arms.find(a=>!first.through.has(a.id)).dx,1);
  assert.equal(second.arms.find(a=>!second.through.has(a.id)).dx,-1);
+});
+
+test('give-way lines mark only the incoming side road and match the traffic stop line',()=>{
+ const p={id:'junction',x:0,z:0};
+ const net=network([{...main,points:[{x:-30,z:0},p,{x:30,z:0}]},
+  {...main,id:'side',rank:2,width:4,points:[p,{x:0,z:30}]}]);
+ const node=[...net.sections(-10,-10,20,20).junctions][0],lines=giveWayMarkings(node);
+ assert.equal(lines.length,2);
+ assert.equal(lines[0].a.z,giveWayLineDistance);
+ assert.equal(lines[0].b.z,giveWayLineDistance);
+ assert.equal(lines[0].a.x,0);
+ assert.equal(lines[0].b.x,2);
+ assert.equal(lines[1].a.z,giveWayLineDistance+.45);
+});
+
+test('give-way lines follow curved approaches and ignore outgoing-only and non-traffic arms',()=>{
+ const p={id:'junction',x:0,z:0};
+ const roads=tags=>[{...main,points:[{x:-30,z:0},p,{x:30,z:0}]},
+  {...main,id:'side',rank:2,width:4,tags,points:[p,{x:0,z:2},{x:3,z:6},{x:6,z:10}]}];
+ let node=[...network(roads({oneway:'-1'})).sections(-10,-10,20,20).junctions][0];
+ const lines=giveWayMarkings(node);
+ assert.equal(lines.length,2);
+ const first=lines[0],mid={x:(first.a.x+first.b.x)/2,z:(first.a.z+first.b.z)/2};
+ assert.ok(Math.abs(mid.x-1.68)<1e-9&&Math.abs(mid.z-4.24)<1e-9);
+ assert.ok(Math.abs(Math.hypot(first.a.x-first.b.x,first.a.z-first.b.z)-4)<1e-9);
+ node=[...network(roads({oneway:'yes'})).sections(-10,-10,20,20).junctions][0];
+ assert.equal(giveWayMarkings(node).length,0);
+ const privateRoads=roads({access:'private'});
+ node=[...network(privateRoads).sections(-10,-10,20,20).junctions][0];
+ assert.equal(giveWayMarkings(node).length,0);
+});
+
+test('a higher-class road keeps priority and no give-way lines around a bend',()=>{
+ const p={id:'junction',x:0,z:0};
+ const net=network([
+  {...main,id:'major-west',tags:{highway:'unclassified'},points:[{x:-30,z:0},p]},
+  {...main,id:'major-north',tags:{highway:'unclassified'},points:[p,{x:0,z:30}]},
+  {...main,id:'minor',tags:{highway:'residential'},points:[p,{x:30,z:0}]}
+ ]);
+ const node=[...net.sections(-10,-10,20,20).junctions][0],lines=giveWayMarkings(node);
+ assert.equal(lines.length,2);
+ for(const line of lines)assert.ok(line.a.x>0&&line.b.x>0,'only the minor east approach is marked');
 });

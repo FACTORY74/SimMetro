@@ -80,6 +80,20 @@ test('parking-enabled cars stay visible while parked and begin moving without a 
  assert.ok(car.x>=10&&car.x<=10.1);
 });
 
+test('a visitor becomes visible when it parks after starting at a hidden home',t=>{
+ const worker=mockWorker(),stream=createTrafficStream(points,ways,options,()=>worker);
+ t.after(()=>stream.dispose());
+ worker.reply({fleet:[{id:'traffic-0',seed:1}],frames:[
+  new Float64Array([10,0,0,0]),new Float64Array([10,0,0,1]),
+  new Float64Array([11,0,0,2]),new Float64Array([11,0,0,2])
+ ]});
+ const [car]=stream.update(1/30);
+ assert.equal(car.visible,true);
+ stream.update(1/30);
+ assert.equal(car.parked,true);
+ assert.equal(car.visibleParked,true);
+});
+
 test('journey selection changes every second, preferring visible cars',()=>{
  const select=createJourneySelector(),vehicles=[{id:'a'},{id:'b'},{id:'c'}];
  assert.equal(select.update(vehicles,0,vehicles.slice(0,2)),'a');

@@ -11,6 +11,7 @@ import {hallExterior,hallMaterial} from './industrial-hall.js';
 
 const cream=0xf3ecdc,metal=0x30444b,oak=0xb68253,walnut=0x795139,glass=0x537582;
 const tile=0xaec4c1,carpet=0x86999c,plaster=0xe6dfd2;
+const stone=new T.MeshLambertMaterial({color:0x99938a});
 
 export function plannedCommercial(kind,seed,id,dimensions){
  const plan=buildCommercialPlan(kind,seed,id,dimensions),{w,d,levels,rise,variant}=plan;
@@ -25,8 +26,6 @@ export function plannedCommercial(kind,seed,id,dimensions){
  }[kind].map(colours=>colours[variant]);
  const group=new T.Group(),{add,surface,finish}=parts(group,hall?hallMaterial:undefined);
  const wall=hall?surface.bind(null,plan.architecture.steel?'metal':'brick'):add;
- const stone=new T.MeshLambertMaterial({color:0x99938a});
- group.userData.owned=[stone];
  const panes=glazing(group);
  const foundation=new T.Mesh(cube,stone);
  foundation.scale.set(w,1,d);foundation.position.y=-.56;group.add(foundation);
@@ -80,7 +79,7 @@ export function plannedCommercial(kind,seed,id,dimensions){
   }
  }
  finish();panes.finish();
- return {group,plan,lodColours:{paint:facade,roof:hall?palette.roof:metal},foundation,foundationInset:.06,fitAccess,w,d,shelterHeight:top,
+ return {group,plan,foundation,foundationInset:.06,fitAccess,w,d,shelterHeight:top,
   colliders:plan.walls,interior:()=>interior(plan,accent),setInteriorVisible:panes.setInteriorVisible};
 }
 

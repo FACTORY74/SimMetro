@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {rng} from '../world/world.js';
 
@@ -5,7 +6,7 @@ const materials=new Map();
 export function interiorMaterial(kind){
  if(materials.has(kind))return materials.get(kind);
  if(kind==='lamp'){
-  const material=new T.MeshLambertMaterial({vertexColors:true,emissive:0xffdfa8,emissiveIntensity:.35});
+  const material=tinted(new T.MeshLambertNodeMaterial({emissive:0xffdfa8,emissiveIntensity:.35}));
   materials.set(kind,material);return material;
  }
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
@@ -36,7 +37,7 @@ export function interiorMaterial(kind){
  const map=new T.CanvasTexture(canvas);map.wrapS=map.wrapT=T.RepeatWrapping;
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  if(kind==='concrete')map.repeat.set(.25,.25);
- const material=new T.MeshLambertMaterial({vertexColors:true,map,bumpMap:map,bumpScale:kind==='plaster'?.003:.012});
+ const material=tinted(new T.MeshLambertNodeMaterial({map,bumpMap:map,bumpScale:kind==='plaster'?.003:.012}));
  materials.set(kind,material);return material;
 }
 

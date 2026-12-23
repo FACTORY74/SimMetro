@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {aircraftPaint,flightNumber,airbusProfile} from '../world/aircraft.js';
 
@@ -240,7 +241,7 @@ export function airbus(seed,textureScale=1){
  const surfaces=new T.BufferGeometry();
  surfaces.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  surfaces.setAttribute('color',new T.Float32BufferAttribute(colors,3));surfaces.computeVertexNormals();
- const finish=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.49});
+ const finish=tinted(new T.MeshStandardNodeMaterial({side:T.DoubleSide,roughness:.49}));
  owned.push(surfaces,finish);jet.add(new T.Mesh(surfaces,finish));
  let retraction=0;
  function animate(dt,a,clearance){

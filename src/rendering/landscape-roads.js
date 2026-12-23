@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {drawRoadSurface,roadTriangles,textureRoad} from './road-surface.js';
+import {textureRoad} from './road-material.js';
+import {drawRoadSurface,roadTriangles} from './road-surface.js';
 
 // Rasterise once per streamed tile. Mapping the result to the terrain's own
 // triangles keeps every bend on the surface at every level of detail.
@@ -14,7 +15,7 @@ export function addLandscapeRoads(group,tile,n,samples,indices,network,positions
  const map=new T.CanvasTexture(canvas);
  map.colorSpace=T.SRGBColorSpace;
  map.anisotropy=4;
- const material=new T.MeshLambertMaterial({
+ const material=new T.MeshLambertNodeMaterial({
   map,alphaTest:.35,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
  });
  textureRoad(material,tile);

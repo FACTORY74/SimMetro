@@ -1,4 +1,4 @@
-
+import {roadPriority,throughArms} from './traffic-rules.js';
 // Approximate full widths in metres for ways without a mapped width.
 const widths={unclassified:5.6,residential:4.8,service:3.6,track:3.1,pedestrian:3.2,footway:1.65,path:1.28,steps:1.5};
 const trails=['footway','path','steps'];
@@ -28,7 +28,11 @@ export function indexRoads(roads){
    if(p.id===undefined)continue;
    const node=nodes.get(p.id)??{x:p.x,z:p.z,arms:[]};
    const sign=p===segment.a?1:-1;
-   node.arms.push({id:road.id,width:road.width,rank:road.rank,
+   const direction=road.tags?.oneway;
+   const incoming=road.traffic!==false&&!['private','no'].includes(road.tags?.access)&&
+    (direction==='-1'?sign===1:['yes','1','true'].includes(direction)?sign===-1:true);
+   node.arms.push({id:road.id,width:road.width,rank:road.rank,priority:roadPriority(road.tags?.highway,road.rank),road,sign,incoming,
+    along:segment.start+(sign<0?segment.span:0),
     dx:sign*segment.dx/segment.span,dz:sign*segment.dz/segment.span});
    nodes.set(p.id,node);
   }
@@ -46,15 +50,7 @@ export function indexRoads(roads){
  // The other approaches yield their centre markings at the through road.
  for(const node of nodes.values()){
   if(node.arms.length<3)continue;
-  let best=-Infinity;
-  node.through=new Set();
-  for(const [i,a] of node.arms.entries())for(const b of node.arms.slice(i+1)){
-   const alignment=-(a.dx*b.dx+a.dz*b.dz);
-   if(alignment<.45)continue;
-   const score=alignment+.25*Math.min(a.rank,b.rank)+.06*Math.min(a.width,b.width);
-   if(score<=best)continue;
-   best=score;node.through=new Set([a.id,b.id]);
-  }
+  node.through=new Set([...throughArms(node.arms)].map(arm=>arm.id));
  }
  // Signed distance to the nearest road edge within the indexed margin.
  function lookup(x,z,returnRoad){

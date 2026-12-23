@@ -1,3 +1,4 @@
+import {attribute,uniform,materialColor,uv as textureUV,mix,smoothstep,sin,vec3} from 'three/tsl';
 import * as T from 'three';
 import {hash,noise} from '../world/world.js';
 import {createWaterMotion,rippleMetres,rippleValue} from './water-motion.js';
@@ -30,7 +31,7 @@ function rippleMap(){
  map.generateMipmaps=true;map.needsUpdate=true;
  return map;
 }
-const waterMotion=createWaterMotion(),shoreTime={value:0};
+const waterMotion=createWaterMotion(),shoreTime=uniform(0);
 let waterMaterial;
 export function moveWater(dt,wind,eye){
  if(!waterMaterial)return;
@@ -45,43 +46,11 @@ export function addWater(group,t,n,samples,indices,positions){
  if(!samples.some(p=>p.depth>0))return;
  if(!waterMaterial){
   const map=rippleMap();map.matrixAutoUpdate=false;
-  waterMaterial=new T.MeshPhongMaterial({map,vertexColors:true,shininess:62,specular:0x516870});
-  waterMaterial.onBeforeCompile=shader=>{
-   shader.uniforms.shoreTime=shoreTime;
-   shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
-     attribute float waterDepth;
-     varying float shoreDepth;
-     varying vec2 shorePosition;
-     varying float shoreStrength;`)
-    .replace('#include <begin_vertex>',`#include <begin_vertex>
-     shoreDepth=waterDepth;
-     shorePosition=uv*${rippleMetres}.0;
-     shoreStrength=position.y>0.0?.35:1.0;`);
-   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
-     uniform float shoreTime;
-     varying float shoreDepth;
-     varying vec2 shorePosition;
-     varying float shoreStrength;
-     float shoreNoise(vec2 p){
-      vec2 i=floor(p),f=fract(p);
-      f=f*f*(3.0-2.0*f);
-      vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),
-       dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+vec2(1,1),vec2(127.1,311.7))))*43758.5453);
-      return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
-     }`)
-    .replace('#include <color_fragment>',`#include <color_fragment>
-     vec2 sx=dFdx(shorePosition),sy=dFdy(shorePosition);
-     float determinant=abs(sx.x*sy.y-sx.y*sy.x);
-     vec2 depthSlope=vec2(dFdx(shoreDepth)*sy.y-dFdy(shoreDepth)*sx.y,
-       dFdy(shoreDepth)*sx.x-dFdx(shoreDepth)*sy.x)/max(determinant,1e-6);
-     float slope=length(depthSlope);
-     float distanceToShore=max(shoreDepth,0.0)/max(slope,.001);
-     float foamNoise=shoreNoise(shorePosition*.65+vec2(shoreTime*.025,-shoreTime*.018));
-     float foamEdge=1.0-smoothstep(.1,.55+foamNoise+min(fwidth(distanceToShore),.6),distanceToShore);
-     float wash=.5+.5*sin(distanceToShore*3.0-shoreTime*1.2+foamNoise*2.0);
-     float foam=foamEdge*(.32+.34*foamNoise+.2*wash)*step(.001,slope)*step(0.0,shoreDepth)*shoreStrength;
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.87,.82),foam);`);
-  };
+  waterMaterial=new T.MeshPhongNodeMaterial({map,vertexColors:true,shininess:62,specular:0x516870});
+  const depth=attribute('waterDepth','float'),p=textureUV().mul(rippleMetres);
+  const wash=sin(depth.mul(18).sub(shoreTime.mul(1.2)).add(p.x.sin()).add(p.y.sin()));
+  const foam=smoothstep(-.05,0,depth).mul(smoothstep(0,.34,depth).oneMinus()).mul(wash.mul(.25).add(.5));
+  waterMaterial.colorNode=mix(materialColor.rgb,vec3(4,2,1.7),foam);
  }
  const xyz=[],rgb=[],uv=[],depth=[],faces=[],c=new T.Color();
  for(let k=0;k<samples.length;k++){

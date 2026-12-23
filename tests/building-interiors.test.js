@@ -60,6 +60,22 @@ test('stopping within the approach band completes the fade instead of leaving gh
  }
 });
 
+test('overflights measure distance to the roof as well as the footprint',()=>{
+ const state=(distance,aboveRoof,previous=0,dt=1)=>buildingInteriorState(distance,6,8,previous,dt,true,aboveRoof);
+ assert.equal(state(0,70).load,false);
+ assert.equal(state(0,70).retain,false);
+ assert.equal(state(0,12).load,false);
+ assert.equal(state(0,10).load,true);
+ assert.equal(state(0,10).visibility,0);
+ assert.equal(state(0,8).visibility,1);
+ assert.equal(state(35,9).load,false);
+ assert.equal(state(35,-8).visibility,1);
+ const retreat=state(0,70,1,.3);
+ assert.equal(retreat.visibility,.5);
+ assert.equal(retreat.retain,true);
+ assert.equal(state(0,70,retreat.visibility,.3).retain,false);
+});
+
 test('interior blends are frame-rate independent, reversible and finish before unloading',()=>{
  for(const fps of [30,60,120]){
   let visibility=0;

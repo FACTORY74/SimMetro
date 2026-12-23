@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {harbourPlans} from '../world/harbour-plans.js';
 import {palette,shell,glass} from './harbour12-mesh.js';
@@ -35,7 +36,7 @@ const finishes=new Map();
 function materials(part){
  if(finishes.has(part))return finishes.get(part);
  const timber=interiorMaterial('timber').map,cloth=interiorMaterial('carpet').map;
- const phong=options=>new T.MeshPhongMaterial({vertexColors:true,...options});
+ const phong=options=>tinted(new T.MeshPhongNodeMaterial({...options}));
  const result=[
   phong({shininess:48,specular:0x242629}),
   phong({map:timber,bumpMap:timber,bumpScale:.002,aoMap:contactMap(part.contacts,part.length),
@@ -84,7 +85,18 @@ export function surfaceDetails(geometry,part,ids){
  return materials(part);
 }
 
+// Reuse the decoded geometry and its GPU meshlets across chunk lifetimes.
+// Each boat still owns its glazing opacity and cabin visibility.
+const parts=new Map();
 function mesh(part){
+ if(!parts.has(part))parts.set(part,decode(part));
+ const {geometry,material}=parts.get(part);
+ const object=new T.Mesh(geometry,part===glass?material.clone():material);
+ if(part===glass)object.userData.owned=[object.material];
+ return object;
+}
+
+function decode(part){
  const {count,data}=part;
  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),view=new DataView(bytes.buffer);
  const ids=new Uint8Array(count);
@@ -101,11 +113,9 @@ function mesh(part){
  geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
  geometry.setIndex(new T.BufferAttribute(indices,1));
  geometry.computeVertexNormals();
- const material=part===glass?new T.MeshPhongMaterial({vertexColors:true,shininess:72,specular:0x353c40}):
+ const material=part===glass?tinted(new T.MeshPhongNodeMaterial({shininess:72,specular:0x353c40})):
   surfaceDetails(geometry,part,ids);
- const object=new T.Mesh(geometry,material);
- object.userData.owned=part===glass?[geometry,material]:[geometry];
- return object;
+ return {geometry,material};
 }
 
 export function harbour12(){

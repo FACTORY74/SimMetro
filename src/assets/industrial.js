@@ -1,10 +1,11 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {containerColliders,industrialSpec} from '../world/industrial.js';
 
 const dark=0x283138,metal=0x89969e,light=0xd7ddda,red=0xc43d26,yellow=0xf5ae20,concrete=0xb6b5a9;
 const sides=[-1,1],up=new T.Vector3(0,1,0);
 const cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,24);
-const finish=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+const finish=tinted(new T.MeshLambertNodeMaterial({side:T.DoubleSide}));
 const baseMaterial=new T.MeshLambertMaterial({color:0x999b93});
 const vec=a=>new T.Vector3(...a);
 

@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {harbourPlans} from '../world/harbour-plans.js';
 import {palette} from './harbour12-mesh.js';
@@ -50,7 +51,7 @@ function batch(plan,seed,layer){
   const key=plan.length+layer;
   if(!surfaces.has(key))surfaces.set(key,{length:plan.length,contacts});
   const glass=layer==='glass';
-  const material=glass?new T.MeshPhongMaterial({vertexColors:true,shininess:76}):
+  const material=glass?tinted(new T.MeshPhongNodeMaterial({shininess:76})):
    surfaceDetails(g,surfaces.get(key),ids);
   const object=new T.Mesh(g,material);
   object.userData.owned=glass?[g,material]:[g];
@@ -218,15 +219,25 @@ function fittings(plan,batch,inside){
  }
 }
 
-export function cruiser(kind,seed){
- const plan=harbourPlans[kind],{beam:w,length:d,front,aft,c,helm}=plan;
+const exteriors=new Map();
+function exterior(plan,seed){
  const shell=batch(plan,seed,'shell'),glass=batch(plan,seed,'glass');
  hull(plan,shell);
  structures(plan,shell,glass);
  fittings(plan,shell,false);
- const group=new T.Group(),windows=glass.finish();
+ return {body:shell.finish(),panes:glass.finish()};
+}
+
+export function cruiser(kind,seed){
+ const plan=harbourPlans[kind],{beam:w,length:d,front,aft,c,helm}=plan;
+ // Two hull lengths and four paint colours bound the cache.
+ const key=kind+':'+Math.abs(Math.trunc(seed))%paints.length;
+ if(!exteriors.has(key))exteriors.set(key,exterior(plan,seed));
+ const {body,panes}=exteriors.get(key);
+ const group=new T.Group(),windows=new T.Mesh(panes.geometry,panes.material.clone());
+ windows.userData.owned=[windows.material];
  windows.userData.noShadow=true;
- group.add(shell.finish(),windows);
+ group.add(new T.Mesh(body.geometry,body.material),windows);
  const setInteriorVisible=createGlazingFade(windows,.42);
  function interior(){
   const cabin=batch(plan,seed,'cabin');

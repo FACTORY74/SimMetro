@@ -1,6 +1,6 @@
 import * as T from 'three';
+import {textureRoad} from './road-material.js';
 import {drawAirfield} from './airfield-lines.js';
-import {textureRoad} from './road-surface.js';
 import {compiledAirfield,boundsTouch} from '../world/airfield.js';
 import {terrainOverlayGeometry} from './terrain-patches.js';
 
@@ -11,7 +11,7 @@ export function addAirfield(group,tile,airfield,positions,indices){
  if(!drawAirfield(canvas.getContext('2d'),airfield,tile.x,tile.z,canvas.width/tile.size,tile.size,tile.size))return;
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const geometry=terrainOverlayGeometry(tile,positions,indices);
- const material=new T.MeshLambertMaterial({map,alphaTest:.05,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ const material=new T.MeshLambertNodeMaterial({map,alphaTest:.05,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
  textureRoad(material,tile);
  const mesh=new T.Mesh(geometry,material);
  mesh.renderOrder=3;mesh.receiveShadow=true;group.add(mesh);

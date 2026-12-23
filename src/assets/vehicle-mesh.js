@@ -1,5 +1,6 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
-const satin=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:16,specular:0x141414});
+const satin=tinted(new T.MeshPhongNodeMaterial({side:T.DoubleSide,shininess:16,specular:0x141414}));
 const vec=a=>new T.Vector3(...a);
 const cube=new T.BoxGeometry(),cylinder=new T.CylinderGeometry(1,1,1,32);
 

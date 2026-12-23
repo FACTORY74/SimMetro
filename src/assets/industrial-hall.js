@@ -1,3 +1,4 @@
+import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {rng} from '../world/world.js';
 
@@ -35,7 +36,7 @@ export function hallMaterial(kind){
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
  map.repeat.set(...({brick:[.55,.8],metal:[.45,1],roof:[.56,.16],felt:[.21,.21]})[kind]);
- const material=new T.MeshLambertMaterial({map,vertexColors:true,bumpMap:map,bumpScale:kind==='brick'?.006:.018});
+ const material=tinted(new T.MeshLambertNodeMaterial({map,bumpMap:map,bumpScale:kind==='brick'?.006:.018}));
  materials.set(kind,material);return material;
 }
 

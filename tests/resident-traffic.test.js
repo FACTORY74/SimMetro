@@ -4,6 +4,40 @@ import {initialTownWorld} from '../src/world/starter-town.js';
 import {generateTown} from '../src/world/town-generator.js';
 import {createTrafficSimulation,trafficJourneyTrace} from '../src/world/traffic.js';
 import {rectanglesOverlap} from '../src/world/driving.js';
+import {parkingBays} from '../src/world/parking.js';
+import {createResidentJourneyPlanner,trafficTurnChoices} from '../src/world/traffic-journeys.js';
+
+test('resident routes take a loop rather than reversing at a junction',()=>{
+ const points={a:{x:-60,z:0},j:{x:0,z:0},b:{x:60,z:0},c:{x:30,z:60}};
+ const way=(id,nodes)=>({id,roadType:'residential',nodes,segments:[{kind:'line'}]});
+ const sim=createTrafficSimulation(points,[way('approach',['a','j']),way('east',['j','b']),way('north',['b','c']),way('west',['c','j'])],{count:0});
+ const edge=(from,to)=>sim.graph.edges.find(e=>e.from===from&&e.to===to);
+ const planner=createResidentJourneyPlanner(sim.graph,[],{households:[],workplaces:[],residents:[]});
+ planner.places.set('start',{anchors:[{edge:edge('a','j'),along:20,distance:0}]});
+ planner.places.set('end',{anchors:[{edge:edge('j','a'),along:20,distance:0}]});
+ const trip=planner.trip('start','end');
+ assert.ok(trip);
+ assert.ok(trip.edges.length>=5);
+ for(let i=1;i<trip.edges.length;i++){
+  assert.ok(trafficTurnChoices(sim.graph,trip.edges[i-1]).includes(trip.edges[i]));
+  assert.notEqual(trip.edges[i-1].from,trip.edges[i].to);
+ }
+});
+
+test('resident routes can return to an earlier point on the same lane via a loop',()=>{
+ const points={a:{x:0,z:0},b:{x:60,z:0},c:{x:60,z:60},d:{x:0,z:60}};
+ const way=(id,nodes)=>({id,roadType:'residential',nodes,segments:[{kind:'line'}]});
+ const sim=createTrafficSimulation(points,[way('ab',['a','b']),way('bc',['b','c']),way('cd',['c','d']),way('da',['d','a'])],{count:0});
+ const edge=sim.graph.edges.find(e=>e.from==='a'&&e.to==='b');
+ const planner=createResidentJourneyPlanner(sim.graph,[],{households:[],workplaces:[],residents:[]});
+ planner.places.set('start',{anchors:[{edge,along:40,distance:0}]});
+ planner.places.set('end',{anchors:[{edge,along:20,distance:0}]});
+ const trip=planner.trip('start','end');
+ assert.ok(trip);
+ assert.equal(trip.edges[0],edge);
+ assert.equal(trip.edges.at(-1),edge);
+ for(let i=1;i<trip.edges.length;i++)assert.notEqual(trip.edges[i-1].from,trip.edges[i].to);
+});
 
 test('resident cars travel between their homes, workplaces and shops and return home',()=>{
  const world=initialTownWorld(),town=generateTown(world.records);
@@ -153,6 +187,70 @@ test('cars drive between reserved bays and wait for an occupied destination',()=
  assert.ok(waited&&entered);
  assert.equal(arrivals.size,2);
  assert.equal(returns.size,2);
+});
+
+test('existing parked cars and visitors use bays beside short connected roads',()=>{
+ const points={a:{x:-100,z:0},j:{x:0,z:0},k:{x:10,z:0},l:{x:20,z:0},b:{x:100,z:0}};
+ const ways=[{id:'road',roadType:'residential',nodes:['a','j','k','l','b'],segments:Array.from({length:4},()=>({kind:'line'}))}];
+ const records=[{id:'home',kind:'house',x:70,z:10,yaw:0,seed:1}],town=generateTown(records);
+ const lot={id:'lot',kind:'patch-parking',points:[{x:10,z:-3},{x:0,z:-3},{x:0,z:-8},{x:10,z:-8}]};
+ const bay=parkingBays(lot)[0],source={id:'parked-car',kind:'hatchback',x:bay.x,z:bay.z,yaw:bay.yaw,seed:42};
+ const sim=createTrafficSimulation(points,ways,{count:0,residentTown:{records,town},parkingVisits:{features:[lot],records:[source]}});
+ const original=sim.vehicles.find(car=>car.sourceId===source.id),visitor=sim.vehicles.find(car=>!car.sourceId);
+ assert.ok(original&&visitor);
+ assert.equal(original.seed,source.seed);
+ assert.ok(original.parked&&original.visibleParked);
+ assert.ok(original.edge.length<20,'the bay uses the adjacent short road');
+ const departed=new Set(),arrived=new Set();
+ let visitorParkedTime=0;
+ for(let i=0;i<1800;i++){
+  const before=sim.vehicles.map(car=>({x:car.x,z:car.z,visible:!car.parked||car.visibleParked}));
+  sim.update(.1);
+  for(const [index,car] of sim.vehicles.entries()){
+   if(car.phase==='departing')departed.add(car.id);
+   if(car.parked&&car.place===lot.id&&departed.size)arrived.add(car.id);
+   if(before[index].visible&&(!car.parked||car.visibleParked))
+    assert.ok(Math.hypot(car.x-before[index].x,car.z-before[index].z)<1.1,'visible movement is continuous');
+  }
+  const parked=sim.vehicles.filter(car=>car.parked&&car.visibleParked);
+  assert.equal(new Set(parked.map(car=>car.spot.id)).size,parked.length,'bays cannot be shared');
+  if(visitor.parked&&visitor.visibleParked)visitorParkedTime+=.1;
+  const visible=sim.vehicles.filter(car=>!car.parked||car.visibleParked);
+  if(visible.length===2)assert.ok(!rectanglesOverlap({...visible[0],w:2.1,d:4.4},{...visible[1],w:2.1,d:4.4}),'cars remain separated');
+ }
+ assert.ok(departed.has(original.id),'the original car leaves');
+ assert.ok(arrived.has(original.id),'the original car returns');
+ assert.ok(arrived.has(visitor.id),'another car parks');
+ assert.ok(visitorParkedTime>=8,'the visitor stays parked for a time');
+});
+
+test('a visitor reaches a bay at the end of a short road instead of driving past it',()=>{
+ const points={a:{x:-100,z:0},j:{x:0,z:0},k:{x:10,z:0},l:{x:20,z:0},b:{x:100,z:0}};
+ const ways=[{id:'road',roadType:'residential',nodes:['a','j','k','l','b'],segments:Array.from({length:4},()=>({kind:'line'}))}];
+ const records=[{id:'home',kind:'house',x:70,z:10,yaw:0,seed:1}],town=generateTown(records);
+ const lot={id:'lot',kind:'patch-parking',points:[{x:2.5,z:-3},{x:0,z:-3},{x:0,z:-8},{x:2.5,z:-8}]};
+ const sim=createTrafficSimulation(points,ways,{count:0,residentTown:{records,town},parkingVisits:{features:[lot],records:[]}});
+ const visitor=sim.vehicles[0];
+ assert.ok(visitor);
+ for(let i=0;i<2000&&!(visitor.parked&&visitor.place===lot.id);i++)sim.update(.1);
+ assert.ok(visitor.parked&&visitor.place===lot.id,'the visitor parks in the bay');
+});
+
+test('a visitor does not set off for a bay with an obstructed parking manoeuvre',()=>{
+ const points={a:{x:-100,z:0},j:{x:0,z:0},k:{x:10,z:0},l:{x:20,z:0},b:{x:100,z:0}};
+ const ways=[{id:'road',roadType:'residential',nodes:['a','j','k','l','b'],segments:Array.from({length:4},()=>({kind:'line'}))}];
+ const records=[{id:'home',kind:'house',x:70,z:10,yaw:0,seed:1}],town=generateTown(records);
+ const lot={id:'lot',kind:'patch-parking',points:[{x:10,z:-3},{x:0,z:-3},{x:0,z:-8},{x:10,z:-8}]};
+ const create=()=>createTrafficSimulation(points,ways,{count:0,residentTown:{records,town},parkingVisits:{features:[lot],records:[]}});
+ const clear=create(),first=clear.vehicles[0];
+ first.parkedTime=0;clear.update(.1);
+ assert.ok(first.journey);
+ const bay=first.journey.destination.spot.id,path=first.journey.arrival;
+ const obstruction=path.segments[Math.floor(path.segments.length/2)].a;
+ const blocked=create(),visitor=blocked.vehicles[0];
+ blocked.vehicles.push({id:'obstruction',edge:visitor.edge,along:visitor.along,parked:true,visibleParked:true,parkedTime:Infinity,...obstruction});
+ visitor.parkedTime=0;blocked.update(.1);
+ assert.notEqual(visitor.journey?.destination.spot.id,bay);
 });
 
 test('a busy starter town keeps parking manoeuvres clear and journeys moving',()=>{

@@ -40,6 +40,7 @@
   <label>Weather <select id="weather"><option value="auto">Automatic</option><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option></select></label>
   <label><input id="auto-time" type="checkbox" checked> Automatic day/night</label>
   <label><input id="tile-lines" type="checkbox"> Show terrain tile lines</label>
+  <label><input id="show-internal-data" type="checkbox" autocomplete="off"> Show Internal Data</label>
   <label>Time <input id="time" type="range" min="0" max="23.9" step="0.1" value="10"></label>
   <div id="environment-status"></div>
  </details>
@@ -271,7 +272,14 @@
  </div>
 </div>
 <div id="loading"><div><small>FACTORY74</small><h1>SIMMETRO</h1><div id="world-choice"><p>Choose a world</p><button type="button" data-landscape="alderney">Alderney</button> <button type="button" data-landscape="starter-town">Starter town · view-only prototype</button></div><p id="status" hidden>Loading renderer…</p><progress id="progress" max="4" value="0" hidden></progress><p class="muted"></p></div></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+ "three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
+ "three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+}}
+</script>
 <script type="module">
 for(const button of document.querySelectorAll('#world-choice button'))button.addEventListener('click',()=>{
  document.body.dataset.landscape=button.dataset.landscape;

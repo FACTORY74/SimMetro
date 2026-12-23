@@ -1,4 +1,5 @@
 import {hatchback} from './hatchback.js';
+import {positionLocal,normalView,positionViewDirection,materialOpacity,smoothstep} from 'three/tsl';
 import {f40} from './f40.js';
 import * as T from 'three';import {rng} from '../world/world.js';
 import {plannedCommercial} from './commercial.js';
@@ -36,14 +37,12 @@ const wheelArch=new T.TorusGeometry(.4,.055,6,12,Math.PI);
 const steeringRing=new T.TorusGeometry(.14,.02,6,20);
 const drivingGlass=new T.MeshPhongMaterial({color:0xb6d5de,transparent:true,opacity:.12,depthWrite:false,shininess:80});
 const lampHead=new T.MeshLambertMaterial({color:0xb8b8a8,emissive:0xffd78a,emissiveIntensity:0}),beamGeometry=new T.CylinderGeometry(.03,3.8,3.85,20,1,true);
-const beamMaterial=new T.ShaderMaterial({
- uniforms:{brightness:{value:0}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
- vertexShader:`varying vec3 vNormal; varying vec3 vView; varying float vHeight;
-  void main(){vec4 viewPosition=modelViewMatrix*vec4(position,1.0);vNormal=normalize(normalMatrix*normal);vView=-viewPosition.xyz;vHeight=(position.y+1.925)/3.85;gl_Position=projectionMatrix*viewPosition;}`,
- fragmentShader:`uniform float brightness; varying vec3 vNormal; varying vec3 vView; varying float vHeight;
-  void main(){float edge=pow(abs(dot(normalize(vNormal),normalize(vView))),0.7);float fade=smoothstep(0.0,0.18,vHeight);gl_FragColor=vec4(1.0,0.75,0.4,brightness*0.055*edge*fade);}`
+const beamMaterial=new T.MeshBasicNodeMaterial({
+ color:0xffdfa6,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending
 });
-export function setStreetlightBrightness(value){lampHead.emissiveIntensity=value*1.5;beamMaterial.uniforms.brightness.value=value;}
+const beamEdge=normalView.dot(positionViewDirection).abs().pow(.7);
+beamMaterial.opacityNode=materialOpacity.mul(beamEdge).mul(smoothstep(-1.925,-1.232,positionLocal.y));
+export function setStreetlightBrightness(value){lampHead.emissiveIntensity=value*1.5;beamMaterial.opacity=.055*value;}
 const vehiclePaint=[0x487e92,0xb55242,0xddd1af,0x536157,0x263e50,0xc3c5bf,0x9b784b];
 function legacyVehicle(kind,seed){
  let r=rng(seed),g=new T.Group(),paint=vehiclePaint[Math.floor(r()*vehiclePaint.length)],glass=0x304b56,trim=0x303638,chrome=0xb3b6b1;

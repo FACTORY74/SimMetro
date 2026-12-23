@@ -1,5 +1,8 @@
-export function buildingInteriorState(distance,width,depth,previous,dt,ready=true){
- const edge=distance-Math.hypot(width,depth)/2;
+export function buildingInteriorState(distance,width,depth,previous,dt,ready=true,aboveRoof=0){
+ const horizontal=Math.max(0,distance-Math.hypot(width,depth)/2);
+ // A roof hides most of the room from overhead. In flight use a shorter
+ // vertical range: directly above the roof, preload at 11 m and reveal at 9 m.
+ const edge=aboveRoof>0?Math.hypot(horizontal,aboveRoof*4):horizontal;
  const target=ready&&(edge<36||previous>0&&edge<44)?1:0;
  const step=dt/.6,visibility=previous<target?Math.min(target,previous+step):Math.max(target,previous-step);
  return {load:edge<44,retain:edge<52||visibility>0,visibility};

@@ -69,6 +69,9 @@ export function interiorWallFinish(surface,plan,wall,bottom,top,colour){
  }
 }
 
+// All closed panes have identical shading. Only rooms that are fading
+// or visible need their own material; keep the rest in a single GPU batch.
+const closedGlass=new T.MeshPhongMaterial({shininess:90,specular:0});
 export function glazing(group){
  const panes=[],material=new T.MeshPhongMaterial({color:0xc9e2e8,shininess:90,specular:0xffffff});
  (group.userData.owned??=[]).push(material);
@@ -83,8 +86,12 @@ export function glazing(group){
     mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,colour.setHex(p.colour));
    }
    mesh.userData.noShadow=true;group.add(mesh);fade=createGlazingFade(mesh,.09);
+   mesh.material=closedGlass;
   },
-  setInteriorVisible(visibility){fade(visibility);}
+  setInteriorVisible(visibility){
+   mesh.material=visibility>0?material:closedGlass;
+   if(visibility>0)fade(visibility);
+  }
  };
 }
 

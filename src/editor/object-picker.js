@@ -12,17 +12,22 @@ function groupThumbnail(layout){
  return group;
 }
 
-export function createObjectPicker({$,place,cancel}){
+export function createObjectPicker({$,renderer:worldRenderer,place,cancel}){
  const picker=$('object-picker'),categories=$('object-categories'),carousel=$('object-carousel'),asset=$('kind');
  const groups=[...asset.querySelectorAll('optgroup')],cards=new Map(),tabs=[];
  const thumbnails=new Map();
- let category=0,pending=false,renderer;
- function thumbnail(value){
+ let category=0,pending=false,previews;
+ // A small independent canvas avoids resizing the world and its depth
+ // buffers for every card. Reuse the device, not the world's scene batches.
+ function previewRenderer(){
+  const device=worldRenderer.backend.device;
+  const renderer=new T.WebGPURenderer({device,forceWebGL:!device,alpha:true,antialias:true});
+  renderer.setSize(160,96);
+  return renderer.init().then(()=>renderer);
+ }
+ function thumbnail(renderer,value){
   if(thumbnails.has(value))return thumbnails.get(value);
-  if(!renderer){
-   renderer=new T.WebGLRenderer({alpha:true,antialias:true});
-   renderer.setSize(160,96);renderer.setPixelRatio(1);
-  }
+
   const [kind,layout]=value.split(':'),group=kind==='group'?groupThumbnail(layout):generate(kind,1,layout).group;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,160/96,.01,1000);
   scene.add(new T.HemisphereLight(0xffffff,0x82978c,2));
@@ -37,8 +42,10 @@ export function createObjectPicker({$,place,cancel}){
    const image=renderer.domElement.toDataURL();
    thumbnails.set(value,image);return image;
   }finally{
-   group.traverse(object=>{for(const resource of object.userData.owned??[])resource.dispose();});
-   renderer.renderLists.dispose();
+   group.traverse(object=>{
+    for(const resource of object.userData.owned??[])resource.dispose();
+    if(object.isInstancedMesh)object.dispose();
+   });
   }
  }
  function sync(){
@@ -49,11 +56,15 @@ export function createObjectPicker({$,place,cancel}){
   for(let i=0;i<tabs.length;i++)tabs[i].setAttribute('aria-pressed',String(i===index));
   carousel.replaceChildren();cards.clear();
   carousel.setAttribute('aria-label',groups[index].label+' objects');
+  previews??=previewRenderer();
   for(const option of groups[index].querySelectorAll('option')){
    const button=document.createElement('button'),image=document.createElement('img'),label=document.createElement('span');
    button.type='button';button.dataset.asset=option.value;button.title=option.text;
    image.alt='';image.width=160;image.height=96;image.draggable=false;
-   image.src=thumbnail(option.value);label.textContent=option.text;
+   label.textContent=option.text;
+   previews.then(renderer=>{
+    if(button.isConnected)image.src=thumbnail(renderer,option.value);
+   }).catch(error=>console.warn('Preview unavailable',option.value,error));
    button.append(image,label);
    button.onclick=()=>{
     asset.value=option.value;asset.dispatchEvent(new Event('change'));
