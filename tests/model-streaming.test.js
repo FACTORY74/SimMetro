@@ -26,9 +26,15 @@ test('a flight frame only requests models, and idle time goes to the nearest fir
  queue.finish();
  assert.deepEqual(built,[]);
  idle();
- assert.deepEqual(built,['near','middle']);
+ assert.deepEqual(built,['near']);
  queue.begin();
  assert.equal(request('near',12).id,'near');
+ assert.equal(request('middle',80),null);
+ assert.equal(request('distant',90),null);
+ queue.finish();
+ idle();
+ assert.deepEqual(built,['near','middle']);
+ queue.begin();
  assert.equal(request('middle',80).id,'middle');
  assert.equal(request('distant',90),null);
  queue.finish();
@@ -50,10 +56,10 @@ test('unneeded work is cancelled and an unmounted result is released once',()=>{
 test('turning before an idle callback reprioritises pending work without starving it',()=>{
  const {queue,request,idle,built}=fixture();
  queue.begin();request('a',1);request('b',2);queue.finish();
- idle(0,40);
+ idle(0,125);
  assert.deepEqual(built,[]);
  queue.begin();request('a',20);request('b',1);queue.finish();
- idle(0,42);
+ idle(0,126);
  assert.deepEqual(built,['b']);
  queue.begin();queue.finish();
  assert.equal(queue.pending,0);
@@ -63,6 +69,8 @@ test('only completed models mount and cancelled preparation cannot replace a new
  const pending=[];
  const {queue,request,idle,released}=fixture(()=>new Promise(resolve=>pending.push(resolve)));
  queue.begin();request('boat',0);request('car',1);queue.finish();
+ idle();
+ queue.begin();assert.equal(request('boat',0),null);assert.equal(request('car',1),null);queue.finish();
  idle();
  queue.begin();assert.equal(request('car',1),null);queue.finish();
  assert.deepEqual(released,[]);

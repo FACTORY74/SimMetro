@@ -1,0 +1,33 @@
+{
+  "records": [
+    {
+      "id": "user-1798372178859-18",
+      "kind": "interior-plant-table",
+      "x": -511.5437606499354,
+      "z": -1093.4142712383155,
+      "supportId": "osm-building-318796519",
+      "floorLevel": 0,
+      "interiorElevation": 0.4559999859929085,
+      "yaw": 0,
+      "seed": 19,
+      "potSeed": 18,
+      "potColour": "#b76241",
+      "tileKey": "-8,-18"
+    },
+    {
+      "id": "user-1798372183714-19",
+      "kind": "interior-plant-floor",
+      "x": -510.3379723766115,
+      "z": -1089.244634332419,
+      "supportId": "osm-building-318796519",
+      "floorLevel": 0,
+      "interiorElevation": 0,
+      "yaw": 0,
+      "seed": 20,
+      "potSeed": 19,
+      "potColour": "#b76241",
+      "tileKey": "-8,-18"
+    }
+  ],
+  "features": []
+}

@@ -1,4 +1,4 @@
-import {createTrafficSimulation,trafficJourneyTrace} from '../world/traffic.js';
+import {createTrafficSimulation,trafficJourneyTrace,trafficDebugTrace} from '../world/traffic.js';
 import {wrappedAngle} from '../world/driving.js';
 
 const step=1/30;
@@ -36,7 +36,7 @@ export function trafficFrames(simulation,count){
 
 export function createTrafficStream(points,ways,options,spawn=()=>new Worker(
  new URL('./traffic-worker.js',import.meta.url),{type:'module'})){
- let worker,local,timer,pending=false,elapsed=0,vehicles=[],ready=false,selected=null,route=null;
+ let worker,local,timer,pending=false,elapsed=0,vehicles=[],ready=false,selected=null,route=null,debug=null;
  const frames=[];
  function stop(){
   clearTimeout(timer);
@@ -65,7 +65,7 @@ export function createTrafficStream(points,ways,options,spawn=()=>new Worker(
    clearTimeout(timer);
    pending=false;
    if(data.fleet){vehicles=data.fleet;ready=true;}
-   if(data.routeId===selected)route=data.route;
+   if(data.routeId===selected){route=data.route;if('debug' in data)debug=data.debug;}
    frames.push(...data.frames);
   };
   request({points,ways,options,count:4});
@@ -76,7 +76,8 @@ export function createTrafficStream(points,ways,options,spawn=()=>new Worker(
   get ready(){return ready;},
   get threaded(){return !!worker;},
   get route(){return local?trafficJourneyTrace(vehicles.find(vehicle=>vehicle.id===selected)):route;},
-  select(id){if(id!==selected){selected=id;route=null;}},
+  get debug(){return local?trafficDebugTrace(local,vehicles.find(vehicle=>vehicle.id===selected)):debug;},
+  select(id){if(id!==selected){selected=id;route=null;debug=null;}},
   dispose:stop,
   update(dt){
    if(local)return local.update(dt);

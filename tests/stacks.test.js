@@ -5,6 +5,7 @@ import {validObjectRecords,addWorldObject} from '../src/world/objects.js';
 import {initialIslandWorld,islandFile,validIslandWorld} from '../src/world/alderney-world.js';
 import {splitObjectChunks,objectChunksNear,objectChunkKey} from '../src/world/object-chunks.js';
 import {buildHallPlan} from '../src/world/hall-plans.js';
+import {captureInteriorItem,interiorItems} from '../src/world/interior-items.js';
 
 test('a floor supports a full stack across chunk boundaries, reloads and rotations',()=>{
  const hall={id:'hall',kind:'industrial-hall',hall:{width:18,length:22,floors:3},x:-1,z:8,yaw:0,seed:5};
@@ -33,6 +34,35 @@ test('floor attachments require an actual room slab at the selected level',()=>{
  assert.ok(validStacks([{...hall,kind:'house',housePlan:'terrace',hall:undefined},{...item,x:2}]));
  assert.ok(validStacks([{...hall,kind:'warehouse',hall:undefined},{...item,floorLevel:0}]));
  assert.equal(validStacks([{...hall,kind:'crate',hall:undefined},item]),false);
+});
+
+test('a forklift can be saved on an industrial floor but not stacked on objects or in houses',()=>{
+ const hall={id:'h',kind:'industrial-hall',hall:{width:18,length:22,floors:2},x:0,z:0,yaw:0,seed:5};
+ const forklift={id:'forklift',kind:'forklift',x:0,z:0,yaw:0,seed:1,supportId:'h',floorLevel:1};
+ assert.ok(validStacks([hall,forklift]));
+ assert.equal(validStacks([{...hall,kind:'house',hall:undefined},forklift]),false);
+ assert.equal(validStacks([{...hall,kind:'pallet',hall:undefined},{...forklift,floorLevel:undefined}]),false);
+ assert.equal(validStacks([hall,forklift,{id:'load',kind:'pallet',supportId:'forklift'}]),false);
+ const world=islandFile({...initialIslandWorld(),records:[hall,forklift]});
+ assert.ok(validIslandWorld(JSON.parse(JSON.stringify(world))));
+});
+
+test('captured interior furniture stays on its floor and follows its building through a save',()=>{
+ const house={id:'h',kind:'house',housePlan:'family',x:10,z:20,yaw:0,seed:1};
+ const captured=captureInteriorItem([[2,3.8,1,1,.8,2,0x123456],[2,4.35,1,1,.3,2,0xffffff]],1,3);
+ const item={id:'bed',kind:'interior-custom',x:house.x+captured.x,z:house.z+captured.z,yaw:0,seed:0,
+  supportId:house.id,floorLevel:captured.level,interiorPieces:captured.interiorPieces,interiorElevation:captured.interiorElevation};
+ assert.ok(Math.abs(captured.interiorElevation-.4)<1e-9);
+ assert.ok(validStacks([house,item]));
+ assert.ok(validObjectRecords([house,item]));
+ const moved={...house,x:20,z:30,yaw:Math.PI/2};
+ carryStack([item],house,moved);
+ const world=islandFile({...initialIslandWorld(),records:[moved,item]});
+ const saved=JSON.parse(JSON.stringify(world));
+ assert.ok(validIslandWorld(saved));
+ assert.deepEqual([item.x,item.z,item.yaw],[21,28,Math.PI/2]);
+ assert.deepEqual(saved.records[1].interiorPieces,item.interiorPieces);
+ for(const kind of Object.keys(interiorItems))assert.ok(stackable(kind),kind);
 });
 
 test('moving and rotating a support carries every level in support order, independent of save order',()=>{

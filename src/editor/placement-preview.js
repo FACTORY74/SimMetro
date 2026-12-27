@@ -22,6 +22,10 @@ export function createPlacementPreview({scene,build,position,dispose,height,orig
    clear();signature=key;
    for(const record of records){
     const e=build(record);
+    if(record.kind==='greenhouse'){
+     e.group.add(e.interior());
+     e.setInteriorVisible(1);
+    }
     const copies=new Map();
     function ghost(original){
      if(copies.has(original))return copies.get(original);

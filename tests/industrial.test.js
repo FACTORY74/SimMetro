@@ -4,8 +4,28 @@ import {containerColliders,industrialItems,industrialSpec,containerSizes,contain
 import {validObjectRecords,addWorldObject} from '../src/world/objects.js';
 import {grassExclusionArea} from '../src/world/features.js';
 import {initialIslandWorld,validIslandWorld,islandFile} from '../src/world/alderney-world.js';
+import {skipJunk} from '../src/assets/skip-junk.js';
 
 const record=kind=>({kind,id:'item-'+kind,x:10,z:25,yaw:Math.PI/2,seed:12});
+
+test('skip seeds select empty or junk-filled independently of paint',()=>{
+ const spec=(seed,skipColourSeed=0)=>industrialSpec({...record('skip'),seed,skipColourSeed});
+ assert.deepEqual([0,1,2,3,-1,-2].map(seed=>spec(seed).filled),[false,true,false,true,true,false]);
+ assert.equal(spec(1).paint,spec(2).paint);
+ assert.notEqual(spec(1,0).paint,spec(1,1).paint);
+ assert.equal(spec(1,0).paint,spec(1,7).paint);
+ const junk=seed=>{
+  const boxes=[];
+  skipJunk({box:(...box)=>boxes.push(box),local:(...args)=>{boxes.push(args.slice(0,6));args[6]();}},seed);
+  return boxes;
+ };
+ assert.ok(junk(1).length>0);
+ assert.deepEqual(junk(1),junk(1));
+ assert.notDeepEqual(junk(1),junk(3));
+ const saved=JSON.parse(JSON.stringify(islandFile({...initialIslandWorld(),records:[{...record('skip'),skipColourSeed:-3}]})));
+ assert.ok(validIslandWorld(saved));
+ assert.equal(saved.records[0].skipColourSeed,-3);
+});
 
 test('industrial objects round trip through the world with rotated grass footprints',()=>{
  const world=initialIslandWorld();

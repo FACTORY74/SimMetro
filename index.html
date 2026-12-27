@@ -8,6 +8,8 @@
 <div id="viewport"></div>
 <div id="hud">
  <b>SIMMETRO</b><small> / ALDERNEY</small><div id="stats"></div>
+ <div id="position-save-status" role="status" aria-live="polite"></div>
+ <div id="view-status" role="status" aria-live="polite"></div>
  <div id="local-save" hidden>
   <div id="local-save-status" role="status" aria-live="polite"></div>
   <button id="retry-local-save" hidden>Retry saving</button>
@@ -19,6 +21,7 @@
  <div id="drive-status" role="status" hidden></div>
  <button id="container-action" hidden>Open container [E]</button>
  <div id="container-status" role="status" hidden></div>
+ <button id="traffic-debug-hold" aria-pressed="false" hidden>Hold car</button>
  <div id="tour" hidden>
   <div><select id="viewpoint" aria-label="Viewpoint"></select> <button id="visit">Visit</button></div>
   <a id="road-name" target="_blank" rel="noopener" hidden></a>
@@ -43,8 +46,15 @@
   <label><input id="show-internal-data" type="checkbox" autocomplete="off"> Show Internal Data</label>
   <label>Time <input id="time" type="range" min="0" max="23.9" step="0.1" value="10"></label>
   <div id="environment-status"></div>
+  <div id="environment-save-status" role="status" aria-live="polite"></div>
  </details>
 </div>
+<button id="inspect-object" type="button" aria-pressed="false" hidden>Inspect object</button>
+<dialog id="inspector" aria-labelledby="inspector-title">
+ <div class="inspector-heading"><h2 id="inspector-title">Object details</h2><button id="inspector-close" type="button" aria-label="Close object details">Close</button></div>
+ <p id="inspector-status" role="status"></p>
+ <pre id="inspector-data"></pre>
+</dialog>
 <canvas id="minimap" width="512" height="512" aria-label="Minimap, north at the top. The arrow shows your position and viewing direction. Use Page Up and Page Down to zoom." hidden></canvas>
 <div id="wind-indicator" role="img" hidden>
  <span id="wind-speed"></span>
@@ -75,6 +85,7 @@
    <div id="feature-status"></div>
    <label><span id="feature-list-label">Features</span> <select id="feature-list"></select></label>
    <div id="feature-edit" hidden>
+    <label id="parking-building-row" hidden>Parking for <select id="parking-building"></select><span id="parking-building-current"></span></label>
     <label id="feature-segment-row">Segment <select id="feature-segment"></select></label>
     <label id="feature-shape-row">Shape <select id="feature-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
     <label>Point <select id="feature-point"></select></label>
@@ -89,6 +100,7 @@
   <div id="road-draw-status"></div>
   <div id="road-selection">No road selected</div>
   <label>Segment type <select id="road-type"><option value="residential">Residential</option><option value="distributor">Distributor</option><option value="unclassified">Unclassified road</option><option value="service">Service road</option><option value="track">Track</option><option value="pedestrian">Pedestrian way</option><option value="footway">Footway</option><option value="path">Path</option><option value="steps">Steps</option></select></label>
+  <label id="road-osm-row" hidden><input id="road-use-osm" type="checkbox"> Use original OSM settings</label>
   <label>Segment <select id="road-segment"></select></label>
   <label>Shape <select id="road-shape"><option value="line">Straight</option><option value="quadratic">Bézier curve</option></select></label>
   <label>Point <select id="road-point"></select></label>
@@ -158,9 +170,17 @@
   <p>Illustrative geometry, not surveyed harbour bathymetry. Berths, mooring and accessories are not yet implemented.</p>
  </div>
  <div id="object-edit">
- <p>Drag an object or default landscape tree to move it, or use arrow keys relative to the camera and [ / ] to rotate. Edit X/Z, yaw, seed or tree species and Apply changes, or use Delete selected to clear it.</p>
+ <p>Drag an object or default landscape tree to move it, or use arrow keys relative to the camera and [ / ] to rotate. Edit its name, X/Z, yaw, seed or tree species and Apply changes, or use Delete selected to clear it.</p>
  <label hidden>Asset <select id="kind">
-<optgroup label="Buildings"><option value="house">House</option><option value="office">Office building</option><option value="warehouse">Warehouse</option><option value="factory">Factory</option><option value="retail">Retail outlet</option><option value="cafe">Cafe</option></optgroup><optgroup label="People"><option value="person">Walking mannequin</option></optgroup><optgroup label="Street furniture"><option value="bench">Bench</option><option value="lamppost">Lamppost</option><option value="litter-bin">Litter bin</option><option value="postbox">Postbox</option><option value="road-sign">Road sign</option></optgroup><optgroup label="Gardens"><option value="tree">Tree (varied)</option><option value="tree:oak">Oak</option><option value="tree:willow">Weeping willow</option><option value="tree:conifer">Conifer</option><option value="tree:birch">Silver birch</option><option value="shrub">Shrub</option><option value="planter">Planter</option><option value="picnic-table">Picnic table</option></optgroup><optgroup label="Vehicles"><option value="cessna">Cessna 172</option><option value="a320">Airbus A320</option><option value="harbour12">Harbour 12 cruiser</option><option value="harbour18">Harbour 18 cruiser</option><option value="harbour24">Harbour 24 cruiser</option><option value="car">Car (varied)</option><option value="saloon">Saloon car</option><option value="hatchback">Hatchback</option><option value="sports-car">2-seat sports car</option><option value="f40">Ferrari F40</option><option value="van">Van</option><option value="4x4-truck">4x4 truck</option><option value="lorry">Lorry</option><option value="bicycle">Bicycle</option></optgroup><optgroup label="Commercial and industrial"><option value="crate">Crate</option><option value="dumpster">Dumpster</option><option value="pallet">Pallet</option><option value="barrel">Barrel</option></optgroup></select></label>
+<optgroup label="Buildings"><option value="house">House</option><option value="office">Office building</option><option value="warehouse">Warehouse</option><option value="factory">Factory</option><option value="retail">Retail outlet</option><option value="cafe">Cafe</option></optgroup><optgroup label="People"><option value="person">Walking mannequin</option></optgroup><optgroup label="Street furniture"><option value="bench">Bench</option><option value="lamppost">Lamppost</option><option value="litter-bin">Litter bin</option><option value="postbox">Postbox</option><option value="road-sign">Road sign</option></optgroup><optgroup label="Gardens"><option value="tree">Tree (varied)</option><option value="tree:oak">Oak</option><option value="tree:willow">Weeping willow</option><option value="tree:conifer">Conifer</option><option value="tree:birch">Silver birch</option><option value="shrub">Shrub</option><option value="planter">Planter</option><option value="picnic-table">Picnic table</option><option value="gazebo">Gazebo</option><option value="pergola">Pergola</option></optgroup><optgroup label="Vehicles"><option value="cessna">Cessna 172</option><option value="a320">Airbus A320</option><option value="harbour12">Harbour 12 cruiser</option><option value="harbour18">Harbour 18 cruiser</option><option value="harbour24">Harbour 24 cruiser</option><option value="car">Car (varied)</option><option value="saloon">Saloon car</option><option value="hatchback">Hatchback</option><option value="sports-car">2-seat sports car</option><option value="f40">Ferrari F40</option><option value="forklift">Forklift truck</option><option value="light-truck">Light truck</option><option value="van">Van</option><option value="4x4-truck">4x4 truck</option><option value="lorry">Lorry</option><option value="bicycle">Bicycle</option></optgroup><optgroup label="Commercial and industrial"><option value="crate">Crate</option><option value="dumpster">Dumpster</option><option value="pallet">Pallet</option><option value="barrel">Barrel</option></optgroup></select></label>
+ <fieldset id="greenhouse-options" hidden>
+  <legend>Greenhouse</legend>
+  <label>Width (m) <input id="greenhouse-width" type="number" min="2" max="48" step="any" value="3"></label>
+  <label>Length (m) <input id="greenhouse-length" type="number" min="2" max="96" step="any" value="5"></label>
+  <label>Height (m) <input id="greenhouse-height" type="number" min="2.3" max="12" step="any" value="2.8"></label>
+  <button id="greenhouse-home">Garden size</button> <button id="greenhouse-commercial">Commercial size</button>
+  <p>Height is measured to the ridge. Choose a layout below or let Seed select the style and plants.</p>
+ </fieldset>
  <fieldset id="hall-options" hidden>
   <legend>Industrial building</legend>
   <label>Width (m) <input id="hall-width" type="number" min="8" max="64" step="any" value="18" required></label>
@@ -187,13 +207,24 @@
  <button id="place">Place at camera aim</button>
  <button id="place-on-map">Place on terrain</button><button id="cancel-placement" hidden>Cancel placement</button>
  <div id="place-status" role="status" aria-live="polite"></div><div id="selection">No selection</div><div id="object-tile"></div>
+ <button id="interior-copy" hidden>Copy interior item</button><button id="interior-restore" hidden>Restore original interior items</button>
+ <label>Name <input id="object-name" maxlength="80" placeholder="Optional"></label>
  <label>X <input id="px" type="number" step="1"></label><label>Z <input id="pz" type="number" step="1"></label>
+ <label id="interior-elevation-row" hidden>Height above floor (m) <input id="interior-elevation" type="number" step="0.05" min="-200" max="200"></label>
  <label id="tree-options" hidden>Species <select id="tree-species"><option value="">From seed</option></select></label>
  <div id="container-options" hidden>
   <label>Container size <select id="container-size"></select></label>
   <label>Colour <select id="container-colour"><option value="">From seed</option></select></label>
   <label>Doors open <input id="container-doors-open" type="checkbox"></label>
   <p>Apply changes to resize, repaint or open the container. In walking mode, approach its doors and press E or use Open / Close container.</p>
+ </div>
+ <div id="light-truck-options" hidden>
+  <label>Truck colour <input id="light-truck-colour" type="color" value="#e7e8e5"></label>
+  <p>Seed selects the rear body: <span id="light-truck-body"></span>. Apply changes to update an existing truck.</p>
+ </div>
+ <div id="skip-options" hidden>
+  <label>Skip colour seed <input id="skip-colour-seed" type="number" step="1" value="0"></label>
+  <p>Even seeds leave the skip empty; odd seeds fill it with junk. Colour seed changes only the skip paint. Apply changes to update an existing skip.</p>
  </div>
  <div id="stack-options" hidden>
   <p>Place or drag loose objects onto a supporting object to stack them. Matching containers, crates and pallets align automatically. Moving or rotating a support carries its cargo.</p>
@@ -211,6 +242,11 @@
   <div id="person-status" role="status" aria-live="polite"></div>
  </div>
  <label>Yaw ° <input id="yaw" type="number" step="15"></label><label>Seed <input id="seed" type="number" step="1"></label>
+ <div id="plant-options" hidden>
+  <label>Pot seed <input id="pot-seed" type="number" step="1" value="0"></label>
+  <label>Pot colour <input id="pot-colour" type="color" value="#b76241"></label>
+  <p>Seed changes the foliage. Pot seed changes the sides and profile.</p>
+ </div>
  <div id="seed-paint" hidden><span id="seed-swatch"></span> <span id="seed-colour"></span></div>
  <div id="house-options" hidden>
   <label>Layout <select id="house-plan"><option value="">From seed</option></select></label>

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {stepDriving,vehicleDistance,vehiclePoint,vehicleExit,vehicleSamples,rectanglesOverlap} from '../src/world/driving.js';
+import {stepDriving,vehicleDistance,vehiclePoint,vehicleExit,vehicleSamples,rectanglesOverlap,vehicleBuildingBlocked} from '../src/world/driving.js';
+import {buildHallPlan} from '../src/world/hall-plans.js';
 
 const state=()=>({x:0,z:0,yaw:0,speed:0,steering:0,wheelbase:2.9});
 function run(car,controls,seconds,hz=60,canMove=()=>true){
@@ -114,4 +115,52 @@ test('F40 steering tightens at low speed and limits lateral acceleration at spee
  const slow=run({...state(),kind:'f40',wheelbase:2.45},turn,1,20);
  assert.ok(fast.yaw>0&&fast.yaw<.18);
  assert.ok(slow.steering>fast.steering*20);
+});
+
+test('forklift has slow, rear-steered forward and reverse handling',()=>{
+ const create=()=>({...state(),kind:'forklift',wheelbase:1.52,frontAxleOffset:.48});
+ const straight=run(create(),{throttle:1,steer:0},4);
+ assert.equal(straight.speed,4);
+ const turn=run(create(),{throttle:1,steer:1},.5);
+ assert.ok(turn.yaw>0);
+ assert.ok(turn.x<0,'rear steering initially swings the back out');
+ const reverse=run(create(),{throttle:-1,steer:1},4);
+ assert.equal(reverse.speed,-3);
+ assert.ok(reverse.yaw<0);
+});
+
+test('light truck has distinct acceleration and brakes before reversing',()=>{
+ const truck={...state(),kind:'light-truck',wheelbase:3.81};
+ run(truck,{throttle:1,steer:0},2);
+ assert.ok(Math.abs(truck.speed-5.6)<1e-8);
+ run(truck,{throttle:1,steer:0},8);
+ assert.equal(truck.speed,18);
+ const before=truck.z;
+ run(truck,{throttle:-1,steer:0},1);
+ assert.ok(Math.abs(truck.speed-10)<1e-8&&truck.z>before);
+ run(truck,{throttle:-1,steer:0},4);
+ assert.equal(truck.speed,-3.5);
+});
+
+test('forklift collision uses industrial walls, furniture and the actual doorway',()=>{
+ const plan=buildHallPlan(4,'steel',{width:18,length:28,floors:1});
+ plan.furniture=[{x:3,z:0,w:2,d:2,level:0}];
+ const building={r:{x:50,z:-20,yaw:Math.PI/2},plan},bounds={w:1.92,d:3.72};
+ const pose=(x,z)=>({...vehiclePoint(building.r,x,z),yaw:building.r.yaw});
+ assert.equal(vehicleBuildingBlocked(pose(0,0),bounds,building),false);
+ assert.equal(vehicleBuildingBlocked(pose(3,0),bounds,building),true);
+ assert.equal(vehicleBuildingBlocked(pose(0,14),bounds,building),false,'the entrance is open');
+ assert.equal(vehicleBuildingBlocked(pose(2,14),bounds,building),true,'the wall beside it remains solid');
+});
+
+test('a forklift can drive through the industrial hall entrance and reverse back out',()=>{
+ const plan=buildHallPlan(4,'steel',{width:18,length:28,floors:1});
+ plan.furniture=[];
+ const building={r:{x:0,z:0,yaw:0},plan},bounds={w:1.92,d:3.72};
+ const forklift={...state(),kind:'forklift',wheelbase:1.52,frontAxleOffset:.48,z:19,yaw:Math.PI};
+ const clear=next=>!vehicleBuildingBlocked(next,bounds,building);
+ run(forklift,{throttle:1,steer:0},3,60,clear);
+ assert.ok(forklift.z<12,'the forklift enters the building');
+ run(forklift,{throttle:-1,steer:0},4,60,clear);
+ assert.ok(forklift.z>16,'the forklift reverses back through the doorway');
 });

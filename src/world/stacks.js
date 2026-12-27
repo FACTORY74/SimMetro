@@ -1,6 +1,7 @@
 import {industrialItems,isIndustrial} from './industrial.js';
 import {buildCommercialPlan,isCommercialPlan} from './commercial-plans.js';
 import {buildHousePlan} from './house-plans.js';
+import {isInteriorItem} from './interior-items.js';
 
 // A floor is the root of a stack. Only the direct child needs the storey.
 // Derive the room from local coordinates so edits never leave a stale room ID.
@@ -16,7 +17,10 @@ export function clearSupport(r){
 
 const props=new Set(['pallet','bench','litter-bin','postbox','planter','picnic-table','bicycle','road-sign','lamppost']);
 export function stackable(kind){
- return props.has(kind)||isIndustrial(kind)&&!industrialItems[kind][3];
+ return props.has(kind)||kind==='interior-custom'||isInteriorItem(kind)||isIndustrial(kind)&&!industrialItems[kind][3];
+}
+export function floorPlaceable(kind,plan){
+ return stackable(kind)||kind==='forklift'&&!!plan?.industrial;
 }
 export function stackAbove(records,id){
  const children=new Map();
@@ -47,13 +51,14 @@ export function validStacks(records){
   if(r.supportId===undefined)continue;
   const path=new Set();
   while(r.supportId!==undefined&&!done.has(r.id)){
-   if(path.has(r.id)||!stackable(r.kind))return false;
+   if(path.has(r.id)||!stackable(r.kind)&&!(r.kind==='forklift'&&r.floorLevel!==undefined))return false;
    path.add(r.id);
    const child=r;
    r=byId.get(child.supportId);
    if(child.floorLevel!==undefined){
     if(!r||r.supportId!==undefined||!(r.kind==='house'||isCommercialPlan(r.kind)))return false;
-    if(!plans.has(r.id))plans.set(r.id,r.kind==='house'?buildHousePlan(r.seed,r.housePlan):buildCommercialPlan(r.kind,r.seed,r.commercialPlan,r.hall));
+    if(!plans.has(r.id))plans.set(r.id,r.kind==='house'?buildHousePlan(r.seed,r.housePlan):buildCommercialPlan(r.kind,r.seed,r.commercialPlan,r.greenhouse??r.hall));
+    if(!floorPlaceable(child.kind,plans.get(r.id)))return false;
     const dx=child.x-r.x,dz=child.z-r.z,c=Math.cos(r.yaw),s=Math.sin(r.yaw);
     if(!floorRoom(plans.get(r.id),child.floorLevel,c*dx-s*dz,s*dx+c*dz))return false;
     break;

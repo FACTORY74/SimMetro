@@ -118,16 +118,22 @@ test('Alderney saves, reloads and handles stale edits in its own project file',a
   assert.ok(usingDefault&&validIslandWorld(world));
   const id=world.ways[0].nodes[0];
   world.points[id].x+=4;
+  world.records.push({id:'named-house',kind:'house',name:'Harbour House',x:0,z:0,yaw:0,seed:1},
+   {id:'named-tree',kind:'tree',name:'Old oak',x:1,z:0,yaw:0,seed:2});
   assert.equal((await put(revision,world)).status,200);
   const saved=await get();
   assert.ok(!saved.usingDefault);
   assert.equal(saved.world.points[id].x,world.points[id].x);
+  assert.deepEqual(saved.world.records.map(record=>record.name),['Harbour House','Old oak']);
   assert.notEqual(saved.revision,revision);
   world.points[id].x+=3;
   assert.equal((await put(revision,world)).status,409);
   world.points[id].x=5000;
   assert.equal((await put(saved.revision,world)).status,400);
   assert.equal(JSON.parse(await readFile(file,'utf8')).points[id].x,saved.world.points[id].x);
+  delete saved.world.records[0].name;
+  assert.equal((await put(saved.revision,saved.world)).status,200);
+  assert.equal((await get()).world.records[0].name,undefined);
  }finally{
   await new Promise(resolve=>server.close(resolve));
   await rm(dir,{recursive:true,force:true});

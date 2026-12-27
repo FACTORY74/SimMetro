@@ -1,0 +1,30 @@
+{
+  "records": [
+    {
+      "id": "osm-building-577441373",
+      "kind": "house",
+      "x": -476.58820598354623,
+      "z": -908.6062112454214,
+      "yaw": 1.0335425988558233,
+      "seed": 577441373,
+      "housePlan": "terrace",
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798373697486-2",
+      "kind": "greenhouse",
+      "commercialPlan": "brick",
+      "x": -510.41091911571317,
+      "z": -952.4022503620049,
+      "yaw": 0.9170308955828422,
+      "seed": 3,
+      "greenhouse": {
+        "width": 3,
+        "length": 10,
+        "height": 2.8
+      },
+      "tileKey": "-8,-15"
+    }
+  ],
+  "features": []
+}

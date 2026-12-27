@@ -1,16 +1,21 @@
 import {treeSpecies,validRemovedTrees} from './trees.js';
 import {commercialPlans,isCommercialPlan} from './commercial-plans.js';
+import {greenhousePlans,validGreenhouse} from './greenhouse.js';
 import {hallPlans,validHall} from './hall-plans.js';
 import {housePlans} from './house-plans.js';
 import {validPerson} from './person.js';
-import {isIndustrial,validContainerOptions} from './industrial.js';
+import {isIndustrial,validContainerOptions,validSkipOptions} from './industrial.js';
 import {validStacks} from './stacks.js';
+import {validLightTruckOptions} from './light-truck.js';
+import {isInteriorItem,validInteriorOptions} from './interior-items.js';
 
 export function validObjectRecords(records,limit=1_000_000){
  if(!Array.isArray(records)||records.length>limit)return false;
  let ids=new Set();
  for(let record of records){
-  if(!record||typeof record.id!=='string'||ids.has(record.id)||!validContainerOptions(record)||!isCommercialPlan(record.kind)&&!isIndustrial(record.kind)&&!['person','house','tree','car','saloon','hatchback','sports-car','f40','4x4-truck','cessna','a320','harbour12','harbour18','harbour24','bench','lamppost','litter-bin','postbox','road-sign','shrub','planter','picnic-table','van','lorry','bicycle','pallet'].includes(record.kind)||
+  if(!record||typeof record.id!=='string'||ids.has(record.id)||!validContainerOptions(record)||!validSkipOptions(record)||!validLightTruckOptions(record)||!validInteriorOptions(record)||!isCommercialPlan(record.kind)&&!isIndustrial(record.kind)&&!isInteriorItem(record.kind)&&!['interior-custom','person','house','tree','car','saloon','hatchback','sports-car','f40','forklift','light-truck','4x4-truck','cessna','a320','harbour12','harbour18','harbour24','bench','lamppost','litter-bin','postbox','road-sign','shrub','planter','picnic-table','gazebo','pergola','van','lorry','bicycle','pallet'].includes(record.kind)||
+   record.name!==undefined&&(typeof record.name!=='string'||[...record.name].length>80)||
+   record.greenhouse!==undefined&&(record.kind!=='greenhouse'||!validGreenhouse(record.greenhouse))||
    record.hall!==undefined&&(record.kind!=='industrial-hall'||!validHall(record.hall))||
    ![record.x,record.z,record.yaw,record.seed].every(Number.isFinite)||Math.abs(record.x)>=1e12||Math.abs(record.z)>=1e12||
    record.supportId!==undefined&&(typeof record.supportId!=='string'||record.supportId===record.id)||
@@ -19,15 +24,18 @@ export function validObjectRecords(records,limit=1_000_000){
    record.treeStyle!==undefined&&(record.kind!=='tree'||record.treeStyle!=='landscape')||
    record.housePlan!==undefined&&(record.kind!=='house'||!housePlans.some(p=>p.id===record.housePlan))||
    record.person!==undefined&&(record.kind!=='person'||!validPerson(record.person))||
-   record.commercialPlan!==undefined&&!(record.kind==='industrial-hall'?hallPlans:commercialPlans).some(p=>p.kind===record.kind&&p.id===record.commercialPlan))return false;
+   record.commercialPlan!==undefined&&!(record.kind==='industrial-hall'?hallPlans:record.kind==='greenhouse'?greenhousePlans:commercialPlans).some(p=>p.kind===record.kind&&p.id===record.commercialPlan))return false;
   ids.add(record.id);
  }
  return true;
 }
 
-export function addWorldObject(records,record){
- if(!validObjectRecords([record])||records.length>=1_000_000||records.some(existing=>existing.id===record.id)||!validStacks([...records,record]))throw Error('Cannot add object: invalid object, support, or the one-million-object limit reached.');
- records.push(record);
+export function addWorldObject(records,record,...children){
+ const additions=[record,...children],ids=new Set(additions.map(item=>item.id));
+ if(!validObjectRecords(additions)||records.length+additions.length>1_000_000||
+  records.some(existing=>ids.has(existing.id))||!validStacks([...records,...additions]))
+  throw Error('Cannot add object: invalid object, support, or the one-million-object limit reached.');
+ records.push(...additions);
 }
 
 export function defaultTreeObject(tree){

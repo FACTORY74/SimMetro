@@ -25,7 +25,7 @@ export function grassExclusionArea(feature){
  let points;
  if(feature.kind==='house')points=houseFootprint(feature);
  else if(isCommercialPlan(feature.kind)){
-  const {w,d}=commercialSize(feature.kind,feature.seed,feature.commercialPlan,feature.hall);
+  const {w,d}=commercialSize(feature.kind,feature.seed,feature.commercialPlan,feature.greenhouse??feature.hall);
   points=buildingFootprint(feature,w,d);
  }else if(isIndustrial(feature.kind)||feature.kind==='pallet'){
   const {w,d}=feature.kind==='pallet'?{w:1.2,d:1}:industrialSpec(feature);
@@ -44,6 +44,7 @@ function intersects(a,b,c,d){
 export function validFeature(feature,limit=500){
  if(!feature||typeof feature.id!=='string'||
   !Array.isArray(feature.points)||feature.points.length>128)return false;
+ if(feature.buildingId!==undefined&&(feature.kind!=='patch-parking'||typeof feature.buildingId!=='string'||!feature.buildingId))return false;
  let points=feature.points;
  if(!points.every(p=>pointValid(p,limit)))return false;
  if(isLinearFeature(feature.kind)){

@@ -1,7 +1,9 @@
 import {f40Paint} from './world/f40-paint.js';
+import {defaultLightTruckColour,lightTruckBody} from './world/light-truck.js';
 import {createTerrainPool,workerCount} from './streaming/terrain-pool.js';
 import {createTileStream} from './streaming/tiles.js';
 import {createModelQueue} from './streaming/models.js';
+import {createGrassRefreshQueue} from './streaming/grass-refresh.js';
 import {createCells,featureBounds} from './streaming/cells.js';
 import * as T from 'three';
 import {loadLandscape,setupTour} from './landscape-tour.js';
@@ -11,7 +13,8 @@ import {CHUNK,chunkKey,localPosition,foundation,onFoundation,surfaceFrame} from 
 import {generate,material,sharedBox} from './assets/assets.js';
 import {isCommercialPlan} from './world/commercial-plans.js';
 import {buildingBlocked,buildingFloor,accessHeight,stride} from './world/plan-geometry.js';
-import {setupBuildingPreview,hallDimensions} from './editor/house-preview.js';
+import {setupBuildingPreview,hallDimensions,greenhouseDimensions} from './editor/house-preview.js';
+import {validGreenhouse,defaultGreenhouse} from './world/greenhouse.js';
 import {validHall} from './world/hall-plans.js';
 import {roadSurface} from './world/roads.js';
 import {inRoadBounds,compileRoads,moveRoadPoint,nearestRoadNode,addRoadWay,snapRoadPoint,deleteRoadSegment,pickRoad} from './world/road-vectors.js';
@@ -21,16 +24,18 @@ import {createFillOutline} from './rendering/fill-outline.js';
 import {createAdaptiveLod} from './rendering/adaptive-lod.js';
 import {createAirTraffic} from './rendering/air-traffic.js';
 import {createEnvironment} from './environment/environment.js';
+import {bindEnvironmentPreferences} from './environment/preferences.js';
 import {transformFromKeys} from './editor/transform.js';
 import {loadSharedWorld,loadSharedObjectChunks} from './world/shared-world.js';
 import {createObjectChunkStream,objectChunkKey} from './world/object-chunks.js';
 import {createPlayerPosition} from './world/player-position.js';
+import {createLockedLook} from './rendering/locked-look.js';
 import {loadLocalWorld,loadEditableLocalWorld,createLocalSaver,createLocalDraft} from './world/local-world.js';
 import {validObjectRecords,addWorldObject,defaultTreeObject,addDefaultTreeObject} from './world/objects.js';
 import {validFeature,grassExclusionArea,isLinearFeature,isTerrainPatch,pointInFeatureArea} from './world/features.js';
 import {createStreetlights} from './rendering/streetlights.js';
 import {createVehicleLights} from './rendering/vehicle-lights.js';
-import {parkingBays,parkingRegistry} from './world/parking.js';
+import {parkingBayOccupied,parkingBays,parkingRegistry,parkingVisitInputs} from './world/parking.js';
 import {alignToWall,groupConflict} from './world/object-groups.js';
 import {createGroupControls} from './editor/group-controls.js';
 import {createPlacementPreview} from './editor/placement-preview.js';
@@ -45,9 +50,10 @@ import {generateTown} from './world/town-generator.js';
 import {drawMinimap,zoomMinimap,updateWindIndicator} from './rendering/minimap.js';
 import {populateMappedBuildings} from './world/osm-buildings.js';
 import {configureSurface} from './world/terrain-surface.js';
-import {onAirfield,airfieldSurfaceHeight,changedAirfieldBounds,boundsTouch} from './world/airfield.js';
+import {onAirfield,surfaceDistance,airfieldSurfaceHeight,changedAirfieldBounds,boundsTouch} from './world/airfield.js';
 import {createTerrainEditor} from './editor/terrain-editor.js';
 import {createObjectPicker} from './editor/object-picker.js';
+import {updateParkingBuildingSelector} from './editor/parking-buildings.js';
 import {createTerrainPatchPicker} from './editor/terrain-patch-picker.js';
 import {terrainPatchPreview} from './rendering/terrain-patch-preview.js';
 import {createAirfieldEditor} from './editor/airfield-editor.js';
@@ -59,11 +65,12 @@ import {createQuayEditor} from './editor/quay-editor.js';
 import {flightState,stepFlight,gearFrame} from './world/aircraft.js';
 import {harbourPlans} from './world/harbour-plans.js';
 import {deckPosition,deckHeight,onBoat,walkDeck,stern,bridge,atHelm,atStern,shorePoint,navigable,stepBoat,canBoardBoat,boatBoardingReach,boatTransferHeight,boatBobbing} from './world/boating.js';
-import {stepDriving,wrappedAngle,vehiclePoint,vehicleDistance,rectanglesOverlap,vehicleSamples,vehicleExit} from './world/driving.js';
+import {stepDriving,wrappedAngle,vehiclePoint,vehicleDistance,rectanglesOverlap,vehicleSamples,vehicleExit,vehicleBuildingBlocked} from './world/driving.js';
 import {personSettings,createPersonState,stepPerson} from './world/person.js';
 import {TREE_EFFECT_RADIUS,BOAT_EFFECT_RADIUS,TURBINE_EFFECT_RADIUS,PERSON_EFFECT_RADIUS,effectWeight} from './world/object-effects.js';
 import {barrelPaint,industrialItems,isIndustrial,containerSizes,containerColours,industrialSpec,nearestContainerDoor} from './world/industrial.js';
-import {stackable,stackAbove,carryStack,clearSupport,validStacks} from './world/stacks.js';
+import {interiorItems,isInteriorItem,isHouseplant,defaultPotColour,interiorRecords} from './world/interior-items.js';
+import {stackable,stackAbove,carryStack,clearSupport,validStacks,floorRoom} from './world/stacks.js';
 import {restOn,dropTarget,supportPoint} from './editor/stack.js';
 const $=id=>document.getElementById(id), stage=(s,n)=>{$('status').textContent=s;$('progress').value=n;};
 const editKind=()=>$('edit-kind').value==='terrain-patch'?$('terrain-patch-tool').value:$('edit-kind').value;
@@ -90,6 +97,7 @@ const origin=new T.Vector3(),player={x:0,y:0,z:14},eye={x:0,y:1.65,z:14};let yaw
 $('mode').hidden=sharedMode;
 const positionScope=(sharedMode?'shared:':'local:')+new URL('.',location.href).pathname;
 let playerPosition,updateMap,savedPlayerPosition=null;
+const positionSaveError=message=>{$('position-save-status').textContent=message??'';};
 let aboard=null,driving=null,driveDirty=false,driveNotice='';
 let minimapRange=150,lastMinimap=0,showTileLines=$('tile-lines').checked;
 let controllerEnabled=false,touchLook=null;
@@ -137,13 +145,13 @@ function setupLocalSaver(revision,endpoint,pendingDraft){
  window.addEventListener('beforeunload',event=>{if(localSaver.isDirty()||transformDirty||driveDirty){event.preventDefault();event.returnValue='';}});
 }
 {
- playerPosition=createPlayerPosition(positionScope+':'+landscape.id,landscape.revision);
+ playerPosition=createPlayerPosition(positionScope+':'+landscape.id,landscape.revision,()=>localStorage,positionSaveError);
  const endpoint='./api/alderney',filename='alderney-world.json';
  let loaded=starterTown?null:sharedMode
   ?(document.body.dataset.islandFile==='yes'?await loadSharedWorld('./'+filename):null)
   :await loadLocalWorld(endpoint,{manifest:true});
  if(loaded){
-  playerPosition=createPlayerPosition(positionScope+':'+landscape.id,loaded.revision);
+  playerPosition=createPlayerPosition(positionScope+':'+landscape.id,loaded.revision,()=>localStorage,positionSaveError);
   if(sharedMode)islandStorage+=':'+loaded.revision;
  }
  savedPlayerPosition=playerPosition.load();
@@ -198,8 +206,10 @@ function setupLocalSaver(revision,endpoint,pendingDraft){
  updateMap=setupTour(landscape,place=>{keys.clear();clearController();flushTransform();positionPlayer(place);},!sharedMode);
 }
 if(savedPlayerPosition){
- Object.assign(player,savedPlayerPosition);yaw=savedPlayerPosition.yaw;pitch=savedPlayerPosition.pitch;
- Object.assign(eye,{x:player.x,y:player.y+1.65,z:player.z});
+ const savedPlayer=savedPlayerPosition.viewMode?savedPlayerPosition.player:savedPlayerPosition;
+ Object.assign(player,{x:savedPlayer.x,y:savedPlayer.y,z:savedPlayer.z});yaw=savedPlayerPosition.yaw;pitch=savedPlayerPosition.pitch;
+ Object.assign(eye,savedPlayerPosition.viewMode?{x:savedPlayerPosition.x,y:savedPlayerPosition.y,z:savedPlayerPosition.z}:
+  {x:player.x,y:player.y+1.65,z:player.z});
 }
 function persist(){
  if(sharedMode)throw Error('World editing is only available on the local server.');
@@ -320,7 +330,8 @@ function mountTerrain(t,g){
 }
 const terrainPool=createTerrainPool(starterTown?0:workerCount(navigator),()=>({roads:roadData.roads,edits:terrainEdits,airfield,quays}));
 const tileStream=createTileStream({tiles,pool:terrainPool,build:buildTerrain,mount:mountTerrain,release:dispose,radius:landscape?2:1});
-function refreshGrass(changed=[],updated=[],removed=[]){
+const grassRefresh=createGrassRefreshQueue(tiles,(t,g)=>g.userData.updateGrass(tileGrassAreas(t)));
+function refreshGrass(changed=[],updated=[],removed=[],defer=false){
  for(const r of removed)if(buildingAreas.get(r.id)){
   changed.push(buildingAreas.get(r.id));buildingAreas.remove(r.id);
  }
@@ -331,7 +342,10 @@ function refreshGrass(changed=[],updated=[],removed=[]){
  }
  let affected=changed.filter(Boolean);if(!affected.length)return;
  tileStream.invalidate();
- for(let {t,g} of tiles.values())if(g.userData.updateGrass&&affected.some(a=>a.maxX+GRASS_RADIUS>=t.x&&a.minX-GRASS_RADIUS<=t.x+t.size&&a.maxZ+GRASS_RADIUS>=t.z&&a.minZ-GRASS_RADIUS<=t.z+t.size))g.userData.updateGrass(tileGrassAreas(t));
+ for(let {t,g} of tiles.values())if(g.userData.updateGrass&&affected.some(a=>a.maxX+GRASS_RADIUS>=t.x&&a.minX-GRASS_RADIUS<=t.x+t.size&&a.maxZ+GRASS_RADIUS>=t.z&&a.minZ-GRASS_RADIUS<=t.z+t.size)){
+  if(defer)grassRefresh.request(t,g);
+  else{grassRefresh.cancel(t.key);g.userData.updateGrass(tileGrassAreas(t));}
+ }
 }
 function refreshActiveObjectChunks(){
  if(!objectChunkStream)return;
@@ -348,7 +362,7 @@ function refreshActiveObjectChunks(){
  records=nextRecords;features=nextFeatures;
  objectCells.reset(records);featureCells.reset(features);
  if(changed.length)refreshPatches(changed.filter(f=>isTerrainPatch(f.kind)).map(featureBounds));
- refreshGrass(changed.map(grassExclusionArea),added,removed);
+ refreshGrass(changed.map(grassExclusionArea),added,removed,true);
 }
 if(objectChunkManifest){
  const folder=sharedMode?'./alderney-world-chunks/':'./api/alderney/chunks/';
@@ -396,7 +410,7 @@ async function resumeLocalStreaming(){
  await localResume;
 }
 function enableObjectShadows(group){group.traverse(object=>{if(object.isMesh&&!object.userData.noShadow){object.castShadow=true;object.receiveShadow=true;}});}
-const vehicleKinds=new Set(['car','saloon','hatchback','sports-car','f40','van','4x4-truck','lorry']);
+const vehicleKinds=new Set(['car','saloon','hatchback','sports-car','f40','forklift','light-truck','van','4x4-truck','lorry']);
 const slopeMatrix=new T.Matrix4(),slopeX=new T.Vector3(),slopeY=new T.Vector3(),slopeZ=new T.Vector3();
 function alignVehicle(group,x,z,yaw,w,d,offset=0){let frame=surfaceFrame(x,z,yaw,w,d,landscape?.groundAt??((x,z)=>height(x,z)+(onAirfield(airfield,x,z)?airfieldSurfaceHeight:0)));
  applyTerrainFrame(group,frame);
@@ -423,14 +437,16 @@ function positionEntity(e){
   e.y=frame.y;
   applyTerrainFrame(e.group,frame);
  }else if(e.bounds&&!e.foundation){
-  const frame=surfaceFrame(r.x,r.z,r.yaw,e.bounds.max.x-e.bounds.min.x,e.bounds.max.z-e.bounds.min.z,drivingGround);
+  const surface=r.kind==='forklift'?(x,z)=>groundAt(x,z,e.y??drivingGround(x,z)):drivingGround;
+  const frame=surfaceFrame(r.x,r.z,r.yaw,e.bounds.max.x-e.bounds.min.x,e.bounds.max.z-e.bounds.min.z,surface);
   applyTerrainFrame(e.group,frame);e.y=frame.y-e.bounds.min.y;
  }else if(vehicleKinds.has(r.kind)){
   const bounds=e.colliders?.[0]??{w:2,d:4};
   e.y=alignVehicle(e.group,r.x,r.z,r.yaw,bounds.w,bounds.d);
  }else{
   e.group.rotation.y=r.yaw;
-  if(e.foundation){
+  if(e.fitPosts)e.y=e.fitPosts(r,height);
+  else if(e.foundation){
    const base=foundation(r.x,r.z,r.yaw,e.w,e.d,height);
    e.y=base.top;
    const inset=e.foundationInset??0;
@@ -532,7 +548,7 @@ function moveEntity(e,next,items=stackAbove(records,e.r.id)){
 function buildEntity(r){
  const a=generate(r.kind,r.seed,r.housePlan??r.commercialPlan??r.treeSpecies,r.treeStyle,r.person,r),e={...a,r};
  e.group.userData.id=r.id;
- if(stackable(r.kind))e.bounds=r.kind==='iso-container'
+ if(stackable(r.kind)||r.kind==='forklift')e.bounds=r.kind==='iso-container'
   ?new T.Box3(new T.Vector3(-e.w/2,0,-e.d/2),new T.Vector3(e.w/2,industrialSpec(r).h,e.d/2))
   :new T.Box3().setFromObject(e.group);
  return e;
@@ -572,12 +588,11 @@ function removeFeatureEntity(id){let e=featureEntities.get(id);if(e){dispose(e.g
 const residentBuildingKinds=new Set(['house','office','warehouse','factory','industrial-hall','retail','cafe']);
 const residentBuildings=items=>items.filter(item=>residentBuildingKinds.has(item.kind));
 const buildingSignature=items=>JSON.stringify(items.map(({id,kind,x,z})=>[id,kind,x,z]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));
-const activeParkingIds=new Set(['yard-1797872392409-3-p0','yard-1797872419964-4-p0']);
-function parkingVisitInputs(items,areas){
- const lots=areas.filter(feature=>feature.kind==='patch-parking'&&activeParkingIds.has(feature.id));
+function residentParkingInputs(items,areas){
+ const lots=areas.filter(feature=>feature.kind==='patch-parking'&&feature.buildingId);
  const bays=lots.flatMap(parkingBays);
- return {features:lots,records:items.filter(record=>record.kind==='hatchback'&&
-  bays.some(bay=>Math.hypot(record.x-bay.x,record.z-bay.z)<.75))};
+ return {features:lots,records:items.filter(record=>['car','saloon','hatchback','sports-car','f40','4x4-truck'].includes(record.kind)&&
+  bays.some(bay=>parkingBayOccupied(bay,record)))};
 }
 // Reuse the existing startup scan. First use of the vessel material groups
 // otherwise compiles several GPU pipelines during the first harbour flyby.
@@ -595,6 +610,7 @@ function scanResidents(items){
 }
 let trafficBuildings=scanResidents(records);
 let trafficParking=parkingVisitInputs(records,features);
+let trafficResidentParking=residentParkingInputs(records,features);
 if(objectChunkManifest){
  stage('Preparing resident journeys…',1);
  await new Promise(requestAnimationFrame);
@@ -602,6 +618,7 @@ if(objectChunkManifest){
   const full=await loadEditableLocalWorld(localStreamRevision,validCurrentWorld);
   trafficBuildings=scanResidents(full.records);
   trafficParking=parkingVisitInputs(full.records,full.features??[]);
+  trafficResidentParking=residentParkingInputs(full.records,full.features??[]);
  }else{
   trafficBuildings=[];
   const parkingRecords=[],parkingFeatures=[];
@@ -609,29 +626,38 @@ if(objectChunkManifest){
    const chunks=await loadSharedObjectChunks(objectChunkManifest,objectChunkManifest.objectChunks.slice(i,i+16));
    for(const chunk of chunks.values()){
     trafficBuildings.push(...scanResidents(chunk.records));
-    parkingRecords.push(...chunk.records.filter(record=>record.kind==='hatchback'));
-    parkingFeatures.push(...chunk.features.filter(feature=>activeParkingIds.has(feature.id)));
+    parkingRecords.push(...chunk.records.filter(record=>['car','saloon','hatchback','sports-car','f40','4x4-truck'].includes(record.kind)));
+    parkingFeatures.push(...chunk.features.filter(feature=>feature.kind==='patch-parking'));
    }
   }
   trafficParking=parkingVisitInputs(parkingRecords,parkingFeatures);
+  trafficResidentParking=residentParkingInputs(parkingRecords,parkingFeatures);
  }
 }
-let trafficBuildingSignature=buildingSignature(trafficBuildings),trafficParkingSignature=JSON.stringify(trafficParking),trafficNoticeShown=false;
+let trafficBuildingSignature=buildingSignature(trafficBuildings),trafficParkingSignature=JSON.stringify([trafficParking,trafficResidentParking]),trafficNoticeShown=false;
 function startTraffic(){
  const town=trafficBuildings.some(building=>building.kind==='house')
   ?generateTown(trafficBuildings):{households:[],residents:[],workplaces:[]};
- return createTrafficStream(roadData.points,roadData.ways,{count:island?96:36,scaleToRoads:true,
-  residentTown:{records:trafficBuildings,town,...(starterTown?{parking:features.filter(feature=>feature.kind==='patch-parking')}:{})},
+ const parking=starterTown?{features:features.filter(feature=>feature.kind==='patch-parking'),records:[]}:trafficResidentParking;
+ // Leave room for parking visitors on the island's short shared approaches.
+ return createTrafficStream(roadData.points,roadData.ways,{count:island?40:36,scaleToRoads:true,
+  residentTown:{records:trafficBuildings,town,...(parking.features.length?{parking:parking.features,parkingRecords:parking.records}:{})},
   parkingVisits:trafficParking});
 }
 let traffic=startTraffic();
 const journeyOverlay=createJourneyOverlay((x,z)=>landscape.groundAt(x,z)),journeySelector=createJourneySelector(),journeyProjection=new T.Vector3();
 scene.add(journeyOverlay.group);
-let highlightedJourney=null,journeyRefresh=0;
+let highlightedJourney=null,journeyRefresh=0,trafficDebugRefresh=0,inspected=null,inspectorRefresh=0,inspectorOutline=null,inspectorTarget=null;
+const trafficDebugHold=$('traffic-debug-hold');
+trafficDebugHold.onclick=()=>{
+ const held=trafficDebugHold.getAttribute('aria-pressed')!=='true';
+ trafficDebugHold.setAttribute('aria-pressed',String(held));trafficDebugHold.textContent=held?'Resume car selection':'Hold car';
+};
 const showInternalData=$('show-internal-data');
 function clearJourneyOverlay(){
- traffic.select(null);
- journeySelector.reset();journeyOverlay.clear();highlightedJourney=null;journeyRefresh=0;
+ traffic.select(inspected?.type==='traffic'?inspected.id:null);
+ journeySelector.reset();journeyOverlay.clear();highlightedJourney=null;journeyRefresh=0;trafficDebugRefresh=0;
+ trafficDebugHold.hidden=true;trafficDebugHold.setAttribute('aria-pressed','false');trafficDebugHold.textContent='Hold car';
 }
 showInternalData.onchange=()=>{
  if(!showInternalData.checked)clearJourneyOverlay();
@@ -641,9 +667,12 @@ showInternalData.onchange=()=>{
 // models out of the scene, shadow passes and headlight selection.
 const trafficModels=new Map(),trafficEntities=new Map();
 function rebuildTraffic(){
- if(!objectChunkStream){trafficBuildings=residentBuildings(records);trafficParking=parkingVisitInputs(records,features);}
+ if(!objectChunkStream){
+  trafficBuildings=residentBuildings(records);trafficParking=parkingVisitInputs(records,features);
+  trafficResidentParking=residentParkingInputs(records,features);
+ }
  trafficBuildingSignature=buildingSignature(trafficBuildings);trafficNoticeShown=false;
- trafficParkingSignature=JSON.stringify(trafficParking);
+ trafficParkingSignature=JSON.stringify([trafficParking,trafficResidentParking]);
  clearJourneyOverlay();
  traffic.dispose();
  for(const e of trafficModels.values())dispose(e.group);
@@ -702,22 +731,126 @@ function updateTraffic(dt,p,defer){
 }
 function updateJourneyOverlay(now){
  journeyOverlay.rebase(origin);
- const available=traffic.vehicles.filter(vehicle=>!vehicle.parked&&vehicle.visible!==false&&trafficEntities.has(vehicle.id));
+ const held=trafficDebugHold.getAttribute('aria-pressed')==='true';
+ const available=traffic.vehicles.filter(vehicle=>(!vehicle.parked||held&&vehicle.id===highlightedJourney)&&
+  vehicle.visible!==false&&trafficEntities.has(vehicle.id));
  const onScreen=available.filter(vehicle=>{
   journeyProjection.set(vehicle.x-origin.x,landscape.groundAt(vehicle.x,vehicle.z)+1-origin.y,vehicle.z-origin.z).project(camera);
   return Math.abs(journeyProjection.x)<=1&&Math.abs(journeyProjection.y)<=1&&journeyProjection.z>=-1&&journeyProjection.z<=1;
  });
- const id=journeySelector.update(available,now,onScreen);
+ const id=inspected?.type==='traffic'&&available.some(vehicle=>vehicle.id===inspected.id)?inspected.id:
+  held&&available.some(vehicle=>vehicle.id===highlightedJourney)?highlightedJourney:
+  journeySelector.update(available,now,onScreen);
  if(id!==highlightedJourney){
-  highlightedJourney=id;traffic.select(id);journeyOverlay.clear();journeyRefresh=0;
+  highlightedJourney=id;traffic.select(id);journeyOverlay.clear();journeyRefresh=0;trafficDebugRefresh=0;
  }
- if(!id)return;
+ if(!id){trafficDebugHold.hidden=true;return;}
+ trafficDebugHold.hidden=false;
  const vehicle=available.find(item=>item.id===id);
  if(now>=journeyRefresh){
   const route=traffic.route;
-  if(route?.id===id)journeyOverlay.set(route,vehicle);else journeyOverlay.clear();
+  if(route?.id===id)journeyOverlay.set(route,vehicle);else journeyOverlay.clearRoute();
   journeyRefresh=now+100;
  }else journeyOverlay.move(vehicle);
+ if(now>=trafficDebugRefresh){
+  const debug=traffic.debug;
+  if(debug?.id===id)journeyOverlay.debug(debug);
+  trafficDebugRefresh=now+500;
+ }
+}
+const inspectButton=$('inspect-object'),inspector=$('inspector');
+function closeInspector(){
+ if(inspector.open){inspector.close();inspectButton.focus();}
+ inspected=null;inspectorRefresh=0;
+ if(inspectorOutline){scene.remove(inspectorOutline);inspectorOutline.geometry.dispose();inspectorOutline.material.dispose();inspectorOutline=null;inspectorTarget=null;}
+ if(!showInternalData.checked)traffic.select(null);
+}
+function setInspectMode(enabled){
+ inspectButton.setAttribute('aria-pressed',String(enabled));
+ if(enabled){
+  if(document.pointerLockElement)document.exitPointerLock();
+  $('message').textContent='Inspect mode: click an object, road or the ground.';
+ }else{closeInspector();$('message').textContent='';}
+}
+inspectButton.onclick=()=>setInspectMode(inspectButton.getAttribute('aria-pressed')!=='true');
+$('inspector-close').onclick=closeInspector;
+inspector.addEventListener('keydown',event=>{
+ if(event.key==='Escape'){event.preventDefault();closeInspector();}
+ event.stopPropagation();
+});
+function inspectAt(event){
+ const roots=new Map();
+ for(const [id,entity] of trafficEntities)roots.set(entity.group,{type:'traffic',id});
+ for(const [id,entity] of entities)if(entity.group.visible)roots.set(entity.group,{type:'object',id});
+ for(const [id,entity] of featureEntities)roots.set(entity.group,{type:'feature',id});
+ const trees=[...tiles.values()].flatMap(({g})=>g.userData.treeMeshes??[]);
+ const surfaces=[...tiles.values()].flatMap(({g})=>[g.children[0],...g.children.filter(child=>child.userData.terrainBlock)]);
+ const ray=new T.Raycaster();
+ ray.setFromCamera(new T.Vector2(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2),camera);
+ scene.updateMatrixWorld();
+ const hit=ray.intersectObjects([...roots.keys(),...trees,...surfaces],true)[0];
+ if(!hit){$('message').textContent='Nothing inspectable at that point. Click again.';return;}
+ let object=hit.object,selection=null;
+ while(object&&!roots.has(object))object=object.parent;
+ if(object)selection=roots.get(object);
+ else if(hit.object.userData.defaultTrees){
+  const tree=hit.object.userData.defaultTrees[hit.instanceId];
+  if(tree)selection={type:'tree',data:tree};
+ }else if(hit.object.userData.terrainBlock){
+  selection={type:'structure',data:quays.find(item=>item.id===hit.object.userData.terrainBlock)};
+ }else{
+  const x=hit.point.x+origin.x,z=hit.point.z+origin.z;
+  const patch=[...featureCells.query({x,z},0).values()].find(feature=>isTerrainPatch(feature.kind)&&pointInFeatureArea(x,z,feature.points));
+  const structure=quayAt(quays,x,z);
+  const surface=airfield?.surfaces.find(item=>surfaceDistance(item,x,z)<.01);
+  const road=pickRoad(roadData.points,roadData.ways,x,z);
+  if(patch)selection={type:'feature',id:patch.id};
+  else if(structure)selection={type:'structure',data:structure};
+  else if(surface)selection={type:'airfield',data:surface};
+  else if(road)selection={type:'road',data:{way:road.way,segment:road.index,point:{x,z}}};
+  else selection={type:'terrain',data:{x,z,...landscape.field(x,z)}};
+ }
+ if(!selection){$('message').textContent='The selected object is no longer available.';return;}
+ inspected=selection;inspectorRefresh=0;
+ if(selection.type==='traffic')traffic.select(selection.id);
+ else if(!showInternalData.checked)traffic.select(null);
+ if(!inspector.open)inspector.show();
+ updateInspector(performance.now());
+}
+function updateInspector(now){
+ if(!inspector.open||!inspected||now<inspectorRefresh)return;
+ const target=inspected.type==='traffic'?trafficEntities.get(inspected.id)?.group:
+  inspected.type==='object'?entities.get(inspected.id)?.group:
+  inspected.type==='feature'?featureEntities.get(inspected.id)?.group:null;
+ if(target!==inspectorTarget){
+  if(inspectorOutline){scene.remove(inspectorOutline);inspectorOutline.geometry.dispose();inspectorOutline.material.dispose();inspectorOutline=null;}
+  inspectorTarget=target;
+  if(target){inspectorOutline=new T.BoxHelper(target,0x64ffe1);scene.add(inspectorOutline);}
+ }
+ inspectorOutline?.update();
+ inspectorRefresh=now+250;
+ let data,status='';
+ if(inspected.type==='traffic'){
+  const vehicle=traffic.vehicles.find(item=>item.id===inspected.id),debug=traffic.debug;
+  if(!vehicle)status='This car is no longer available.';
+  else if(debug?.id!==inspected.id)status='Loading live traffic state…';
+  else{
+   const {tracks,occupied,...state}=debug;
+   data={vehicle:{id:vehicle.id,kind:vehicle.kind??'car',seed:vehicle.seed,
+    residentId:vehicle.residentId??vehicle.driver?.id??null,sourceId:vehicle.sourceId??null,
+    parkingVisit:!!vehicle.parkingVisit,parked:!!vehicle.parked},simulation:state};
+   status='Live state: speed in m/s, distances in metres; updates approximately twice per second.';
+  }
+ }else if(inspected.type==='object'){
+  data=objectCells.get(inspected.id);
+  if(!data)status='This object is no longer loaded.';
+ }else if(inspected.type==='feature'){
+  data=featureCells.get(inspected.id);
+  if(!data)status='This feature is no longer loaded.';
+ }else data=inspected.data;
+ $('inspector-title').textContent=inspected.type==='traffic'?'Traffic car':`${inspected.type[0].toUpperCase()}${inspected.type.slice(1)} details`;
+ $('inspector-status').textContent=status;
+ $('inspector-data').textContent=data?JSON.stringify(data,null,2):'';
 }
 function streamFeatures(p,defer=false){
  const nearby=featureCells.query(p,380,mode==='editor'?selectedFeature?.id:null);
@@ -732,10 +865,12 @@ function streamFeatures(p,defer=false){
   at(e.group,e.x,e.y,e.z);scene.add(e.group);
  }
 }
-const largeBuildings=new Set(['house','office','warehouse','factory','retail','cafe','industrial-hall']);
+const largeBuildings=new Set(['greenhouse','house','office','warehouse','factory','retail','cafe','industrial-hall']);
 function streamGlazedInterior(e,distance,dt,defer){
  const flying=mode==='fly'||driving?.entity.aircraft;
- const aboveRoof=flying?eye.y-e.y-(e.shelterHeight??6):0;
+ // Glass roofs expose the crops from above. Use normal viewing distance
+ // instead of the shorter overhead range used for solid roofs.
+ const aboveRoof=flying?Math.max(0,eye.y-e.y-(e.shelterHeight??6))/(e.r.kind==='greenhouse'?4:1):0;
  const state=buildingInteriorState(distance,e.w,e.d,e.interiorOpacity??0,dt,e.inside?.userData.interiorReady!==false,aboveRoof);
  if(!e.inside&&!state.load)return;
  if(!e.inside){
@@ -819,11 +954,11 @@ function stream(force=false,dt=0,defer=false){
  }
 }
 function rebase(){if(Math.hypot(eye.x-origin.x,eye.z-origin.z)<256)return;origin.x=Math.floor(eye.x/64)*64;origin.z=Math.floor(eye.z/64)*64;origin.y=Math.floor(eye.y/64)*64;for(let {t,g} of tiles.values())at(g,t.x,0,t.z);for(let e of entities.values()){let p=e.renderPosition??e.r;at(e.group,p.x,e.y+(e.bob??0),p.z);}for(let e of featureEntities.values())at(e.group,e.x,e.y,e.z);for(let vehicle of traffic.vehicles){let e=trafficEntities.get(vehicle.id);if(e){let y=alignVehicle(e.group,vehicle.x,vehicle.z,vehicle.yaw,2.1,4.45,.14);at(e.group,vehicle.x,y,vehicle.z);}}roadView?.rebase(origin);fillOutline.rebase(origin);featureHandles.rebase(origin);airfieldEditor.rebase(origin);quayEditor.rebase(origin);blockEditor.rebase(origin);}
-function groundAt(x,z,standingHeight=player.y){
+function groundAt(x,z,standingHeight=player.y,objects=entities.values()){
  const type=roadSurface(roadData.roads,x,z);
  let ground=landscape?.groundAt?landscape.groundAt(x,z):height(x,z)+(type?(type==='pavement'?.23:.13):0);
  if(onAirfield(airfield,x,z))ground=height(x,z)+airfieldSurfaceHeight;
- for(const e of entities.values()){
+ for(const e of objects){
   if(e.r.kind==='iso-container'&&e.r.doorsOpen){
    const local=e.group.worldToLocal(new T.Vector3(x-origin.x,standingHeight-origin.y,z-origin.z));
    if(Math.abs(local.x)<e.w/2-.14&&local.z>-e.d/2+.14&&local.z<e.d/2&&local.y>=.1475-.4){
@@ -882,17 +1017,16 @@ function positionPlayer(saved){
 function reset(){
  if(driving&&!exitVehicle())return;
  playerPosition.clear();
+ $('view-status').textContent='';
  positionPlayer();
+ savePlayerPosition();
 }
 $('reset').onclick=reset;
 
 function savePlayerPosition(){
  if(mode==='walk'&&$('loading').hidden)playerPosition.save(player,yaw,pitch);
- else if(driving&&$('loading').hidden){
-  if(driving.entity.boat){playerPosition.save(onBoat(driving.entity,driving.entity.boat.bridge??bridge),yaw,0);return;}
-  const point=drivingExit();
-  if(point)playerPosition.save({...point,y:groundAt(point.x,point.z)},yaw,0);
- }
+ else if((mode==='fly'||mode==='editor'||driving)&&$('loading').hidden)
+  playerPosition.save(eye,yaw,pitch,{viewMode:'fly',player:{x:player.x,y:player.y,z:player.z}});
 }
 function nearbyVehicle(){
  let nearest=null,distance=1.8,boat=null,reach=boatBoardingReach;
@@ -954,12 +1088,24 @@ function canDriveTo(next,previous){
  const {entity,bounds,samples}=driving,rect={...bounds,...next};
  if(entity.boat){
   if(!navigable(next,landscape,entity.boat))return false;
- }else for(const sample of samples){
-  const point=vehiclePoint(next,sample.x,sample.z),old=vehiclePoint(previous,sample.x,sample.z);
-  if(landscape&&!landscape.walkable(point.x,point.z)||Math.abs(drivingGround(point.x,point.z)-drivingGround(old.x,old.z))>.4)return false;
+ }else{
+  const nearby=entity.r.kind==='forklift'?[...entities.values()].filter(e=>
+   (e.foundation||e.r.kind==='iso-container'&&e.r.doorsOpen)&&
+   Math.hypot(e.r.x-next.x,e.r.z-next.z)<Math.hypot(e.w,e.d)/2+Math.hypot(bounds.w,bounds.d)+1):null;
+  const ground=nearby?(p=>groundAt(p.x,p.z,entity.y,nearby)):(p=>drivingGround(p.x,p.z));
+  for(const sample of samples){
+   const point=vehiclePoint(next,sample.x,sample.z),old=vehiclePoint(previous,sample.x,sample.z);
+   if(landscape&&!landscape.walkable(point.x,point.z)||Math.abs(ground(point)-ground(old))>.4)return false;
+  }
  }
  for(const e of entities.values()){
   if(e===entity)continue;
+  if(entity.r.kind==='forklift'&&e.plan?.industrial){
+   if(Math.hypot(e.r.x-next.x,e.r.z-next.z)>Math.hypot(e.w,e.d)/2+Math.hypot(bounds.w,bounds.d)+1)continue;
+   const level=Math.max(0,Math.min(e.plan.levels-1,Math.round((entity.y-e.y)/e.plan.rise)));
+   if(vehicleBuildingBlocked(next,bounds,e,level))return false;
+   continue;
+  }
   const boxes=e.foundation?[{x:0,z:0,w:e.w,d:e.d}]:e.colliders??[];
   for(const b of boxes){
    if(Math.hypot(e.r.x-next.x,e.r.z-next.z)>Math.hypot(b.w,b.d)+Math.hypot(bounds.w,bounds.d))continue;
@@ -1057,7 +1203,7 @@ async function enterVehicle(e){
   driving={entity:e,bounds,parked:e.r,state:flightState(e.r,e.y),
    samples:e.aircraft.profile.gear};
   e.r={...e.r};
- }else driving={entity:e,bounds,samples:vehicleSamples(bounds),state:{x:e.r.x,z:e.r.z,yaw:e.r.yaw,speed:0,steering:0,wheelbase:e.driver.wheelbase,kind:e.r.kind}};
+ }else driving={entity:e,bounds,samples:vehicleSamples(bounds),state:{x:e.r.x,z:e.r.z,yaw:e.r.yaw,speed:0,steering:0,wheelbase:e.driver.wheelbase,frontAxleOffset:e.driver.frontAxleOffset,kind:e.r.kind}};
  mode='drive';vy=0;yaw=e.r.yaw+Math.PI;pitch=e.boat?-.19:-.05;driveNotice='';
  e.driver.setOccupied?.(true);updateDriverView();updateDrivingHud();
 }
@@ -1122,42 +1268,46 @@ function flushTransform(){
   if(persist())transformDirty=false;
  }
 }
+let editorRoll=0;
 function setMode(){
+ const entering=mode!=='editor';
+ // Exiting a vehicle moves the walking anchor. Keep the rendered seat
+ // view, including any tilt inherited from the vehicle on a slope.
+ const seatView=driving&&{...eye,rotation:new T.Euler().setFromQuaternion(camera.quaternion,'YXZ')};
  if(driving&&!exitVehicle())return;
- const entering=mode!=='editor',flying=mode==='fly';
  terrainEditor.setActive(entering&&editKind()==='terrain');
  savePlayerPosition();drag=null;flushTransform();
- mode=entering?'editor':'walk';
+ mode=entering?'editor':'fly';
+ editorRoll=0;
+ if(seatView){
+  const {rotation,...position}=seatView;
+  Object.assign(eye,position);
+  pitch=rotation.x;yaw=rotation.y;editorRoll=rotation.z;
+ }
  objectPicker.setActive(entering&&editKind()==='objects');
  terrainPatchPicker.setActive(entering&&$('edit-kind').value==='terrain-patch');
- if(document.pointerLockElement)document.exitPointerLock();
+ lockedLook.release();look=false;
  keys.clear();clearController();
  $('editor').hidden=!entering;$('cross').hidden=entering;
- $('mode').textContent=entering?'Return to walking [E]':'Enter editor [E]';
+ $('mode').textContent=entering?'Leave editor [E]':'Enter editor [E]';
  if(landscape){
   $('island-flight').hidden=entering;
-  $('island-flight').textContent='Fly [F]';
+  $('island-flight').textContent='Land [F]';
  }
  if(entering){openEditorViews();featureList();}
  roadView.group.visible=entering&&editKind()==='roads';
  airfieldEditor.setActive(entering&&editKind()==='airfield');
  blockEditor.setActive(entering&&editKind()==='blocks');
  quayEditor.setActive(entering&&editKind()==='marine');
- if(entering){
-  if(!flying)eye.y+=island?22:10;
-  pitch=island?-.72:-.55;
- }else{
+ if(!entering){
   cancelRoadDrawing();cancelFeatureDrawing();cancelPlacement();
   if(buildingSignature(residentBuildings(records))!==trafficBuildingSignature||
-   JSON.stringify(parkingVisitInputs(records,features))!==trafficParkingSignature)rebuildTraffic();
-  if(aboard){
-   const r=records.find(r=>r.id===aboard.e.r.id);
-   if(r)positionPlayer({...onBoat({r,y:landscape.field(r.x,r.z).water},aboard.p),yaw});
-   else reset();
-  }else if(landscape)player.y=groundAt(player.x,player.z);
-  eye.x=player.x;eye.z=player.z;eye.y=player.y+1.65;pitch=0;
+   JSON.stringify([parkingVisitInputs(records,features),residentParkingInputs(records,features)])!==trafficParkingSignature)rebuildTraffic();
+  aboard=null;
   select(null);selectFeature(null);selectRoad(null);closeEditorViews();
  }
+ $('view-status').textContent='';
+ savePlayerPosition();
  updateDrivingHud();
  if(!entering)resumeLocalStreaming();
 }
@@ -1166,13 +1316,19 @@ function toggleFlight(){
  if(driving&&!exitVehicle())return;
  savePlayerPosition();keys.clear();clearController();
  if(mode==='walk'){
-  mode='fly';eye.y+=22;pitch=-.45;
+  mode='fly';eye.y+=22;
  }else{
+  const ground=groundAt(eye.x,eye.z);
+  if(!landscape.walkable(eye.x,eye.z)||blocked(eye.x,eye.z,null,ground)){
+   $('view-status').textContent='Cannot land here. Move to a clear place and try again.';
+   return;
+  }
   mode='walk';
-  const canLand=landscape.walkable(eye.x,eye.z);
-  positionPlayer({x:canLand?eye.x:player.x,z:canLand?eye.z:player.z,y:canLand?0:player.y,yaw,pitch:0});
+  positionPlayer({x:eye.x,z:eye.z,y:ground,yaw,pitch});
  }
+ $('view-status').textContent='';
  $('island-flight').textContent=(mode==='walk'?'Fly':'Land')+' [F]';
+ savePlayerPosition();
  updateDrivingHud();
 }
 $('island-flight').onclick=toggleFlight;
@@ -1228,7 +1384,18 @@ $('container-action').onclick=()=>{
  if(record)toggleContainerDoors(record);
  updateContainerAction();$('container-action').blur();
 };
+const lockedLook=createLockedLook(canvas);
 addEventListener('keydown',e=>{
+ if(e.code==='Escape'){
+  look=false;
+  if(document.pointerLockElement===canvas){
+   lockedLook.release();
+   if(!driving){keys.clear();return;}
+  }
+ }
+ if(e.code==='Escape'&&inspectButton.getAttribute('aria-pressed')==='true'){
+  e.preventDefault();setInspectMode(false);return;
+ }
  if(driving&&e.code==='Escape'){e.preventDefault();if(!e.repeat)exitVehicle();return;}
  let input=['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName),zoomFocus=!e.target.isContentEditable&&(!input||e.target.tagName==='INPUT'&&['checkbox','radio'].includes(e.target.type));
  if(mode==='editor'&&e.code==='Escape'&&editKind()==='objects'){
@@ -1265,7 +1432,7 @@ addEventListener('keyup',e=>{
  keys.delete(e.code);const arrows=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
  if([...arrows,'BracketLeft','BracketRight'].includes(e.code))flushTransform();
 });
-function resetInput(){keys.clear();clearController();drag=null;look=false;terrainEditor.finish();airfieldEditor.mouseUp();quayEditor.mouseUp();blockEditor.mouseUp();stopDriving();flushTransform();}
+function resetInput(){keys.clear();clearController();drag=null;look=false;lockedLook.clear();terrainEditor.finish();airfieldEditor.mouseUp();quayEditor.mouseUp();blockEditor.mouseUp();stopDriving();flushTransform();}
 function editableTarget(target){
  const element=target instanceof Element?target:target?.parentElement;
  return Boolean(element&&(element.closest('input,select,textarea')||element.isContentEditable));
@@ -1292,19 +1459,51 @@ function pickEditableObject(ray){
  const ground=[...tiles.values()].map(({g})=>g.children[0]);
  const hit=ray.intersectObjects([...entities.values()].filter(e=>e.group.visible).map(e=>e.group).concat(trees,ground),true)[0];
  if(hit?.object.userData.defaultTrees)return {tree:hit.object.userData.defaultTrees[hit.instanceId],mesh:hit.object,index:hit.instanceId};
+ const itemId=hit?.object.userData.interiorItems?.[hit.instanceId];
  let object=hit?.object;
  while(object&&!object.userData.id)object=object.parent;
+ if(object?.userData.id&&itemId!==undefined)return {
+  interior:{owner:object.userData.id,index:itemId,item:hit.object.userData.interiorDescriptors.get(itemId)}
+ };
  return object?.userData.id?{id:object.userData.id}:null;
+}
+function promoteInteriorItem({owner,index,item}){
+ const building=entities.get(owner);
+ if(!building?.inside||!item||building.r.removedInterior?.includes(index)){
+  $('message').textContent='This interior item is no longer available.';return null;
+ }
+ const additions=interiorRecords(building.r,building.plan.rise,item,`interior-${Date.now()}-${serial}`);
+ const removedInterior=[...(building.r.removedInterior??[]),index];
+ if(!valid([{...building.r,removedInterior},...additions])){
+  $('message').textContent='Cannot edit this item: its generated data is invalid.';return null;
+ }
+ try{addWorldObject(records,...additions);}
+ catch(error){$('message').textContent=error.message;return null;}
+ building.r.removedInterior=removedInterior;
+ objectCells.put(building.r);
+ for(const record of additions)objectCells.put(record);
+ serial+=additions.length;
+ building.group.remove(building.inside);dispose(building.inside);
+ building.inside=null;building.fadeInterior=null;
+ stream();transformDirty=true;
+ return additions[0].id;
 }
 function startObjectDrag(ray,id,defaultTree){
  if(defaultTree)selectDefaultTree(defaultTree);else select(id);
- let hit=ray.intersectObjects([...tiles.values()].map(a=>a.g.children[0]),false)[0],record=defaultTree?.tree??entities.get(id)?.r;
+ const entity=entities.get(id),record=defaultTree?.tree??entity?.r;
+ let hit=ray.intersectObjects([...tiles.values()].map(a=>a.g.children[0]),false)[0],planeY;
+ if(!hit&&record?.floorLevel!==undefined&&entity){
+  planeY=entity.y;
+  const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),origin.y-planeY),new T.Vector3());
+  if(point)hit={point};
+ }
  if(hit&&record){
   drag={id,kind:defaultTree?'default-tree':undefined,x:record.x-hit.point.x-origin.x,z:record.z-hit.point.z-origin.z};
+  if(planeY!==undefined)drag.planeY=planeY;
   if(stackable(record.kind)){
    drag.items=stackAbove(records,id);
    drag.exclude=new Set([id,...drag.items.map(r=>r.id)]);
-   if(record.supportId!==undefined)drag.x=drag.z=0;
+   if(record.supportId!==undefined&&planeY===undefined)drag.x=drag.z=0;
   }
  }
  else $('message').textContent='Cannot drag here: terrain is not available beneath the pointer.';
@@ -1313,8 +1512,9 @@ canvas.addEventListener('mousedown',e=>{
  e.preventDefault();
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
  if(e.button===1)return;
+ if(e.button===0&&inspectButton.getAttribute('aria-pressed')==='true'){inspectAt(e);return;}
  if(mode==='walk'||mode==='fly'||driving){if(!controllerEnabled)canvas.requestPointerLock?.();return;}
- if(e.button===2){look=true;return;}
+ if(e.button===2){look={x:e.clientX,y:e.clientY};return;}
  if(e.button!==0)return;
  if(editKind()==='terrain'){terrainEditor.down(e);return;}
  let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
@@ -1373,6 +1573,10 @@ canvas.addEventListener('mousedown',e=>{
  }
  const object=pickEditableObject(ray);
  if(object?.tree)startObjectDrag(ray,null,object);
+ else if(object?.interior){
+  const id=promoteInteriorItem(object.interior);
+  if(id)startObjectDrag(ray,id);
+ }
  else if(object?.id)startObjectDrag(ray,object.id);
  else select(null);
 });
@@ -1390,6 +1594,11 @@ addEventListener('mouseup',event=>{
  }
 });addEventListener('mousemove',e=>{
  if(look&&!(e.buttons&2)||drag&&!(e.buttons&1))resetInput();
+ if(look){
+  yaw-=(e.clientX-look.x)*.0024;
+  pitch=Math.max(-1.5,Math.min(1.5,pitch-(e.clientY-look.y)*.0024));
+  look.x=e.clientX;look.y=e.clientY;return;
+ }
  if(mode==='editor'&&editKind()==='airfield'){
   const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
   if(airfieldEditor.mouseMove(ray.intersectObjects([...tiles.values()].map(a=>a.g.children[0]),false)[0]))return;
@@ -1404,7 +1613,9 @@ addEventListener('mouseup',event=>{
  }
  if(drag){
   let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera);
-  let hit=ray.intersectObjects([...tiles.values()].map(a=>a.g.children[0]),false)[0];
+  let hit=drag.planeY===undefined?ray.intersectObjects([...tiles.values()].map(a=>a.g.children[0]),false)[0]:
+   {point:ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),origin.y-drag.planeY),new T.Vector3())};
+  if(hit&&!hit.point)return;
   if(hit){
    let x=hit.point.x+origin.x+drag.x,z=hit.point.z+origin.z+drag.z;
    if(drag.kind==='road'){if(selectedRoadPoint===drag.id){let p=roadData.points[drag.id],changed=p.x!==x||p.z!==z;if(changed&&moveSelectedRoadPoint(x,z))drag.moved=true;}}
@@ -1418,6 +1629,14 @@ addEventListener('mouseup',event=>{
     }
     let entity=entities.get(drag.id);
     if(entity){
+     if(drag.planeY!==undefined){
+      const next={...entity.r,x,z};
+      if(!supportPoint(entities.get(next.supportId),x,z,next.floorLevel)){
+       $('message').textContent='Keep the object over a building floor.';return;
+      }
+      if(valid([next]))moveEntity(entity,next,drag.items);else $('message').textContent='Object position is outside the supported range.';
+      return;
+     }
      const target=dropTarget(ray,hit,entities,entity.r.kind,drag.exclude);
      const next={...entity.r,x,z};
      clearSupport(next);Object.assign(next,target);
@@ -1425,7 +1644,7 @@ addEventListener('mouseup',event=>{
     }
    }
   }
- }else if(document.pointerLockElement===canvas||look){yaw-=e.movementX*.0024;pitch=Math.max(-1.5,Math.min(1.5,pitch-e.movementY*.0024));}
+ }else lockedLook.move(e);
 });
 function changeEditKind(){
  const kind=editKind(),sculpt=kind==='terrain';
@@ -1477,6 +1696,10 @@ function featureFields(){
  if(!featureDraft)$('feature-status').textContent=feature?.kind==='patch-parking'?
   parkingBays(feature).length+' bays (2.5 × 5 m). Rows follow the first edge or its perpendicular.':'';
  $('feature-edit').hidden=!feature;$('feature-segment-row').hidden=!fence;$('feature-shape-row').hidden=!fence;
+ $('parking-building-row').hidden=feature?.kind!=='patch-parking';
+ if(feature?.kind==='patch-parking'){
+  updateParkingBuildingSelector($('parking-building'),$('parking-building-current'),residentBuildings(records),feature);
+ }
  let segments=$('feature-segment');segments.replaceChildren();
  if(fence){
   feature.segments.forEach((s,i)=>segments.add(new Option(`Segment ${i+1}`,String(i))));
@@ -1539,7 +1762,14 @@ $('feature-kind').onchange=()=>{$('feature-draw-shape-row').hidden=!isLinearFeat
 $('patch-kind').onchange=()=>{
  if(!selectedFeature||!isTerrainPatch(selectedFeature.kind))return;
  selectedFeature.kind=$('patch-kind').value;
+ if(selectedFeature.kind!=='patch-parking')delete selectedFeature.buildingId;
  refreshPatches([grassExclusionArea(selectedFeature)]);featureFields();persist();
+};
+$('parking-building').onchange=e=>{
+ if(selectedFeature?.kind!=='patch-parking')return;
+ if(e.target.value)selectedFeature.buildingId=e.target.value;
+ else delete selectedFeature.buildingId;
+ featureFields();persist();
 };
 $('feature-draw').onclick=()=>{
  select(null);selectFeature(null);
@@ -1577,19 +1807,28 @@ function roadFields(){let p=roadData.points[selectedRoadPoint];$('road-x').value
 function selectRoadPoint(id){flushTransform();selectedRoadPoint=id;roadView.select(selectedWay,selectedSegment,id);$('road-point').value=id||'';roadFields();}
 function roadSegmentFields(){
  let s=selectedWay?.segments[selectedSegment],input=$('road-point');input.replaceChildren(new Option('Choose a point',''));
+ const typeInput=$('road-type');
+ typeInput.querySelector('[value="mapped"]')?.remove();
+ $('road-osm-row').hidden=!s||!selectedWay?.osm;
  if(s){
   for(let [label,id] of [['Start',selectedWay.nodes[selectedSegment]],['End',selectedWay.nodes[selectedSegment+1]],...(s.kind==='quadratic'?[['Control',s.control]]:[])]){
    let count=roadData.ways.filter(w=>w.nodes.includes(id)).length;input.add(new Option(count>1?`${label} (${count} roads)`:label,id));
   }
-  $('road-shape').value=s.kind;$('road-type').value=s.roadType??selectedWay.roadType;
+  const type=s.roadType??selectedWay.roadType,mapped=type==='mapped';
+  const display=mapped?selectedWay.osm.tags.highway:type;
+  const supported=[...typeInput.options].some(option=>option.value===display);
+  if(!supported)typeInput.add(new Option('OSM · '+display,'mapped'));
+  typeInput.value=supported?display:'mapped';
+  $('road-use-osm').checked=mapped;
+  $('road-use-osm').disabled=mapped&&!supported;
+  $('road-shape').value=s.kind;
+ }else if(!typeInput.value){
+  typeInput.value='residential';
  }
  selectedRoadPoint=null;roadView.select(selectedWay,selectedSegment);roadFields();
 }
 function selectRoad(way,index=0){
  flushTransform();selectedWay=way;selectedSegment=index;$('road-selection').textContent=way?.osm?(way.osm.tags.name||way.osm.tags.highway)+' · OSM '+way.osm.id:way?.id??'No road selected';
- $('road-type').querySelector('[value="mapped"]')?.remove();
- if(way?.osm)$('road-type').add(new Option('OSM · '+way.osm.tags.highway,'mapped'));
- else if(!$('road-type').value)$('road-type').value='residential';
  let input=$('road-segment');input.replaceChildren();
  if(way)way.segments.forEach((s,i)=>input.add(new Option(`Segment ${i+1}`,String(i))));
  input.value=String(index);roadSegmentFields();
@@ -1632,7 +1871,14 @@ $('road-finish').onclick=()=>{
 };
 $('road-segment').onchange=e=>{if(selectedWay){flushTransform();selectedSegment=Number(e.target.value);roadSegmentFields();}};
 $('road-point').onchange=e=>selectRoadPoint(e.target.value||null);
-$('road-type').onchange=e=>{if(!selectedWay)return;flushTransform();selectedWay.segments[selectedSegment].roadType=e.target.value;roadsDirty.add(selectedWay.id);for(let id of [selectedWay.nodes[selectedSegment],selectedWay.nodes[selectedSegment+1]])for(let way of roadData.ways)if(way.nodes.includes(id))roadsDirty.add(way.id);transformDirty=true;flushTransform();};
+function changeRoadType(type){
+ if(!selectedWay)return;
+ flushTransform();selectedWay.segments[selectedSegment].roadType=type;
+ roadsDirty.add(selectedWay.id);for(let id of [selectedWay.nodes[selectedSegment],selectedWay.nodes[selectedSegment+1]])for(let way of roadData.ways)if(way.nodes.includes(id))roadsDirty.add(way.id);
+ transformDirty=true;flushTransform();roadSegmentFields();
+}
+$('road-type').onchange=e=>changeRoadType(e.target.value);
+$('road-use-osm').onchange=e=>changeRoadType(e.target.checked?'mapped':selectedWay.osm.tags.highway);
 $('road-shape').onchange=e=>{
  if(!selectedWay)return;flushTransform();let s=selectedWay.segments[selectedSegment],kind=e.target.value;
  if(kind==='quadratic'&&!s.control){let id=`road-control-${selectedWay.id}-${selectedSegment}`,i=0;while(Object.prototype.hasOwnProperty.call(roadData.points,id))id=`road-control-${selectedWay.id}-${selectedSegment}-${++i}`;let a=roadData.points[selectedWay.nodes[selectedSegment]],b=roadData.points[selectedWay.nodes[selectedSegment+1]];roadData.points[id]={id,x:(a.x+b.x)/2,z:(a.z+b.z)/2};s.control=id;}
@@ -1653,6 +1899,10 @@ for(const option of $('kind').options){
 }
 const industrialGroup=$('kind').querySelector('optgroup[label="Commercial and industrial"]');
 industrialGroup.replaceChildren(...Object.entries(industrialItems).map(([kind,[label]])=>new Option(label,kind)),new Option('Pallet','pallet'));
+const interiorGroup=document.createElement('optgroup');
+interiorGroup.label='Interiors';
+interiorGroup.replaceChildren(...Object.entries(interiorItems).map(([kind,[label]])=>new Option(label,kind)));
+$('kind').append(interiorGroup);
 for(const [size,[length,h]] of Object.entries(containerSizes))$('container-size').add(new Option(`${size} (${length} m, ${h} m high)`,size));
 $('container-size').value='20ft';
 for(const colour of Object.keys(containerColours))$('container-colour').add(new Option(colour[0].toUpperCase()+colour.slice(1),colour));
@@ -1672,6 +1922,28 @@ function applyContainerOptions(r){
  r.doorsOpen=$('container-doors-open').checked;
 }
 $('kind').addEventListener('change',()=>containerFields(objectCells.get(selected)));
+function lightTruckFields(r){
+ const editing=r?.kind==='light-truck';
+ $('light-truck-options').hidden=!editing&&$('kind').value!=='light-truck';
+ if(editing)$('light-truck-colour').value=r.lightTruckColour??defaultLightTruckColour;
+ previewLightTruckBody();
+}
+function previewLightTruckBody(){
+ const seed=$('seed').value;
+ $('light-truck-body').textContent=seed!==''&&Number.isFinite(Number(seed))?lightTruckBody(Number(seed)):'choose a seed';
+}
+$('kind').addEventListener('change',()=>lightTruckFields(objectCells.get(selected)));
+$('seed').addEventListener('input',previewLightTruckBody);
+function skipFields(r){
+ $('skip-options').hidden=r?.kind!=='skip';
+ if($('skip-options').hidden)return;
+ $('seed').value=r.seed;
+ $('skip-colour-seed').value=r.skipColourSeed??0;
+}
+function readSkipFields(r){
+ r.seed=$('seed').valueAsNumber;
+ r.skipColourSeed=$('skip-colour-seed').valueAsNumber;
+}
 function stackFields(r){
  $('stack-options').hidden=!stackable(r?.kind)&&!stackable($('kind').value);
  const support=r?.supportId===undefined?null:objectCells.get(r.supportId);
@@ -1725,11 +1997,30 @@ function previewSeedPaint(){
  $('seed-colour').textContent=name;
 }
 $('seed').addEventListener('input',previewSeedPaint);
+function plantFields(r){
+ $('plant-options').hidden=!isHouseplant(r?.kind);
+ if($('plant-options').hidden)return;
+ $('seed').value=r.seed;
+ $('pot-seed').value=r.potSeed??0;
+ $('pot-colour').value=r.potColour??defaultPotColour;
+}
+function readPlantFields(r){
+ r.seed=$('seed').valueAsNumber;
+ r.potSeed=$('pot-seed').valueAsNumber;
+ r.potColour=$('pot-colour').value;
+}
 function selectionFields(r){
+ skipFields(r);
+ plantFields(r);
  for(const [field,key] of [['px','x'],['pz','z'],['yaw','yaw'],['seed','seed']])$(field).value=r?(key==='yaw'?r[key]*180/Math.PI:r[key]):'';
+ $('object-name').value=r?.name??'';
+ $('interior-copy').hidden=!r||r.kind!=='interior-custom'&&!isInteriorItem(r.kind);
+ $('interior-elevation-row').hidden=$('interior-copy').hidden||r?.floorLevel===undefined;
+ $('interior-elevation').value=r?.interiorElevation??0;
+ $('interior-restore').hidden=!r?.removedInterior?.length;
  $('seed-paint').hidden=!['f40','barrel'].includes(r?.kind);
  previewSeedPaint();
- personFields(r);containerFields(r);stackFields(r);
+ personFields(r);containerFields(r);lightTruckFields(r);stackFields(r);
 }
 function showObjectTile(r){
  $('object-tile').textContent=r?'Map tile '+chunkKey(r.x,r.z)+' ('+CHUNK+' m)':'';
@@ -1738,7 +2029,7 @@ function select(id){
  flushTransform();if(id&&selectedFeature)selectFeature(null);selected=id;selectedDefaultTree=null;
  for(const field of ['px','pz','yaw','seed','apply','tree-species'])$(field).disabled=false;
  if(selectionBox){scene.remove(selectionBox);selectionBox.geometry.dispose();selectionBox.material.dispose();selectionBox=null;}
- let r=objectCells.get(id);$('selection').textContent=r?`${r.kind} / ${r.id}`:'No selection';selectionFields(r);showObjectTile(r);
+ let r=objectCells.get(id);$('selection').textContent=r?`${r.name?r.name+' / ':''}${r.kind} / ${r.id}`:'No selection';selectionFields(r);showObjectTile(r);
  $('tree-options').hidden=r?.kind!=='tree';
  $('tree-species').value=r?.treeSpecies??'';
  showBuildingPreview(r);
@@ -1772,13 +2063,14 @@ function promoteDefaultTree(changes){
  return entities.get(record.id);
 }
 // Cursor preview and click use the same ray, including water and stack snaps.
+let interiorCopy=null;
 function placementTarget(ray){
  if(harbourPlans[$('kind').value]){
   const water=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),origin.y),new T.Vector3());
   if(water)return {x:water.x+origin.x,z:water.z+origin.z};
  }
  const hits=ray.intersectObjects([...tiles.values()].map(a=>a.g.children[0]),false),hit=hits[0],p=hit?.point;
- const target=dropTarget(ray,hit,entities,$('kind').value.split(':')[0]);
+ const target=dropTarget(ray,hit,entities,interiorCopy?.kind??$('kind').value.split(':')[0]);
  if(target)return target;
  return p?{x:p.x+origin.x,z:p.z+origin.z}:null;
 }
@@ -1787,26 +2079,45 @@ function aim(){
  return placementTarget(ray)??{x:eye.x-Math.sin(yaw)*12,z:eye.z-Math.cos(yaw)*12};
 }
 function placementRecord(position,id){
+ if(interiorCopy){
+  const {kind,name,seed,interiorPieces,interiorElevation,interiorLight,yaw}=interiorCopy;
+  const copy={id,kind,...(name?{name}:{}),...position,yaw:yaw+Number($('placement-angle').value)*Math.PI/180,seed,
+   ...(interiorPieces?{interiorPieces}:{}),...(interiorLight?{interiorLight}:{}),
+   ...(interiorElevation!==undefined&&!isHouseplant(kind)?{interiorElevation}:{})};
+  if(isHouseplant(kind))readPlantFields(copy);
+  return copy;
+ }
  const [kind,layout]=$('kind').value.split(':');
  const attribute=kind==='tree'?'treeSpecies':kind==='house'?'housePlan':'commercialPlan';
  // Stacked items inherit their support's angle before any manual adjustment.
  const angle=Number($('placement-angle').value)*Math.PI/180;
  const r={id,kind,...(layout?{[attribute]:layout}:{}),...position,yaw:(position.yaw??0)+angle,seed:serial+1};
- if(kind==='industrial-hall'){
-  r.hall=hallDimensions($);
-  if(!$('hall-options').hidden){
+ if(kind==='industrial-hall'||kind==='greenhouse'){
+  const field=kind==='greenhouse'?'greenhouse':'hall';
+  r[field]=field==='greenhouse'?greenhouseDimensions($):hallDimensions($);
+  if(!$(field+'-options').hidden){
    r.seed=$('seed').valueAsNumber;
    if($('house-plan').value)r.commercialPlan=$('house-plan').value;
    else delete r.commercialPlan;
   }
  }
  if(kind==='iso-container')applyContainerOptions(r);
+ if(kind==='light-truck'){
+  if($('seed').value!=='')r.seed=Number($('seed').value);
+  r.lightTruckColour=$('light-truck-colour').value;
+ }
+ if(kind==='skip'&&!$('skip-options').hidden)readSkipFields(r);
+ if(isHouseplant(kind)){
+  if($('plant-options').hidden)r.potSeed=serial;
+  else readPlantFields(r);
+ }
  if(kind==='person')r.person=personControls();
  return r;
 }
 function placeObject(position){
  if(isGroupPlacement())return placeGroup(position);
  const r=placementRecord(position,`user-${Date.now()}-${serial}`),kind=r.kind;
+ if(kind==='greenhouse'&&!valid([r])){$('message').textContent='Check greenhouse dimensions and seed.';return false;}
  if(kind==='industrial-hall'&&!valid([r])){$('message').textContent='Check the industrial dimensions and seed.';return false;}
  if(kind==='person'&&!valid([r])){$('message').textContent=personValueError;return false;}
  if(!validBoatPlacement(r)||!validPersonPlacement(r))return false;
@@ -1860,24 +2171,34 @@ function updatePlacementPreview(){
 }
 $('place').onclick=()=>{if(placeObject(aim()))cancelPlacement();};
 function cancelPlacement(){
- if(placing&&!selected&&!$('hall-options').hidden)showBuildingPreview(null);
+ if(placing&&!selected&&(!$('hall-options').hidden||!$('greenhouse-options').hidden))showBuildingPreview(null);
+ if(placing&&!selected)plantFields(null);
  placementPreview.clear();lastSnapAngle=null;
  $('placement-angle-row').hidden=true;$('placement-angle').value=0;
  canvas.style.cursor='';
- placing=false;$('place-on-map').disabled=false;$('cancel-placement').hidden=true;$('place-status').textContent='';
+ placing=false;interiorCopy=null;$('place-on-map').disabled=false;$('cancel-placement').hidden=true;$('place-status').textContent='';
  objectPicker.setPlacement(false);
 }
 function startPlacement(){
+ interiorCopy=null;
  const [kind,layout]=$('kind').value.split(':');
+ const size=kind==='greenhouse'&&!$('greenhouse-options').hidden?greenhouseDimensions($):null;
  const previous=kind==='industrial-hall'&&!$('hall-options').hidden?hallDimensions($):null;
  placementPreview.clear();placementDirty=true;placementCursor.set(0,0);lastSnapAngle=null;
  $('placement-angle').value=0;$('placement-angle-row').hidden=isGroupPlacement();
  canvas.style.cursor='crosshair';
  select(null);placing=true;$('place-on-map').disabled=true;$('cancel-placement').hidden=false;
+ if(kind==='greenhouse'){
+  $('seed').value=serial+1;
+  showBuildingPreview({kind,commercialPlan:layout,greenhouse:validGreenhouse(size)?size:defaultGreenhouse});
+ }
  if(kind==='industrial-hall'){
   $('seed').value=serial+1;
   showBuildingPreview({kind,commercialPlan:layout,hall:validHall(previous)?previous:undefined});
  }
+ if(isHouseplant(kind))plantFields({kind,seed:serial+1,potSeed:serial});
+ if(kind==='skip')skipFields({kind,seed:serial+1,skipColourSeed:0});
+ if(kind==='light-truck'){$('seed').value=serial+1;previewLightTruckBody();}
  objectPicker.setPlacement(true);
  $('place-status').textContent='Move to preview '+$('kind').selectedOptions[0].text+'. Use [ / ] or R to rotate. Click to place.';
 }
@@ -1937,10 +2258,31 @@ const terrainPatchPicker=createTerrainPatchPicker({$,thumbnail:terrainPatchPrevi
 });
 $('place-on-map').onclick=startPlacement;
 $('cancel-placement').onclick=cancelPlacement;
+$('interior-copy').onclick=()=>{
+ const r=objectCells.get(selected);
+ if(!r||r.kind!=='interior-custom'&&!isInteriorItem(r.kind))return;
+ $('kind').value=isInteriorItem(r.kind)?r.kind:'interior-chair';
+ startPlacement();interiorCopy={...r};plantFields(r);
+ if(r.kind==='interior-custom')objectPicker.setPlacement(false);
+ $('place-status').textContent=`Move to preview a copy of ${r.name||r.kind}. Use [ / ] or R to rotate. Click to place.`;
+};
+$('interior-restore').onclick=()=>{
+ const r=objectCells.get(selected);
+ if(!r?.removedInterior?.length)return;
+ if(!confirm('Restore the original interior items? Edited copies will remain and may overlap the restored items.'))return;
+ delete r.removedInterior;
+ removeEntity(r.id);stream();select(r.id);persist();
+};
 $('apply').onclick=()=>{
  const r=selectedDefaultTree?defaultTreeObject(selectedDefaultTree):records.find(r=>r.id===selected);
  if(!r)return;
  const a={...r,x:Number($('px').value),z:Number($('pz').value),yaw:Number($('yaw').value)*Math.PI/180,seed:Number($('seed').value)};
+ const name=$('object-name').value.trim();
+ if(name)a.name=name;else delete a.name;
+ if(r.kind==='greenhouse'){
+  a.greenhouse=greenhouseDimensions($);
+  if(!validGreenhouse(a.greenhouse)){$('message').textContent='Check greenhouse width, length and height.';return;}
+ }
  if(r.kind==='industrial-hall'){
   a.hall=hallDimensions($);
   if(!validHall(a.hall)){$('message').textContent='Check width, length and floor count.';return;}
@@ -1949,6 +2291,11 @@ $('apply').onclick=()=>{
   const key=r.kind==='house'?'housePlan':'commercialPlan';
   if($('house-plan').value)a[key]=$('house-plan').value;
   else delete a[key];
+  if(r.removedInterior?.length&&(a.seed!==r.seed||a[key]!==r[key]||
+   JSON.stringify(a.hall)!==JSON.stringify(r.hall)||
+   r.kind==='greenhouse'&&Object.keys(defaultGreenhouse).some(key=>a.greenhouse[key]!== (r.greenhouse??defaultGreenhouse)[key]))){
+   $('message').textContent='This building has edited interior items. Its layout, seed and dimensions cannot be changed.';return;
+  }
  }
  if(r.kind==='tree'){
   if($('tree-species').value)a.treeSpecies=$('tree-species').value;
@@ -1956,6 +2303,13 @@ $('apply').onclick=()=>{
  }
  if(r.kind==='person')a.person=personControls();
  if(r.kind==='iso-container')applyContainerOptions(a);
+ if(isHouseplant(r.kind))readPlantFields(a);
+ if(r.kind==='light-truck')a.lightTruckColour=$('light-truck-colour').value;
+ if(r.kind==='skip')readSkipFields(a);
+ if((r.kind==='interior-custom'||isInteriorItem(r.kind))&&r.floorLevel!==undefined){
+  if($('interior-elevation').value===''){$('message').textContent='Enter a height above the floor.';return;}
+  a.interiorElevation=Number($('interior-elevation').value);
+ }
  if(!valid([a])){$('message').textContent=r.kind==='person'?personValueError:'Invalid object values.';return;}
  if(!validBoatPlacement(a)||!validPersonPlacement(a))return;
  if(r.kind==='person'&&$('message').textContent===personValueError)$('message').textContent='';
@@ -2056,20 +2410,28 @@ $('clear').onclick=()=>{
  if(confirm('Reset all Alderney terrain, feature, object, road, airfield, quay and tree-clearing edits? Export a backup first.'))replaceWorld(worldEditor.initial());
 };
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();worldView.resize(innerWidth,innerHeight);});
-$('weather').onchange=e=>environment.setWeather(e.target.value);
+bindEnvironmentPreferences({weather:$('weather'),automaticTime:$('auto-time'),time:$('time'),status:$('environment-save-status')},
+ environment,new URL('.',location.href).pathname);
 $('tile-lines').onchange=e=>{showTileLines=e.target.checked;for(let {g} of tiles.values())g.userData.setTileLines(showTileLines);};
-$('auto-time').onchange=e=>environment.setAutomaticTime(e.target.checked);
-$('time').oninput=e=>{environment.setTime(Number(e.target.value));$('auto-time').checked=false;environment.setAutomaticTime(false);};
 // Simple coloured humanoid proxy, visible while editing.
 const avatar=new T.Group();for(let [x,y,z,w,h,d,c] of [[0,1.2,0,.47,.65,.26,0x376575],[0,1.69,0,.28,.3,.27,0xd5ae87],[-.15,.45,0,.19,.85,.22,0x3a4247],[.15,.45,0,.19,.85,.22,0x3a4247],[-.34,1.19,0,.17,.58,.19,0x376575],[.34,1.19,0,.17,.58,.19,0x376575]]){let m=new T.Mesh(sharedBox,material(c));m.position.set(x,y,z);m.scale.set(w,h,d);avatar.add(m);}enableObjectShadows(avatar);scene.add(avatar);
 stage('Generating '+landscape.name+'…',2);await new Promise(requestAnimationFrame);
 const previousPosition=playerPosition.load();
-positionPlayer(previousPosition);
+positionPlayer(previousPosition?.viewMode?previousPosition.player:previousPosition);
+if(previousPosition?.viewMode){
+ mode='fly';Object.assign(eye,{x:previousPosition.x,y:previousPosition.y,z:previousPosition.z});
+ yaw=previousPosition.yaw;pitch=previousPosition.pitch;rebase();updateDrivingHud();
+}
 while(tileStream.pending){
  await new Promise(resolve=>setTimeout(resolve,0));
  tileStream.update(mode==='walk'?player:eye,lod.detail);
 }
-if(!aboard&&previousPosition&&blocked(player.x,player.z))reset();
+if(mode==='walk'&&!aboard&&previousPosition&&blocked(player.x,player.z)){
+ mode='fly';
+ Object.assign(eye,{x:previousPosition.x,y:previousPosition.y+1.65,z:previousPosition.z});
+ yaw=previousPosition.yaw;pitch=previousPosition.pitch;rebase();updateDrivingHud();
+ $('view-status').textContent='Saved walking position is obstructed; restored the view in flight mode.';
+}
 streamFeatures(eye);
 at(camera,eye.x,eye.y,eye.z);
 camera.rotation.set(pitch,yaw,0,'YXZ');
@@ -2102,7 +2464,8 @@ scene.add(warmup);
 try{await worldView.prepare();}
 finally{dispose(warmup);warmup.clear();}
 worldView.render();
-stage('Ready',4);$('loading').hidden=true;localStreamingReady=true;
+stage('Ready',4);$('loading').hidden=true;$('inspect-object').hidden=false;localStreamingReady=true;
+savePlayerPosition();
 if(!sharedMode&&!objectChunkStream)resumeLocalStreaming();
 let last=performance.now(),frames=0,lastStats=last,lastPositionSave=last,longestFrame=0;
 const minimap=$('minimap'),minimapContext=minimap.getContext('2d');
@@ -2121,6 +2484,8 @@ function tick(now){
  const elapsed=Math.max(0,(now-last)/1000);
  if(showTimings)longestFrame=Math.max(longestFrame,elapsed*1000);
  let dt=Math.min(.05,elapsed);last=now;
+ const mouseView=lockedLook.frame(yaw,pitch);
+ if(mouseView)({yaw,pitch}=mouseView);
  yaw+=(Number(pressed('TurnLeft'))-Number(pressed('TurnRight')))*1.8*dt;
  let f=Number(pressed('KeyW'))-Number(pressed('KeyS')),s=Number(pressed('KeyD'))-Number(pressed('KeyA')),l=Math.hypot(f,s)||1,spd=(mode==='walk'?(keys.has('ShiftLeft')?8:4.3):(keys.has('ShiftLeft')?65:18))*dt;
  let dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*spd/l,dz=(-s*Math.sin(yaw)-f*Math.cos(yaw))*spd/l;
@@ -2131,7 +2496,18 @@ function tick(now){
   const advance=e.boat?stepBoat:stepDriving;
   advance(state,{throttle:f,steer:-s},dt,canDriveTo);
   if(state.x!==previous.x||state.z!==previous.z||state.yaw!==previous.yaw){
-   Object.assign(e.r,{x:state.x,z:state.z,yaw:state.yaw});objectCells.put(e.r);positionEntity(e);driveDirty=true;
+   Object.assign(e.r,{x:state.x,z:state.z,yaw:state.yaw});
+   if(e.r.kind==='forklift'){
+    checkSupport(e.r);
+    if(e.r.supportId===undefined)for(const building of entities.values()){
+     if(!building.plan?.industrial||Math.abs(e.y-building.y)>.65)continue;
+     const dx=e.r.x-building.r.x,dz=e.r.z-building.r.z,c=Math.cos(building.r.yaw),s=Math.sin(building.r.yaw);
+     if(floorRoom(building.plan,0,c*dx-s*dz,s*dx+c*dz)){
+      e.r.supportId=building.r.id;e.r.floorLevel=0;break;
+     }
+    }
+   }
+   objectCells.put(e.r);positionEntity(e);driveDirty=true;
    if(!driveNotice.startsWith('Save failed:'))driveNotice='';
   }
   yaw+=wrappedAngle(state.yaw-previous.yaw);
@@ -2157,9 +2533,13 @@ function tick(now){
   let ground=groundAt(player.x,player.z);if(player.y<=ground+.03&&pressed('Space'))vy=4.5;vy-=9.8*dt;player.y=Math.max(ground,player.y+vy*dt);if(player.y===ground)vy=0;Object.assign(eye,{x:player.x,y:player.y+1.65,z:player.z});
  }else{
   eye.x+=dx;eye.z+=dz;
-  const ground=landscape?.field(eye.x,eye.z);
-  const floor=ground?Math.max(ground.height,ground.water):height(eye.x,eye.z);
-  eye.y=Math.max(floor+1,eye.y+(Number(pressed('Space'))-Number(pressed('KeyQ')||keys.has('KeyC')))*spd);
+  const dy=(Number(pressed('Space'))-Number(pressed('KeyQ')||keys.has('KeyC')))*spd;
+  // A stationary editor view may be below the flight clearance.
+  if(mode!=='editor'||dx||dy||dz){
+   const ground=landscape?.field(eye.x,eye.z);
+   const floor=ground?Math.max(ground.height,ground.water):height(eye.x,eye.z);
+   eye.y=Math.max(floor+1,eye.y+dy);
+  }
   if(mode==='editor'){
    if((editKind()==='features'||editKind()==='patches')&&selectedFeaturePoint){
     let p=currentFeaturePoint(),next=p&&transformFromKeys({...p,yaw:0},keys,dt,yaw);
@@ -2192,18 +2572,22 @@ function tick(now){
  if(showTimings)costs.motion+=performance.now()-motionStart;
  at(camera,eye.x,eye.y,eye.z);
  if(driving&&!driving.entity.aircraft)camera.quaternion.copy(driving.entity.group.quaternion).multiply(driverLook.setFromEuler(driverEuler.set(pitch,wrappedAngle(yaw-driving.entity.r.yaw),0)));
- else camera.rotation.set(pitch,yaw,0,'YXZ');
+ else camera.rotation.set(pitch,yaw,mode==='editor'?editorRoll:0,'YXZ');
  camera.updateMatrixWorld();
  if(showInternalData.checked)updateJourneyOverlay(now);
+ updateInspector(now);
  if(mode==='editor'&&editKind()==='terrain'){camera.updateMatrixWorld();terrainEditor.update(dt);}
  if(placing)updatePlacementPreview();
- avatar.visible=mode==='editor';at(avatar,player.x,player.y,player.z);avatar.rotation.y=yaw;
+ // Hide the walking proxy while the camera is inside or beside its head.
+ avatar.visible=mode==='editor'&&Math.hypot(eye.x-player.x,eye.y-player.y-1.65,eye.z-player.z)>.55;
+ at(avatar,player.x,player.y,player.z);avatar.rotation.y=yaw;
  if(selectionBox&&entities.has(selected)){
   selectionBox.visible=entities.get(selected).group.visible;
   if(selectionBox.visible)selectionBox.update();
  }
  updateDefaultTreeSelection();
  let occupied=[...entities.values()].find(e=>{
+  if(e.sheltered)return e.sheltered(e.r,eye,e.y);
   if(e.r.kind==='iso-container'){
    if(!e.r.doorsOpen)return false;
    const p=e.group.worldToLocal(new T.Vector3(eye.x-origin.x,eye.y-origin.y,eye.z-origin.z));

@@ -50,6 +50,8 @@ test('terrain jobs finish out of order and failed workers resume the same stream
  assert.equal(tiles.size,0);
  a.onmessage({data:'first'});
  stream.update(point,1);
+ assert.deepEqual([...tiles.values()].map(e=>e.g),['first']);
+ stream.update(point,1);
  assert.deepEqual([...tiles.values()].map(e=>e.g),['first','second']);
  b.onerror();
  assert.ok(workers.every(w=>w.done));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTrafficStream,trafficFrames,createJourneySelector} from '../src/streaming/traffic-stream.js';
-import {createTrafficSimulation} from '../src/world/traffic.js';
+import {createTrafficSimulation,trafficDebugTrace} from '../src/world/traffic.js';
 
 const points={a:{x:0,z:0},b:{x:0,z:100}};
 const ways=[{id:'road',roadType:'residential',nodes:['a','b'],segments:[{kind:'line'}]}];
@@ -115,13 +115,55 @@ test('worker route responses are scoped to the currently selected car',t=>{
  for(let i=0;i<10;i++)stream.update(1/30);
  assert.equal(worker.messages.at(-1).routeId,'a');
  stream.select('b');
- worker.reply({routeId:'a',route:{id:'a',red:[],green:[]},frames});
+ worker.reply({routeId:'a',route:{id:'a',red:[],green:[]},debug:{id:'a'},frames});
  assert.equal(stream.route,null);
+ assert.equal(stream.debug,null);
  for(let i=0;i<10;i++)stream.update(1/30);
  assert.equal(worker.messages.at(-1).routeId,'b');
  const route={id:'b',red:[],green:[]};
- worker.reply({routeId:'b',route,frames});
+ const debug={id:'b',tracks:[],occupied:[]};
+ worker.reply({routeId:'b',route,debug,frames});
  assert.equal(stream.route,route);
+ assert.equal(stream.debug,debug);
+ stream.select(null);
+ assert.equal(stream.debug,null);
+});
+
+test('traffic diagnostics report nearby tracks, occupied bodies and the selected car blocker',()=>{
+ const sim=createTrafficSimulation(points,ways,{count:0}),edge=sim.graph.edges[0];
+ const selected={id:'selected',edge,along:10,x:1,z:50,yaw:0,speed:0,stopReason:'queue',blockedBy:'other'};
+ const other={id:'other',edge,x:1,z:60,yaw:0,speed:0};
+ sim.vehicles.push(selected,other,{id:'hidden',edge,x:1,z:55,yaw:0,parked:true});
+ const debug=trafficDebugTrace(sim,selected);
+ assert.equal(debug.reason,'queue');
+ assert.equal(debug.blockedBy,'other');
+ assert.equal(debug.track,edge.id);
+ assert.equal(debug.priority,'unmarked');
+ assert.equal(debug.lineDistance,edge.length-17);
+ assert.equal(debug.next,null);
+ assert.equal(debug.tracks.length,6,'both tracks include direction arrows');
+ assert.equal(debug.occupied.length,2,'hidden parked cars do not occupy a visible body');
+ assert.equal(trafficDebugTrace(sim,undefined),null);
+});
+
+test('traffic diagnostics identify give-way state and the intended exit',()=>{
+ const pts={a:{x:-50,z:0},j:{x:0,z:0},b:{x:50,z:0},c:{x:0,z:50}};
+ const roads=[
+  {id:'main',roadType:'distributor',nodes:['a','j','b'],segments:[{kind:'line'},{kind:'line'}]},
+  {id:'minor',roadType:'service',nodes:['j','c'],segments:[{kind:'line'}]}
+ ];
+ const sim=createTrafficSimulation(pts,roads,{count:0}),edge=(a,b)=>sim.graph.edges.find(item=>item.from===a&&item.to===b);
+ const minor={id:'minor',edge:edge('c','j'),next:edge('j','a'),along:40,x:0,z:10,yaw:0,speed:0,maxSpeed:7,stopReason:'give-way',blockedBy:'main'};
+ sim.vehicles.push(minor);
+ const debug=trafficDebugTrace(sim,minor);
+ assert.equal(debug.priority,'give way');
+ assert.equal(debug.next,minor.next.id);
+ assert.equal(debug.reason,'give-way');
+ assert.equal(debug.blockedBy,'main');
+ assert.equal(debug.lineDistance,Math.max(0,minor.edge.length-sim.priorityStopDistance(minor.edge)-minor.along));
+ minor.parked=true;
+ assert.equal(trafficDebugTrace(sim,minor).priority,'parked');
+ assert.equal(trafficDebugTrace(sim,minor).lineDistance,null);
 });
 
 test('traffic falls back locally on startup failure or a lost worker',()=>{

@@ -5,7 +5,7 @@ require dirname(__DIR__) . '/editor/validate.php';
 require dirname(__DIR__) . '/editor/storage.php';
 
 $world = json_decode('{"version":3,"records":[],"points":{"a":{"id":"a","x":0,"z":0},"b":{"id":"b","x":20,"z":0},"c":{"id":"c","x":0,"z":20}},"ways":[]}');
-foreach (['office', 'warehouse', 'factory', 'retail', 'cafe', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'car', 'saloon', 'hatchback', 'sports-car','f40', 'van', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel'] as $i => $kind) {
+foreach (['office', 'warehouse', 'factory', 'retail', 'cafe', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'car', 'saloon', 'hatchback', 'sports-car','f40', 'forklift', 'light-truck', 'van', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel'] as $i => $kind) {
     $world->records[] = (object)['id' => $kind, 'kind' => $kind, 'x' => $i * 20, 'z' => 0, 'yaw' => 0, 'seed' => $i];
 }
 foreach (['office' => ['studio','suites','hub'], 'cafe' => ['coffee','bistro','social'], 'factory' => ['assembly','machining','packing'],

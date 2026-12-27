@@ -1,6 +1,6 @@
 import {roadPriority,throughArms} from './traffic-rules.js';
 // Approximate full widths in metres for ways without a mapped width.
-const widths={unclassified:5.6,residential:4.8,service:3.6,track:3.1,pedestrian:3.2,footway:1.65,path:1.28,steps:1.5};
+const widths={distributor:8,unclassified:5.6,residential:4.8,service:3.6,track:3.1,pedestrian:3.2,footway:1.65,path:1.28,steps:1.5};
 const trails=['footway','path','steps'];
 export function mappedStyle(tags){
  const type=tags.highway;
@@ -14,7 +14,9 @@ export function mappedStyle(tags){
  const surface=loose?'earth':paved||type==='footway'||type==='steps'||type==='pedestrian'?'paved':rank<=1?'earth':'asphalt';
  const traffic=(rank===3||type==='service'&&!['driveway','parking_aisle'].includes(tags.service))&&
   !['private','no'].includes(tags.access);
- return {width,rank,surface,traffic};
+ return {width,rank,surface,traffic,...(type==='distributor'?{
+  pavement:{width:1.5,sides:'both'},markings:{center:'dashed',edges:true}
+ }:{})};
 }
 
 export function indexRoads(roads){

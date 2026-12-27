@@ -4,7 +4,8 @@ import {housePlans,buildHousePlan} from '../src/world/house-plans.js';
 import {commercialPlans,buildCommercialPlan} from '../src/world/commercial-plans.js';
 import {buildingBlocked} from '../src/world/plan-geometry.js';
 import {windowOpening,exteriorWallPanels} from '../src/world/building-windows.js';
-import {roomCeiling,roomLights,interiorLightLayout,interiorLightSources,selectInteriorLights} from '../src/world/interior-lighting.js';
+import {roomCeiling,roomLights,ceilingLightItem,interiorLightLayout,interiorLightSources,selectInteriorLights} from '../src/world/interior-lighting.js';
+import {interiorItemKey,captureInteriorItem} from '../src/world/interior-items.js';
 import {industrialExterior} from '../src/assets/factory.js';
 import {buildingInteriorState,interiorOwners} from '../src/world/interior-streaming.js';
 
@@ -112,7 +113,17 @@ test('lighting sources include every room and floor without requiring an observe
   assert.equal(sources.windows.length,plan.windows.length);
   assert.equal(sources.lamps.length,plan.rooms.reduce((n,room)=>n+roomLights(plan,room).length,0));
   for(const room of plan.rooms)for(const fixture of roomLights(plan,room))
-   assert.ok(sources.lamps.some(p=>p.x===fixture.x&&p.y===fixture.y&&p.z===fixture.z&&p.ceiling===roomCeiling(plan,room)));
+   assert.ok(sources.lamps.some(p=>p.x===fixture.x&&p.y===fixture.y&&p.z===fixture.z&&p.ceiling===roomCeiling(plan,room)&&
+    p.itemKey===interiorItemKey(ceilingLightItem(plan,room,fixture))));
+ }
+});
+
+test('a captured ceiling fixture retains its original light source height',()=>{
+ for(const plan of plans)for(const room of plan.rooms){
+  const p=roomLights(plan,room)[0],item=ceilingLightItem(plan,room,p);
+  const captured=captureInteriorItem(item.boxes,item.level,plan.rise);
+  const floor=item.level*plan.rise+(item.level?0:.004);
+  assert.ok(Math.abs(floor+captured.interiorElevation+item.light.offsetY-p.y)<1e-9);
  }
 });
 

@@ -5,6 +5,27 @@ import {createCells,featureBounds} from '../src/streaming/cells.js';
 import {desiredTiles} from '../src/world/world.js';
 import {alderney} from '../src/world/alderney.js';
 import {visibleRoads} from '../src/rendering/road-lines.js';
+import {createGrassRefreshQueue} from '../src/streaming/grass-refresh.js';
+
+test('streamed grass updates are spread out, coalesced and skip replaced tiles',()=>{
+ const a={key:'a'},b={key:'b'},old={},replacement={},other={};
+ const tiles=new Map([['a',{g:old}],['b',{g:other}]]),callbacks=[],updated=[];
+ const queue=createGrassRefreshQueue(tiles,(t,g)=>updated.push([t.key,g]),work=>callbacks.push(work));
+ queue.request(a,old);queue.request(a,old);queue.request(b,other);
+ assert.equal(callbacks.length,1);
+ tiles.set('a',{g:replacement});
+ callbacks.shift()();
+ assert.deepEqual(updated,[]);
+ assert.equal(callbacks.length,1);
+ callbacks.shift()();
+ assert.deepEqual(updated,[['b',other]]);
+ queue.request(a,replacement);queue.request(a,replacement);
+ callbacks.shift()();
+ assert.deepEqual(updated,[['b',other],['a',replacement]]);
+ queue.request(a,replacement);queue.cancel('a');
+ callbacks.shift()();
+ assert.equal(updated.length,2);
+});
 
 function fixture(cost=0){
  const tiles=new Map(),live=new Set(),mounted=new Set();
@@ -82,6 +103,15 @@ test('a viewpoint change waits for background terrain instead of rebuilding it s
  stream.update(destination,1);
  assert.ok(built>before);
  assert.ok(stream.pending>0,'completed tiles continue to mount over subsequent frames');
+});
+
+test('ordinary streaming builds at most one terrain tile per frame even when tiles are cheap',()=>{
+ let built=0;
+ const stream=createTileStream({tiles:new Map(),build(){built++;return {};},mount(){},release(){}});
+ stream.update({x:0,z:0},1);
+ assert.equal(built,1);
+ stream.update({x:0,z:0},1);
+ assert.equal(built,2);
 });
 
 test('cell queries track in-place vehicle moves, pinned selections, replacement and deletion',()=>{

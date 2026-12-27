@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {stackable,floorRoom} from '../world/stacks.js';
+import {isHouseplant} from '../world/interior-items.js';
+import {stackable,floorPlaceable,floorRoom} from '../world/stacks.js';
 
 const decks=new Set(['pallet','iso-container','crate']);
 const vertical=new T.Vector3(0,1,0);
@@ -32,7 +33,7 @@ export function supportPoint(base,x,z,level){
 export function restOn(e,base){
  const point=supportPoint(base,e.r.x,e.r.z,e.r.floorLevel);
  if(!point||!e.bounds)return false;
- point.y-=e.bounds.min.y;
+ point.y+=(e.r.floorLevel===undefined?0:e.r.interiorElevation??0)-e.bounds.min.y;
  point.applyQuaternion(base.group.quaternion);
  const p=base.renderPosition??base.r;
  e.renderPosition={x:p.x+point.x,z:p.z+point.z};
@@ -42,15 +43,33 @@ export function restOn(e,base){
  return true;
 }
 export function dropTarget(ray,ground,entities,kind,exclude){
- if(!stackable(kind))return;
+ if(!stackable(kind)&&kind!=='forklift')return;
  let nearest=ground?.distance??Infinity,base,point,floor;
  for(const e of entities.values()){
   if(exclude?.has(e.r.id))continue;
   const group=e.group;
   // Intersect finite room slabs directly, independent of streamed furnishings.
   // The ray and group use the floating origin, saved coordinates use world metres.
-  if(e.plan?.rooms&&ray.ray.direction.y<0){
+  if(e.plan?.rooms&&floorPlaceable(kind,e.plan)&&ray.ray.direction.y<0){
    const {origin,direction}=ray.ray,{plan,r}=e;
+   // Built-in tables and sills are part of the building, so save the
+   // surface height relative to its storey instead of a mesh instance ID.
+   if(isHouseplant(kind)&&kind!=='interior-plant-floor'&&group.visible&&
+    ray.ray.distanceToPoint(group.position)<Math.hypot(e.w,e.d,plan.rise*plan.levels)){
+    group.updateWorldMatrix(true,true);
+    for(const hit of ray.intersectObject(group,true)){
+     if(hit.distance>=nearest)break;
+     if(hit.face?.normal.y<.99||!hit.object.visible)continue;
+     const height=hit.point.y-group.position.y,level=Math.floor(height/plan.rise);
+     const elevation=height-floorY(plan,level);
+     if(elevation<.1||elevation>2.1)continue;
+     const x=r.x+hit.point.x-group.position.x,z=r.z+hit.point.z-group.position.z;
+     if(!supportPoint(e,x,z,level))continue;
+     nearest=hit.distance;base=null;
+     floor={x,z,supportId:r.id,floorLevel:level,interiorElevation:elevation};
+     break;
+    }
+   }
    for(let level=plan.levels-1;level>=0;level--){
     const t=(group.position.y+floorY(plan,level)-origin.y)/direction.y;
     if(t<0||t>=nearest)continue;
@@ -58,11 +77,11 @@ export function dropTarget(ray,ground,entities,kind,exclude){
     if(Math.abs(dx)>e.w+e.d||Math.abs(dz)>e.w+e.d)continue;
     const x=r.x+dx,z=r.z+dz;
     if(!supportPoint(e,x,z,level))continue;
-    nearest=t;floor={x,z,supportId:r.id,floorLevel:level};base=null;
+    nearest=t;floor={x,z,supportId:r.id,floorLevel:level,...(isHouseplant(kind)?{interiorElevation:0}:{})};base=null;
     break;
    }
   }
-  if(!e.bounds||!group.visible)continue;
+  if(!stackable(kind)||!e.bounds||!group.visible)continue;
   group.updateWorldMatrix(true,false);
   const localRay=ray.ray.clone().applyMatrix4(group.matrixWorld.clone().invert());
   const local=localRay.intersectBox(e.bounds,new T.Vector3());

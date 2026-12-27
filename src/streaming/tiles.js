@@ -6,7 +6,7 @@ function overlaps(a,b){
 
 // Only mounted leaves participate in raycasts, edits and rendering. During
 // refinement keep the old parent until all replacement leaves can swap in.
-export function createTileStream({tiles,build,mount,release,radius=2,now=()=>performance.now(),budgetMs=5,pool}){
+export function createTileStream({tiles,build,mount,release,radius=2,pool}){
  const staged=new Map();
  let previous='',queue=[];
  function invalidate(){
@@ -45,13 +45,12 @@ export function createTileStream({tiles,build,mount,release,radius=2,now=()=>per
   const key=[Math.floor(p.x/(CHUNK/2)),Math.floor(p.z/(CHUNK/2)),detail].join(',');
   if(key!==previous){plan(p,detail);previous=key;}
   if(!force&&queue.length)pool?.prepare(queue,staged);
-  const start=now();
   let built=0;
   while(queue.length){
    const {t,group}=queue[0];
    if(tiles.has(t.key)){queue.shift();continue;}
    if(!staged.has(t.key)){
-    if(!force&&built&&(built>=3||now()-start>=budgetMs))break;
+    if(!force&&built)break;
     const grid=force?undefined:pool?.take(t.key);
     if(!force&&pool?.count&&!grid)break;
     staged.set(t.key,{t,g:build(t,grid)});built++;

@@ -4,6 +4,15 @@
 *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,[contenteditable]:not([contenteditable=false]),[contenteditable]:not([contenteditable=false]) *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #viewport canvas{touch-action:none}
+#inspect-object:not([hidden]){position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:4}
+#inspect-object[aria-pressed=true]{background:#9de1d9;color:#142426}
+#inspector{position:fixed;inset:auto max(12px,env(safe-area-inset-right)) 60px auto;margin:0;width:min(440px,calc(100vw - 24px));max-height:60vh;overflow:auto;z-index:4;background:#10191df2;color:#e7efed;border:1px solid #536567;padding:12px}
+#inspector .inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#inspector h2{margin:0;font-size:16px}
+#inspector-status{color:#b5ddcb}
+#inspector-data{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+body.controller-active #inspect-object{bottom:145px}
+body.controller-active #inspector{bottom:193px}
 #editor label[hidden]{display:none}
 #group-options{min-width:0;margin:8px 0;padding:6px;border:1px solid #536567}
 #group-options legend{color:#9de1d9}

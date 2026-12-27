@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWaterMotion,rippleMetres,rippleValue} from '../src/rendering/water-motion.js';
+import {createWaterMotion,rippleMetres,rippleValue,waterSurfaceHeight} from '../src/rendering/water-motion.js';
 
 function coordinates(state,point){
  return {
@@ -12,6 +12,21 @@ function samePhase(a,b){
  for(const axis of ['x','y'])assert.ok(Math.abs((a[axis]-b[axis])-Math.round(a[axis]-b[axis]))<1e-9);
 }
 
+test('water ripples include fine surface chop and tile without seams',()=>{
+ const n=256,step=2*Math.PI/n;
+ let curvature=0;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+  const u=i*step,v=j*step,value=rippleValue(u,v);
+  assert.ok(value>=0&&value<=255);
+  curvature+=(rippleValue(u+step,v)-2*value+rippleValue(u-step,v))**2;
+  if(j===0){
+   assert.ok(Math.abs(value-rippleValue(u,v+2*Math.PI))<1e-9);
+   assert.ok(Math.abs(value-rippleValue(u+2*Math.PI,v))<1e-9);
+  }
+ }
+ assert.ok(Math.sqrt(curvature/(n*n))>2,'fine chop must remain visible between broad wave crests');
+});
+
 test('water texture coordinates track the wind in every direction',()=>{
  const motion=createWaterMotion(),eye={x:1320,z:-950};
  for(const wind of [{windX:3,windZ:4},{windX:-5,windZ:0},{windX:0,windZ:-2}]){
@@ -20,6 +35,24 @@ test('water texture coordinates track the wind in every direction',()=>{
   assert.ok(Math.abs(s.acrossX*wind.windX+s.acrossZ*wind.windZ)<1e-9);
   assert.ok(Math.abs(s.alongX*wind.windX+s.alongZ*wind.windZ-speed)<1e-9);
  }
+});
+
+test('rough water has irregular slopes in both directions and seamless tiling',()=>{
+ const n=128,step=1/256;
+ let across=0,along=0;
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+  const u=i/n,v=j/n,h=waterSurfaceHeight(u,v);
+  assert.ok(Number.isFinite(h));
+  assert.ok(128+h*700>=0&&128+h*700<=255,'surface height must fit the foam texture channel');
+  along+=((waterSurfaceHeight(u+step,v)-waterSurfaceHeight(u-step,v))/(2*step*rippleMetres))**2;
+  across+=((waterSurfaceHeight(u,v+step)-waterSurfaceHeight(u,v-step))/(2*step*rippleMetres))**2;
+  if(j===0){
+   assert.ok(Math.abs(h-waterSurfaceHeight(u+1,v))<1e-9);
+   assert.ok(Math.abs(h-waterSurfaceHeight(u,v+1))<1e-9);
+  }
+ }
+ assert.ok(Math.sqrt(along/n/n)>.12,'windward slopes must break up highlights');
+ assert.ok(Math.sqrt(across/n/n)>.06,'crosswind noise must prevent smooth parallel bands');
 });
 
 test('wave crests run across the wind for cardinal and diagonal directions',()=>{

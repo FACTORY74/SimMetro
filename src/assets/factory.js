@@ -1,3 +1,4 @@
+import {rng} from '../world/world.js';
 const steel=0x354952,alloy=0x9bafaf,orange=0xd98a38,timber=0xad8058,card=0xc7a475;
 
 // The two roller shutters are closed. The central personnel door is open.
@@ -47,7 +48,7 @@ export function industrialExterior(add,plan,accent){
  }
 }
 
-export function industrialEquipment(type,put,along,w,d,accent){
+export function industrialEquipment(type,put,along,w,d,accent,random=rng(0)){
  const length=Math.max(w,d),depth=Math.min(w,d);
  switch(type){
   case 'rack':
@@ -55,11 +56,12 @@ export function industrialEquipment(type,put,along,w,d,accent){
     put(u*(w/2-.05),1.65,v*(d/2-.05),.1,3.3,.1,steel);
    for(let i=0;i<3;i++){
     const y=.17+i*1.1,n=Math.floor(d);
-    put(0,y,0,w,.13,d,orange);
+    put(0,y,0,w-.2,.13,d-.2,orange);
     for(let j=0;j<n;j++){
-     const z=d*((j+.5)/n-.5);
-     put(0,y+.44,z,w-.25,.74,d/n-.14,(i+j)%2?card:timber);
-     put(0,y+.52,z,w-.22,.19,.3,0xf3e9d2);
+     if(random()<.18)continue;
+     const z=d*((j+.5)/n-.5)+(random()-.5)*.1,h=.6+random()*.14;
+     put(0,y+.065+h/2,z,w-.25,h,d/n-.14,random()<.5?card:timber);
+     put(0,y+.065+h*.6,z,w-.22,.19,.3,0xf3e9d2);
     }
    }
    break;
@@ -73,12 +75,12 @@ export function industrialEquipment(type,put,along,w,d,accent){
   case 'conveyor':{
    along(0,.78,0,length,.2,depth,steel);
    for(const s of [-1,1]){
-    along(0,.9,s*(depth/2-.05),length,.18,.1,orange);
+    along(0,.97,s*(depth/2-.05),length,.18,.1,orange);
     for(const t of [-.42,0,.42])along(t*length,.36,s*(depth/2-.1),.1,.72,.13,steel);
    }
    const n=Math.floor(length/.31);
-   for(let i=0;i<n;i++)along(length*((i+.5)/n-.5),.9,0,.24,.12,depth-.2,alloy);
-   for(const u of [-.32,.12,.37])along(u*length,1.19,0,.62,.46,.58,card);
+   for(let i=0;i<n;i++)along(length*((i+.5)/n-.5),.94,0,.24,.12,depth-.2,alloy);
+   for(const u of [-.32,.12,.37])along(u*length,1.23,0,.62,.46,.58,card);
    break;
   }
   case 'machine':
@@ -94,8 +96,8 @@ export function industrialEquipment(type,put,along,w,d,accent){
   case 'bench':
    for(const s of [-1,1])along(s*(length/2-.18),.44,0,.15,.88,depth-.17,steel);
    along(0,.93,0,length,.12,depth,timber);
-   along(0,1.28,-depth*.43,length,.64,.1,accent);
-   for(let i=0;i<3;i++)along(length*(i-1)*.25,1.11,-.09,.32,.24,.42,i===1?orange:alloy);
+   along(0,1.31,-depth*.43,length,.64,.1,accent);
+   for(let i=0;i<3;i++)along(length*(i-1)*.25,1.11,0,.32,.24,.42,i===1?orange:alloy);
    break;
   case 'locker':
    for(let i=-2;i<=2;i++){

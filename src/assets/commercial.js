@@ -5,15 +5,18 @@ import {buildCommercialPlan} from '../world/commercial-plans.js';
 import {cube,parts,entranceSteps,stairFlight,outerWall,interiorWallFinish,glazing} from './building-parts.js';
 import {commercialFloorFinish} from './interior-materials.js';
 import {windowOpening} from '../world/building-windows.js';
-import {roomCeiling,roomLights} from '../world/interior-lighting.js';
+import {roomCeiling,roomLights,ceilingLightItem} from '../world/interior-lighting.js';
 import {officeExterior} from './office.js';
 import {hallExterior,hallMaterial} from './industrial-hall.js';
+import {addInteriorItems} from './interior-batch.js';
+import {bookshelf,bookshelfKeyPosition} from './bookshelf.js';
+import {furnitureRandom} from './furniture-random.js';
 
 const cream=0xf3ecdc,metal=0x30444b,oak=0xb68253,walnut=0x795139,glass=0x537582;
 const tile=0xaec4c1,carpet=0x86999c,plaster=0xe6dfd2;
 const stone=new T.MeshLambertMaterial({color:0x99938a});
 
-export function plannedCommercial(kind,seed,id,dimensions){
+export function plannedCommercial(kind,seed,id,dimensions,options={}){
  const plan=buildCommercialPlan(kind,seed,id,dimensions),{w,d,levels,rise,variant}=plan;
  const hall=kind==='industrial-hall';
  const office=kind==='office',front=d/2,top=rise*levels;
@@ -80,7 +83,7 @@ export function plannedCommercial(kind,seed,id,dimensions){
  }
  finish();panes.finish();
  return {group,plan,foundation,foundationInset:.06,fitAccess,w,d,shelterHeight:top,
-  colliders:plan.walls,interior:()=>interior(plan,accent),setInteriorVisible:panes.setInteriorVisible};
+  colliders:plan.walls,interior:()=>interior(plan,accent,options.removedInterior,seed),setInteriorVisible:panes.setInteriorVisible};
 }
 
 function floorColour(r){
@@ -90,8 +93,9 @@ function floorColour(r){
  return ['sales','gallery','seating','reception','lobby','landing'].includes(r.type)?0xc9a87b:carpet;
 }
 
-function interior(plan,accent){
+function interior(plan,accent,removed,seed){
  const group=new T.Group(),{add,surface,finish}=parts(group),{w,d,rise,levels}=plan;
+ const items=[];
  const slab=.16,h=rise-slab;
  if(plan.roofs)for(const r of plan.roofs)surface('plaster',r.x,(r.level+1)*rise-slab/2,r.z,r.w,slab,r.d,cream);
  else surface('plaster',0,levels*rise-slab/2,0,w,slab,d,cream);
@@ -109,8 +113,7 @@ function interior(plan,accent){
   else surface(commercialFloorFinish(r.type),r.x,.002,r.z,r.w,.004,r.d,floorColour(r));
   const ceiling=roomCeiling(plan,r),staff=ceiling===3&&plan.industrial;
   if(staff)surface('plaster',r.x,y+ceiling+.06,r.z,r.w,.12,r.d,cream);
-  for(const p of roomLights(plan,r))
-   surface('lamp',p.x,p.y+.12,p.z,Math.min(plan.industrial?1.5:1.25,r.w*.4),.075,.32,0xffefc3);
+  for(const p of roomLights(plan,r))items.push(ceilingLightItem(plan,r,p));
   if(r.type==='receiving'||r.type==='dispatch'){
    for(const s of [-1,1])add(r.x+s*1.28,.008,r.z,.09,.015,r.d-.16,0xf4c35b);
   }
@@ -135,8 +138,14 @@ function interior(plan,accent){
   stairFlight((x,y,...rest)=>add(x,y+s.level*rise,...rest),s,rise,plaster,accent);
  }
  if(plan.kind==='industrial-hall')hallInterior(add,plan);
- for(const item of plan.furniture)furnish(add,item,rise,accent);
+ items.push(...plan.furniture.map(item=>{
+  const boxes=[];
+  furnish((...box)=>boxes.push(box),item,rise,accent,seed);
+  return {level:item.level,type:item.type,boxes,
+   ...(item.type==='shelf'?{keyPosition:bookshelfKeyPosition(item,rise)}:{})};
+ }));
  finish();
+ addInteriorItems(group,items,removed);
  return group;
 }
 
@@ -162,7 +171,7 @@ function hallInterior(add,plan){
  }
 }
 
-function furnish(add,item,rise,accent){
+export function furnish(add,item,rise,accent,seed=0){
  const {type,x,z,w,d,facing}=item;
  const put=(u,y,v,a,b,c,colour)=>add(x+u,item.level*rise+y,z+v,a,b,c,colour);
  const along=(u,y,v,a,b,c,colour)=>w>=d?put(u,y,v,a,b,c,colour):put(v,y,u,c,b,a,colour);
@@ -182,7 +191,7 @@ function furnish(add,item,rise,accent){
   case 'rail':
   case 'mirror':
   case 'lampStand':
-   shopFixture(type,put,along,w,d,accent);
+   shopFixture(type,put,along,w,d,accent,furnitureRandom(item,seed));
    break;
   case 'rack':
   case 'pallet':
@@ -190,7 +199,7 @@ function furnish(add,item,rise,accent){
   case 'machine':
   case 'bench':
   case 'locker':
-   industrialEquipment(type,put,along,w,d,accent);
+   industrialEquipment(type,put,along,w,d,accent,furnitureRandom(item,seed));
    break;
   case 'desk':
   case 'table':
@@ -202,34 +211,32 @@ function furnish(add,item,rise,accent){
    put(0,.23,0,.1,.45,.1,metal);
    put(0,.055,0,.39,.08,.38,metal);
    put(0,.46,0,w,.1,d,accent);
-   if(Math.abs(facing)===2)put(facing*.1,.7,0,.07,.45,d,accent);
-   else put(0,.7,facing*.2,w,.45,.07,accent);
+   if(Math.abs(facing)===2)put(facing*.1,.735,0,.07,.45,d,accent);
+   else put(0,.735,facing*.2,w,.45,.07,accent);
    break;
-  case 'sofa':
+  case 'sofa':{
    put(0,.25,0,w,.5,d,accent);
-   put(facing*.3,.68,0,.19,.58,d,accent);
-   for(const sign of [-1,1])put(0,.57,sign*(d/2-.1),w,.27,.2,accent);
+   put(facing*.3,.79,0,.19,.58,d,accent);
+   const armWidth=w/2+.3-.095,armX=-facing*(w/2-armWidth/2);
+   for(const sign of [-1,1])put(armX,.635,sign*(d/2-.1),armWidth,.27,.2,accent);
    break;
+  }
   case 'screen':
    put(0,1.5,0,w,.92,d,metal);
    break;
   case 'shelf':
-   for(const s of [-1,1])put(0,1,s*(d/2-.04),w,2,.08,walnut);
-   for(let i=0;i<5;i++){
-    put(0,.22+.43*i,0,w,.07,d,oak);
-    along(-.18,.41+.43*i,0,.5,.31,.38,i%2?cream:accent);
-   }
+   bookshelf(along,item,seed);
    break;
   case 'toilet':
    put(0,.24,0,w,.48,d,cream);
-   if(w>d)put(facing*.26,.64,0,.2,.48,d,cream);
-   else put(0,.64,-.26,w,.48,.2,cream);
+   if(w>d)put(facing*.26,.72,0,.2,.48,d,cream);
+   else put(0,.72,-.26,w,.48,.2,cream);
    break;
   case 'sink':
   case 'prep':
-   put(0,.45,0,w,.9,d,accent);
-   put(0,.93,0,w+.04,.07,d+.04,cream);
-   along(0,.98,0,.44,.04,.32,glass);
+   put(0,.43,0,w,.86,d,accent);
+   put(0,.895,0,w+.04,.07,d+.04,cream);
+   along(0,.945,0,.44,.04,.32,glass);
    if(type==='prep'){
     along(length/2-.5,1,0,.68,.07,.56,metal);
     along(.45-length/2,1.18,0,.59,.46,.52,0xb8bfbd);
@@ -237,8 +244,8 @@ function furnish(add,item,rise,accent){
    break;
   case 'reception':
   case 'counter':
-   put(0,.49,0,w,.98,d,walnut);
-   put(0,1.01,0,w+.08,.09,d+.08,oak);
+   put(0,.48,0,w,.96,d,walnut);
+   put(0,.99,0,w+.08,.06,d+.08,oak);
    if(type==='reception')put(0,1.32,0,.09,.5,.72,metal);
    else{
     // Espresso machine, cups and a pastry case at the pickup end.
@@ -247,7 +254,7 @@ function furnish(add,item,rise,accent){
     for(const u of [-.39,-.2,0])along(u,1.15,0,.13,.2,.13,cream);
     along(1,1.08,0,1.14,.08,depth-.08,metal);
     along(1,1.54,0,1.14,.06,depth-.08,glass);
-    for(const s of [-1,1])along(1+.54*s,1.3,0,.045,.44,depth-.08,glass);
+    for(const s of [-1,1])along(1+.54*s,1.315,0,.045,.39,depth-.08,glass);
     for(const u of [.68,1,1.32])along(u,1.19,0,.25,.13,.33,0xe7ad5d);
    }
    break;

@@ -6,6 +6,63 @@ import {transformFromKeys} from '../src/editor/transform.js';
 import {solarDirection,solarLighting,shadowFocus} from '../src/environment/solar.js';
 import {nearestStreetlights,streetlightBrightness} from '../src/environment/streetlights.js';
 import {cloudExtent,cloudDetail,cloudCoverage,cloudPosition,createCloudField,moveCloudField,overcastCoverage} from '../src/environment/cloud-field.js';
+import {bindEnvironmentPreferences} from '../src/environment/preferences.js';
+
+function environmentControls(){
+ return {
+  weather:{value:'auto',options:['auto','clear','cloudy','rain'].map(value=>({value}))},
+  automaticTime:{checked:true},time:{value:'10'},status:{textContent:''}
+ };
+}
+
+test('weather and manual time restore across reloads without saving every slider input',()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const controls=environmentControls(),weather=createWeather();
+ bindEnvironmentPreferences(controls,weather,'/world/',()=>storage);
+ controls.weather.value='clear';controls.weather.onchange();
+ controls.time.value='13.5';controls.time.oninput();
+ assert.equal(controls.automaticTime.checked,false);
+ assert.equal(JSON.parse(values.get('simmetro-environment-v1:/world/')).time,10);
+ controls.time.onchange();
+ const restored=environmentControls(),next=createWeather();
+ bindEnvironmentPreferences(restored,next,'/world/',()=>storage);
+ assert.equal(restored.weather.value,'clear');
+ assert.equal(restored.automaticTime.checked,false);
+ assert.equal(restored.time.value,'13.5');
+ const state=next.update(30);
+ assert.equal(state.weather,'clear');
+ assert.equal(state.time,13.5);
+});
+
+test('automatic weather and the day/night cycle can be restored',()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const controls=environmentControls();
+ bindEnvironmentPreferences(controls,createWeather(),'/world/',()=>storage);
+ controls.weather.value='rain';controls.weather.onchange();
+ controls.weather.value='auto';controls.weather.onchange();
+ controls.time.value='18';controls.time.oninput();controls.time.onchange();
+ controls.automaticTime.checked=true;controls.automaticTime.onchange();
+ const restored=environmentControls(),next=createWeather();
+ bindEnvironmentPreferences(restored,next,'/world/',()=>storage);
+ assert.equal(restored.weather.value,'auto');
+ assert.equal(restored.automaticTime.checked,true);
+ assert.equal(next.update(25).time,19);
+ assert.equal(next.update(100).weather,'cloudy');
+});
+
+test('invalid or unavailable saved preferences are reported without breaking the controls',()=>{
+ const controls=environmentControls(),storage={getItem:()=>'{',setItem(){throw Error('Storage blocked');}};
+ bindEnvironmentPreferences(controls,createWeather(),'/world/',()=>storage);
+ assert.match(controls.status.textContent,/Could not restore environment settings/);
+ controls.weather.value='clear';controls.weather.onchange();
+ assert.match(controls.status.textContent,/Could not save environment settings: Storage blocked/);
+ const invalid=environmentControls();
+ bindEnvironmentPreferences(invalid,createWeather(),'/world/',()=>({
+  getItem:()=>JSON.stringify({weather:'snow',automaticTime:false,time:12})
+ }));
+ assert.match(invalid.status.textContent,/Invalid saved environment settings/);
+ assert.equal(invalid.weather.value,'auto');
+});
 
 test('celestial dots keep fixed directions on a unit sphere',()=>{
  const field=createStarField(),{positions,styles}=field;

@@ -1,7 +1,14 @@
+import {rectanglesOverlap} from './driving.js';
+
 // Dimensions are metres. A pair of rows parks back-to-back. Further pairs
 // share a manoeuvring aisle, with the outer rows accessed from the perimeter.
 export const bayWidth=2.5,bayDepth=5,aisleWidth=6;
 const epsilon=1e-7,cache=new WeakMap();
+
+export function parkingBayOccupied(bay,vehicle){
+ return rectanglesOverlap({x:bay.x,z:bay.z,yaw:bay.yaw,w:bayWidth,d:bayDepth},
+  {x:vehicle.x,z:vehicle.z,yaw:vehicle.yaw,w:2.1,d:4.4});
+}
 
 // Intersect the usable horizontal spans across the entire depth of a row.
 // Splitting at polygon vertices makes each edge linear within a slice. This
@@ -84,6 +91,13 @@ export function parkingBays(feature){
  return bays;
 }
 
+export function parkingVisitInputs(items,areas){
+ const lots=areas.filter(feature=>feature.kind==='patch-parking');
+ const bays=lots.flatMap(parkingBays);
+ return {features:lots,records:items.filter(record=>record.kind==='hatchback'&&
+  bays.some(bay=>Math.hypot(record.x-bay.x,record.z-bay.z)<.75))};
+}
+
 export function createParkingRegistry(){
  const patches=new Map();
  return {
@@ -91,8 +105,7 @@ export function createParkingRegistry(){
    patches.clear();
    for(const f of features)if(f.kind==='patch-parking')patches.set(f.id,parkingBays(f));
   },
-  // These are geometric targets. Future drivers must check occupancy and
-  // access before reserving a bay, including vehicles parked by the player.
+  // These are geometric targets; callers must check occupancy and access.
   nearby({x,z},radius){
    const matches=[];
    for(const bays of patches.values())for(const bay of bays){

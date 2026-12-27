@@ -24,6 +24,20 @@ test('nearby selection uses signed cell coordinates and ignores distant chunks',
  assert.deepEqual(objectChunksNear(manifest,{x:0,z:0},380),['-6,0','0,0']);
 });
 
+test('indexed streaming selects the same chunks as the full scan, including extended bounds',async()=>{
+ const objectChunks=[];
+ for(let x=-15;x<=15;x++)for(let z=-5;z<=5;z++)objectChunks.push(`${x},${z}`);
+ const manifest={objectChunks,objectChunkBounds:{
+  '-15,-5':{minX:100,maxX:220,minZ:-20,maxZ:20},
+  '15,5':{minX:-110,maxX:-50,minZ:0,maxZ:100}
+ }};
+ const stream=createObjectChunkStream(manifest,async keys=>new Map(keys.map(key=>[key,{records:[],features:[]}])));
+ for(const [point,radius] of [[{x:0,z:0},32],[{x:63.99,z:-64},80],[{x:180,z:0},10],[{x:-80,z:64},0],[{x:0,z:0},2000]]){
+  await stream.update(point,radius);
+  assert.deepEqual([...stream.active.keys()].sort(),objectChunksNear(manifest,point,radius).sort());
+ }
+});
+
 test('a chunk is selected when a long feature crosses the nearby area away from its owner cell',()=>{
  const {manifest}=splitObjectChunks({records:[],features:[{
   id:'long-fence',kind:'picket-fence',points:[{x:0,z:0},{x:500,z:0}],

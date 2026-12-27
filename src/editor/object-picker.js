@@ -28,7 +28,17 @@ export function createObjectPicker({$,renderer:worldRenderer,place,cancel}){
  function thumbnail(renderer,value){
   if(thumbnails.has(value))return thumbnails.get(value);
 
-  const [kind,layout]=value.split(':'),group=kind==='group'?groupThumbnail(layout):generate(kind,1,layout).group;
+  const [kind,layout]=value.split(':');
+  // The picker fits every model to the same frame. Show different foliage
+  // and pot examples so the three plant sizes are easy to distinguish.
+  const example={'interior-plant-floor':3,'interior-plant-table':0,'interior-plant-sill':2}[kind];
+  const model=kind==='group'?{group:groupThumbnail(layout)}:example===undefined?generate(kind,1,layout):
+   generate(kind,example,layout,undefined,undefined,{potSeed:example});
+  const {group}=model;
+  if(kind==='greenhouse'){
+   group.add(model.interior());
+   model.setInteriorVisible(1);
+  }
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,160/96,.01,1000);
   scene.add(new T.HemisphereLight(0xffffff,0x82978c,2));
   const light=new T.DirectionalLight(0xffffff,3);light.position.set(3,6,5);scene.add(light,group);

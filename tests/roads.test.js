@@ -59,7 +59,7 @@ test('compiled curves and road picking use the same adaptive samples',()=>{
  let path=compileRoads(points,ways)[0].points;
  assert.ok(path.length>9);
  let t=.4375,x=-500+1000*t,z=1000*t*(1-t);
- assert.equal(pickRoad(points,ways,x,z+3.8)?.way.id,'long');
+ assert.equal(pickRoad(points,ways,x,z+3.2)?.way.id,'long');
 });
 
 test('segment types taper continuously and legacy road types remain valid',()=>{
@@ -67,14 +67,14 @@ test('segment types taper continuously and legacy road types remain valid',()=>{
  let ways=[{id:'road',roadType:'residential',nodes:['a','b','c'],segments:[{kind:'line'},{kind:'line',roadType:'distributor'}]}];
  let roads=compileRoads(points,ways);
  assert.equal(roads.length,2);
- assert.equal(roads[0].width,6.2);assert.equal(roads[1].width,8);
- assert.equal(roadWidthAt(roads[0],roads[0].length),7.1);
- assert.equal(roadWidthAt(roads[1],0),7.1);
- assert.equal(roadWidthAt(roads[0],0),6.2);
+ assert.equal(roads[0].width,4.8);assert.equal(roads[1].width,8);
+ assert.equal(roadWidthAt(roads[0],roads[0].length),6.4);
+ assert.equal(roadWidthAt(roads[1],0),6.4);
+ assert.equal(roadWidthAt(roads[0],0),4.8);
  assert.equal(roadWidthAt(roads[1],roads[1].length),8);
- assert.equal(roadSurface(roads,-.1,3.4),'road');
- assert.equal(roadSurface(roads,.1,3.4),'road');
- for(let [x,halfWidth] of [[-15,3.1],[-5,3.325],[5,3.775],[15,4]]){
+ assert.equal(roadSurface(roads,-.1,3.1),'road');
+ assert.equal(roadSurface(roads,.1,3.1),'road');
+ for(let [x,halfWidth] of [[-15,2.4],[-5,2.8],[5,3.6],[15,4]]){
   assert.ok(roadFields(roads,x,halfWidth-.01).asphalt<0);
   assert.ok(roadFields(roads,x,halfWidth+.01).asphalt>0);
  }
@@ -100,7 +100,7 @@ test('different road types join across ways and junctions suppress markings',()=
  ];
  let roads=compileRoads(points,ways);
  assert.equal(roadWidthAt(roads[0],roads[0].length),roadWidthAt(roads[1],0));
- for(let x of [-.5,0,.5])assert.equal(roadSurface(roads,x,3.4),'road');
+ for(let x of [-.5,0,.5])assert.equal(roadSurface(roads,x,3.1),'road');
  ways[0].roadType='distributor';
  ways.push({id:'branch',roadType:'distributor',nodes:['b','d'],segments:[{kind:'line'}]});
  assert.equal(roadSurface(compileRoads(points,ways),0,0),'road');
@@ -113,13 +113,13 @@ test('a wider side road does not bulge beyond the far side of a T-junction',()=>
   {id:'branch',roadType:'distributor',nodes:['d','b'],segments:[{kind:'line'}]}
  ];
  let roads=compileRoads(points,ways);
- assert.equal(roadSurface(roads,0,3.5),'pavement');
+ assert.equal(roadSurface(roads,0,3.5),null);
  assert.equal(roadSurface(roads,0,5.2),null);
  assert.ok(roadFields(roads,0,3.5).asphalt>0);
  assert.ok(roadFields(roads,0,5.2).pavement>0);
  assert.notEqual(roadSurface(roads,0,-22),null,'unconnected ends retain their rounded caps');
  let reversed=compileRoads(points,[ways[0],{...ways[1],nodes:['b','d']}]);
- assert.equal(roadSurface(reversed,0,3.5),'pavement','junction clipping also works at a road start');
+ assert.equal(roadSurface(reversed,0,3.5),null,'junction clipping also works at a road start');
  let crossing=compileRoads({...points,e:{x:0,z:20}},[
   ...ways,{id:'opposite',roadType:'distributor',nodes:['b','e'],segments:[{kind:'line'}]}
  ]);
@@ -135,10 +135,10 @@ test('a wider side road does not bulge beyond the far side of a T-junction',()=>
  }
  let junction=buildRoadGeometry(roads,.25,{minX:-2,maxX:2,minZ:2,maxZ:6}).road;
  assert.equal(contains(junction,.1,3.8),false,'rendered asphalt must not protrude into the far pavement');
- let through=buildRoadGeometry(roads,.1,{minX:-16,maxX:-14,minZ:2.5,maxZ:4.5}).road;
+ let through=buildRoadGeometry(roads,.1,{minX:-16,maxX:-14,minZ:2,maxZ:4.5}).road;
  let branch=buildRoadGeometry(roads,.1,{minX:3,maxX:5,minZ:-16,maxZ:-14}).road;
- assert.equal(contains(through,-15,3.05),true);
- assert.equal(contains(through,-15,3.15),false,'residential asphalt remains 6.2 m wide');
+ assert.equal(contains(through,-15,2.35),true);
+ assert.equal(contains(through,-15,2.45),false,'residential asphalt is 4.8 m wide');
  assert.equal(contains(branch,3.95,-15),true);
  assert.equal(contains(branch,4.05,-15),false,'distributor asphalt remains 8 m wide');
 });

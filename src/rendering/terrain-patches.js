@@ -38,6 +38,15 @@ export function drawTerrainPatches(ctx,patches,tile,scale){
   ctx.fillStyle=colors[patch.kind];ctx.beginPath();
   patch.points.forEach((point,i)=>i?ctx.lineTo(point.x,point.z):ctx.moveTo(point.x,point.z));
   ctx.closePath();ctx.fill();
+  if(patch.kind!=='patch-parking'){
+   ctx.save();ctx.clip();markings(ctx,patch,tile);ctx.restore();
+  }
+ }
+ // Parking paint sits above every patch fill, independent of creation order.
+ for(const patch of patches)if(patch.kind==='patch-parking'){
+  ctx.beginPath();
+  patch.points.forEach((point,i)=>i?ctx.lineTo(point.x,point.z):ctx.moveTo(point.x,point.z));
+  ctx.closePath();
   ctx.save();ctx.clip();markings(ctx,patch,tile);ctx.restore();
  }
  ctx.restore();

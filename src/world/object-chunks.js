@@ -93,9 +93,26 @@ export function objectChunksNear(manifest,point,radius){
 
 export function createObjectChunkStream(manifest,loadChunks,{onLoad=()=>{},onUnload=()=>{},onChange=()=>{}}={}){
  const available=new Set(manifest.objectChunks??[]),active=new Map();
+ const order=new Map([...available].map((key,index)=>[key,index]));
+ const extended=[...available].filter(key=>manifest.objectChunkBounds?.[key]);
  let wanted=new Set(),pending=null;
+ function nearby(point,radius){
+  const minX=Math.floor((point.x-radius)/CHUNK),maxX=Math.floor((point.x+radius)/CHUNK);
+  const minZ=Math.floor((point.z-radius)/CHUNK),maxZ=Math.floor((point.z+radius)/CHUNK);
+  if((maxX-minX+1)*(maxZ-minZ+1)>available.size*2)return objectChunksNear(manifest,point,radius);
+  const found=new Set();
+  for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++){
+   const key=x+','+z;
+   if(available.has(key))found.add(key);
+  }
+  for(const key of extended){
+   const b=manifest.objectChunkBounds[key];
+   if(b.maxX>=point.x-radius&&b.minX<=point.x+radius&&b.maxZ>=point.z-radius&&b.minZ<=point.z+radius)found.add(key);
+  }
+  return [...found].sort((a,b)=>order.get(a)-order.get(b));
+ }
  function update(point,radius,pinned=[]){
-  const next=new Set(objectChunksNear(manifest,point,radius));
+  const next=new Set(nearby(point,radius));
   for(const key of pinned)if(available.has(key))next.add(key);
   if(next.size===wanted.size&&[...next].every(key=>wanted.has(key))){
    if(pending)return pending;

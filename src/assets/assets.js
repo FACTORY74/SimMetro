@@ -1,8 +1,12 @@
 import {hatchback} from './hatchback.js';
 import {positionLocal,normalView,positionViewDirection,materialOpacity,smoothstep} from 'three/tsl';
 import {f40} from './f40.js';
+import {forklift} from './forklift.js';
+import {lightTruck} from './light-truck.js';
 import * as T from 'three';import {rng} from '../world/world.js';
 import {plannedCommercial} from './commercial.js';
+import {gardenStructure} from './garden-structures.js';
+import {greenhouse} from './greenhouse.js';
 import {isCommercialPlan} from '../world/commercial-plans.js';
 import {cruiser} from './cruiser.js';
 import {harbour12} from './harbour12.js';
@@ -13,6 +17,8 @@ import {tree} from './trees.js';
 import {person} from './person.js';
 import {industrial} from './industrial.js';
 import {isIndustrial} from '../world/industrial.js';
+import {isInteriorItem} from '../world/interior-items.js';
+import {interiorItem,customInteriorItem} from './interior-items.js';
 export {house,tree};
 const mats=new Map();export function material(c){if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c}));return mats.get(c);}
 export const sharedBox=new T.BoxGeometry(1,1,1);
@@ -355,8 +361,8 @@ function buildingSign(group,label,width,y,z){
  sign.position.set(0,y,z);group.add(sign);(group.userData.owned??=[]).push(geometry,signMaterial,texture);
 }
 
-export function commercialBuilding(kind,seed,layout,hall){
- const building=plannedCommercial(kind,seed,layout,hall);
+export function commercialBuilding(kind,seed,layout,hall,options){
+ const building=plannedCommercial(kind,seed,layout,hall,options);
  if(kind==='industrial-hall'){
   buildingSign(building.group,'UNIT '+String(1+(seed>>>0)%99).padStart(2,'0'),2.15,3.42,building.d/2+.2);
   return building;
@@ -370,15 +376,21 @@ export function commercialBuilding(kind,seed,layout,hall){
  return building;
 }
 export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
- if(isIndustrial(kind))return industrial({kind,seed,containerSize:options.containerSize,containerColour:options.containerColour,doorsOpen:options.doorsOpen});
+ if(isInteriorItem(kind))return interiorItem(kind,seed,options);
+ if(kind==='interior-custom')return customInteriorItem(options.interiorPieces,options.interiorLight);
+ if(isIndustrial(kind))return industrial({kind,seed,containerSize:options.containerSize,containerColour:options.containerColour,doorsOpen:options.doorsOpen,skipColourSeed:options.skipColourSeed});
  if(kind==='f40')return f40(seed);
+ if(kind==='forklift')return forklift();
+ if(kind==='light-truck')return lightTruck(seed,options.lightTruckColour);
  if(kind==='person')return person(personOptions);
  if(kind==='harbour12')return harbour12();
  if(kind==='harbour18'||kind==='harbour24')return cruiser(kind,seed);
  if(kind==='a320')return airbus(seed);
  if(kind==='cessna')return cessna(seed);
- if(kind==='house')return house(seed,layout);
- if(isCommercialPlan(kind))return commercialBuilding(kind,seed,layout,options.hall);
+ if(kind==='house')return house(seed,layout,options);
+ if(kind==='gazebo'||kind==='pergola')return gardenStructure(kind,seed);
+ if(kind==='greenhouse')return greenhouse(seed,layout,options);
+ if(isCommercialPlan(kind))return commercialBuilding(kind,seed,layout,options.hall,options);
  let generators={tree:s=>tree(s,layout,treeStyle),car,saloon:s=>vehicle('saloon',s),hatchback:s=>vehicle('hatchback',s),'sports-car':s=>vehicle('sports-car',s),van:s=>vehicle('van',s),'4x4-truck':s=>vehicle('4x4-truck',s),lorry:s=>vehicle('lorry',s),bench,lamppost,'litter-bin':litterBin,postbox,'road-sign':roadSign,shrub,planter,'picnic-table':picnicTable,bicycle,pallet},f=generators[kind];
  if(!f)throw Error(`Unknown object type: ${kind}`);
  let bounds={car:[2.1,4.45],saloon:[2.1,4.45],hatchback:[2.1,4.1],'sports-car':[2.2,4.25],van:[2.2,5.25],'4x4-truck':[2.6,4.85],lorry:[2.5,6.7],tree:[.45,.45],lamppost:[.16,.16],postbox:[.55,.48],dumpster:[1.6,.85]},size=bounds[kind];

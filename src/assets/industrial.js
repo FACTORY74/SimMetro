@@ -1,6 +1,7 @@
 import {tinted} from '../rendering/tinted.js';
 import * as T from 'three';
 import {containerColliders,industrialSpec} from '../world/industrial.js';
+import {skipJunk} from './skip-junk.js';
 
 const dark=0x283138,metal=0x89969e,light=0xd7ddda,red=0xc43d26,yellow=0xf5ae20,concrete=0xb6b5a9;
 const sides=[-1,1],up=new T.Vector3(0,1,0);
@@ -170,20 +171,22 @@ function barrel({box,cylinder},{paint,band,label}){
  cylinder(.16,.91,0,.047,.025,metal);
  box(0,.45,.29,.13,.13,.01,label);
 }
-function skip({box,beam,local,profile}){
- const ochre=0xda831b;
+function skip(parts,{paint,filled,seed}){
+ const {box,beam,local,profile}=parts;
+ const trim=new T.Color(paint).multiplyScalar(.78).getHex();
  box(0,.095,0,2.28,.19,1.64,0x725132);
  for(const s of sides){
-  profile([[-1.11,.09],[1.11,.09],[1.75,1.32],[-1.75,1.32]],.09,s*.81,ochre);
-  beam([s*1.1,.08,0],[s*1.73,1.31,0],.1,ochre,1.65);
-  box(0,1.32,s*.81,3.55,.115,.13,yellow);
-  box(s*1.7,1.32,0,.15,.115,1.62,yellow);
+  profile([[-1.11,.09],[1.11,.09],[1.75,1.32],[-1.75,1.32]],.09,s*.81,paint);
+  beam([s*1.1,.08,0],[s*1.73,1.31,0],.1,paint,1.65);
+  box(0,1.32,s*.81,3.55,.115,.13,paint);
+  box(s*1.7,1.32,0,.15,.115,1.62,paint);
   for(const x of [-.94,0,.94]){
-   box(x,.67,s*.87,.08,1.21,.06,0xb86812);
+   box(x,.67,s*.87,.08,1.21,.06,trim);
    if(x)box(x,1,s*.94,.13,.13,.19,dark);
   }
   for(const x of [-1.32,1.32])local(x,1.05,s*.861,0,0,.55,()=>box(0,0,0,.16,.32,.02,light));
  }
+ if(filled)skipJunk(parts,seed);
 }
 function bin({box,cylinder,local},wheelie){
  const w=wheelie?.56:1.63,d=wheelie?.69:.88,h=wheelie?1:1.12;

@@ -1,4 +1,5 @@
-import {parkingBays} from './parking.js';
+import {bayWidth,parkingBays} from './parking.js';
+import {junctionClearance,vehicleLength} from './traffic-rules.js';
 
 export function trafficTurnChoices(graph,incoming){
  const options=graph.outgoing.get(incoming.to)??[];
@@ -22,7 +23,15 @@ function anchorsFor(place,edges,shortEdges=false){
    const distance=Math.hypot(place.x-x,place.z-z);
    if(!best||distance<best.distance)best={edge,along,distance};
   }
-  if(best&&best.distance<=80)anchors.push(best);
+  if(best&&best.distance<=80){
+   // Start the turn before drawing level with the bay. Turning at the
+   // nearest point swings the nose through the neighbouring parked car.
+   if(place.entry&&best.distance<10){
+    const exit=Math.min(junctionClearance-vehicleLength,edge.length/3);
+    best.along=Math.max(exit,best.along-bayWidth/2);
+   }
+   anchors.push(best);
+  }
  }
  anchors.sort((a,b)=>a.distance-b.distance);
  return anchors.filter(anchor=>anchor.distance<=anchors[0].distance+(place.entry ? .25 : 5)).slice(0,6);
@@ -32,16 +41,18 @@ export function createResidentJourneyPlanner(graph,records,town,parking,visitPar
  const buildings=new Map(records.map(record=>[record.id,record]));
  const lots=parking&&new Map();
  if(lots)for(const feature of parking){
-  const lotId=feature.id.split('/')[0];
-  if(!lots.has(lotId))lots.set(lotId,[]);
-  lots.get(lotId).push(...parkingBays(feature).map(bay=>({...bay,lotId})));
+  const buildingId=feature.buildingId??(feature.id.startsWith('parking:')?feature.id.slice(8).split('/')[0]:null);
+  if(!buildingId)continue;
+  const lotId=feature.buildingId?feature.id:`parking:${buildingId}`;
+  if(!lots.has(buildingId))lots.set(buildingId,[]);
+  lots.get(buildingId).push(...parkingBays(feature).map(bay=>({...bay,lotId})));
  }
  const places=new Map();
  function addPlace(building){
   if(places.has(building.id))return;
-  const bays=lots?.get(`parking:${building.id}`)??[];
-  const anchors=lots?bays.flatMap(spot=>anchorsFor(spot,graph.edges).map(anchor=>({...anchor,spot}))):anchorsFor(building,graph.edges);
-  places.set(building.id,{...building,anchors,bays});
+  const hasParking=lots?.has(building.id)??false,bays=lots?.get(building.id)??[];
+  const anchors=hasParking?bays.flatMap(spot=>anchorsFor(spot,graph.edges,true).map(anchor=>({...anchor,spot}))):anchorsFor(building,graph.edges);
+  places.set(building.id,{...building,anchors,bays,hasParking});
  }
  for(const household of town.households){
   const building=buildings.get(household.homeId);
@@ -78,6 +89,9 @@ export function createResidentJourneyPlanner(graph,records,town,parking,visitPar
    if(current.to===destination.from&&choices.includes(destination)){final=current;break;}
    visited.add(current);
    for(const edge of choices){
+    // Do not send through traffic down a cul-de-sac just to turn around.
+    // Cars starting there or returning to a bay on the opposite lane can turn.
+    if(current!==incoming&&edge.to===current.from&&edge!==destination)continue;
     const next=best+edge.length;
     if(next<(distance.get(edge)??Infinity)){distance.set(edge,next);previous.set(edge,current);}
    }

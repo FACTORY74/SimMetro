@@ -9,6 +9,8 @@ export function createInteriorLighting(scene){
   return {light,source:null,weight:0};
  });
  const lamps=createPool(6),windows=createPool(2),cache=new WeakMap(),offset=new T.Vector3();
+ const lampSource=(p,warm)=>({local:p,world:new T.Vector3(),colour:warm?0xffddb5:0xfff0da,
+  intensity:Math.min(60,(warm?5:7)*(p.ceiling/2.75)**2),range:Math.max(6,p.ceiling*1.75)});
  function updatePool(pool,sources,dt,daylight){
   const active=new Set(pool.map(slot=>slot.source));
   const selected=selectInteriorLights(sources,active,pool.length),wanted=new Set(selected);
@@ -30,20 +32,36 @@ export function createInteriorLighting(scene){
    const candidates={lamps:[],windows:[]};
    offset.set(origin.x,origin.y,origin.z);
    for(const entity of entities){
+    if(entity.r.interiorLight){
+     let sources=cache.get(entity);
+     if(!sources){
+      const {ceiling,warm,offsetY}=entity.r.interiorLight;
+      sources={fixture:lampSource({x:0,y:offsetY,z:0,ceiling},warm)};
+      cache.set(entity,sources);
+     }
+     entity.group.updateWorldMatrix(true,false);
+     const source=sources.fixture,p=source.local;
+     source.world.set(p.x,p.y,p.z).applyMatrix4(entity.group.matrixWorld).add(offset);
+     source.distance=Math.hypot(source.world.x-eye.x,source.world.y-eye.y,source.world.z-eye.z);
+     source.visibility=entity.group.visible?(entity.propOpacity??1):0;
+     candidates.lamps.push(source);
+     continue;
+    }
     if(!entity.plan||!entity.inside)continue;
     let sources=cache.get(entity);
     if(!sources){
      const layout=interiorLightSources(entity.plan),warm=!entity.plan.kind||entity.plan.kind==='cafe';
      sources={
-      lamps:layout.lamps.map(p=>({local:p,world:new T.Vector3(),colour:warm?0xffddb5:0xfff0da,
-       intensity:Math.min(60,(warm?5:7)*(p.ceiling/2.75)**2),range:Math.max(6,p.ceiling*1.75)})),
+      lamps:layout.lamps.map(p=>lampSource(p,warm)),
       windows:layout.windows.map(p=>({local:p,world:new T.Vector3(),colour:0xdcecff,intensity:.65,range:4,daylight:true}))
      };
      cache.set(entity,sources);
     }
     entity.group.updateWorldMatrix(true,false);
+    const removed=entity.r.removedInterior;
     for(const kind of ['lamps','windows'])for(const source of sources[kind]){
      const p=source.local;
+     if(kind==='lamps'&&removed?.includes(p.itemKey))continue;
      source.world.set(p.x,p.y,p.z).applyMatrix4(entity.group.matrixWorld).add(offset);
      source.distance=Math.hypot(source.world.x-eye.x,source.world.y-eye.y,source.world.z-eye.z);
      source.visibility=entity.interiorOpacity??0;

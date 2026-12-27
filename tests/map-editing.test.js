@@ -10,6 +10,9 @@ import {mappedStyle} from '../src/world/osm-roads.js';
 import {createTrafficGraph} from '../src/world/traffic.js';
 import {validWorld} from '../src/world/world-validation.js';
 import {islandFile,initialIslandWorld,validIslandWorld} from '../src/world/alderney-world.js';
+import {parkingBuildingChoices,updateParkingBuildingSelector} from '../src/editor/parking-buildings.js';
+import {lightTruckBody} from '../src/world/light-truck.js';
+import {interiorItems} from '../src/world/interior-items.js';
 
 test('commercial buildings survive object validation and round trips',()=>{
  let records=[];
@@ -20,13 +23,123 @@ test('commercial buildings survive object validation and round trips',()=>{
  assert.equal(validObjectRecords([{...records[0],kind:'unknown'}]),false);
 });
 
+test('object names validate consistently for buildings and other objects',t=>{
+ const house={id:'house',kind:'house',x:0,z:0,yaw:0,seed:1};
+ const tree={...house,id:'tree',kind:'tree'};
+ const samples=[{...house,name:'Harbour Café'},{...tree,name:'Old oak'},
+  {...house,name:'😀'.repeat(80)},{...house,name:'x'.repeat(81)},
+  {...house,name:null},{...house,name:12},house];
+ const expected=[true,true,true,false,false,false,true];
+ assert.deepEqual(samples.map(record=>validObjectRecords([record])),expected);
+ const result=spawnSync('php',['-r',`require 'editor/validate.php'; $samples=json_decode(stream_get_contents(STDIN)); foreach ($samples as $record) { $world=(object)['version'=>3,'records'=>[$record],'points'=>(object)[],'ways'=>[]]; $results[]=valid_world($world); } echo json_encode($results);`],
+  {input:JSON.stringify(samples),encoding:'utf8'});
+ if(result.error?.code==='ENOENT'){t.diagnostic('PHP CLI unavailable');return;}
+ assert.equal(result.status,0,result.stderr);
+ assert.deepEqual(JSON.parse(result.stdout),expected);
+});
+
+test('parking building choices show the nearest 20 and preserve distant or missing links',()=>{
+ const feature={kind:'patch-parking',points:[{x:0,z:0},{x:10,z:0},{x:10,z:10},{x:0,z:10}]};
+ const buildings=Array.from({length:25},(_,i)=>({id:`b${String(i).padStart(2,'0')}`,kind:'house',x:11+i,z:5,
+  ...(i===1?{name:'Harbour House'}:{})})).reverse();
+ const choices=parkingBuildingChoices(buildings,feature);
+ assert.deepEqual(choices.nearby.map(b=>b.id),Array.from({length:20},(_,i)=>`b${String(i).padStart(2,'0')}`));
+ assert.equal(choices.outside,undefined);
+ assert.equal(parkingBuildingChoices([{id:'near-edge',x:10,z:11},{id:'near-corner',x:-2,z:0}],feature).nearby[0].id,'near-edge');
+ const previous=globalThis.Option;
+ globalThis.Option=class{constructor(text,value){this.text=text;this.value=value;this.disabled=false;}};
+ const input={
+  options:[],selectedIndex:0,
+  replaceChildren(...options){this.options=options;this.selectedIndex=0;},
+  add(option,index){if(index===undefined)this.options.push(option);else this.options.splice(index,0,option);},
+  set value(value){this.selectedIndex=this.options.findIndex(option=>option.value===value);},
+  get value(){return this.options[this.selectedIndex]?.value;}
+ };
+ const status={textContent:''};
+ try{
+  updateParkingBuildingSelector(input,status,buildings,{...feature,buildingId:'b01'});
+  assert.equal(input.value,'b01');
+  assert.match(input.options.find(option=>option.value==='b01').text,/Harbour House/);
+  assert.equal(input.options.filter(option=>option.value).length,20);
+  const linked={...feature,buildingId:'b24'};
+  updateParkingBuildingSelector(input,status,buildings,linked);
+  assert.equal(linked.buildingId,'b24');
+  assert.ok(input.options[0].disabled);
+  assert.equal(input.options.filter(option=>option.value).length,20);
+  assert.match(status.textContent,/b24/);
+  assert.ok(input.options.some(option=>!option.disabled&&option.value===''),'the existing link can be cleared');
+  updateParkingBuildingSelector(input,status,buildings,{...feature,buildingId:'missing'});
+  assert.match(status.textContent,/missing/);
+  assert.equal(input.options.filter(option=>option.value).length,20);
+ }finally{globalThis.Option=previous;}
+});
+
 test('detailed vehicle variants are valid saved object types',()=>{
  let records=[];
- for(let [i,kind] of ['saloon','hatchback','sports-car','f40','van','4x4-truck'].entries()){
+ for(let [i,kind] of ['saloon','hatchback','sports-car','f40','forklift','van','4x4-truck'].entries()){
   addWorldObject(records,{id:`vehicle-${i}`,kind,x:i*10,z:0,yaw:0,seed:i});
  }
  assert.ok(validObjectRecords(JSON.parse(JSON.stringify(records))));
  assert.equal(validObjectRecords([{...records[0],kind:'sports-car-unknown'}]),false);
+});
+
+test('light-truck body seed and independently selected colour survive saves and host validation',t=>{
+ const truck={id:'truck',kind:'light-truck',x:10,z:-10,yaw:0,seed:0,lightTruckColour:'#aA12ef'};
+ assert.deepEqual([0,1,2,3,-1].map(lightTruckBody),['box','van','flatbed','box','flatbed']);
+ for(const seed of [0,1,2]){
+  const record={...truck,seed},world=islandFile({...initialIslandWorld(),records:[record]});
+  const saved=JSON.parse(JSON.stringify(world));
+  assert.ok(validIslandWorld(saved));
+  assert.equal(saved.records[0].lightTruckColour,truck.lightTruckColour);
+ }
+ const samples=[truck,{...truck,lightTruckColour:undefined},{...truck,lightTruckColour:'#123456\n'},
+  {...truck,lightTruckColour:'#123'},{...truck,lightTruckColour:42},{...truck,kind:'van'}];
+ const expected=[true,true,false,false,false,false];
+ assert.deepEqual(samples.map(record=>validObjectRecords([record])),expected);
+ const result=spawnSync('php',['-r',`require 'editor/validate.php'; $samples=json_decode(stream_get_contents(STDIN)); foreach ($samples as $record) { $world=(object)['version'=>3,'records'=>[$record],'points'=>(object)[],'ways'=>[]]; $results[]=valid_world($world); } echo json_encode($results);`],
+  {input:JSON.stringify(samples),encoding:'utf8'});
+ if(result.error?.code==='ENOENT'){t.diagnostic('PHP CLI unavailable');return;}
+ assert.equal(result.status,0,result.stderr);
+ assert.deepEqual(JSON.parse(result.stdout),expected);
+});
+
+test('skip colour seeds validate consistently on both hosts',t=>{
+ const skip={id:'skip',kind:'skip',x:0,z:0,yaw:0,seed:1};
+ const samples=[skip,{...skip,skipColourSeed:0},{...skip,skipColourSeed:-3},
+  ...[1.5,'2',null,Infinity,9007199254740992].map(skipColourSeed=>({...skip,skipColourSeed})),
+  {...skip,kind:'crate',skipColourSeed:1}];
+ const expected=[true,true,true,false,false,false,false,false,false];
+ assert.deepEqual(samples.map(record=>validObjectRecords([record])),expected);
+ const result=spawnSync('php',['-r',`require 'editor/validate.php'; $samples=json_decode(stream_get_contents(STDIN)); foreach ($samples as $record) { $world=(object)['version'=>3,'records'=>[$record],'points'=>(object)[],'ways'=>[]]; $results[]=valid_world($world); } echo json_encode($results);`],
+  {input:JSON.stringify(samples),encoding:'utf8'});
+ if(result.error?.code==='ENOENT'){t.diagnostic('PHP CLI unavailable');return;}
+ assert.equal(result.status,0,result.stderr);
+ assert.deepEqual(JSON.parse(result.stdout),expected);
+});
+
+test('interior objects and generated-item tombstones validate consistently on both hosts',t=>{
+ const house={id:'house',kind:'house',x:0,z:0,yaw:0,seed:1,removedInterior:['0|chair|1|0.5|2','1|bed|2|3|4']};
+ const item={id:'item',kind:'interior-custom',x:0,z:0,yaw:0,seed:1,
+  interiorPieces:[[0,.5,0,1,1,1,0xffffff]],interiorElevation:.2};
+ const samples=[house,item,{...item,interiorLight:{ceiling:3,warm:true,offsetY:-.085}},
+  ...Object.keys(interiorItems).map(kind=>({...item,kind,interiorPieces:undefined})),
+  {...house,kind:'interior-plant-table',removedInterior:undefined,potColour:'#ffAB03',potSeed:-1},
+  {...house,potSeed:3},{...house,potColour:'#123456'},
+  ...[{potSeed:1.2},{potSeed:'4'},{potColour:'#123'},{potColour:null}].map(options=>
+   ({...item,kind:'interior-plant-floor',interiorPieces:undefined,...options})),
+  {...house,removedInterior:['a','a']},{...house,removedInterior:[3]},
+  {...house,kind:'tree'},{...item,interiorPieces:[]},{...item,interiorPieces:[[0,0,0,1,0,1,0]]},
+  {...item,interiorPieces:[[0,0,0,1,1,1,0x1000000]]},{...item,interiorElevation:'1'},
+  {...item,kind:'interior-chair'},{...item,interiorLight:{ceiling:0,warm:true,offsetY:0}},
+  {...item,interiorLight:{ceiling:3,warm:'yes',offsetY:0}}];
+ const expected=[...samples.map(()=>true)];
+ expected.fill(false,4+Object.keys(interiorItems).length);
+ assert.deepEqual(samples.map(record=>validObjectRecords([record])),expected);
+ const result=spawnSync('php',['-r',`require 'editor/validate.php'; $samples=json_decode(stream_get_contents(STDIN)); foreach ($samples as $record) { $world=(object)['version'=>3,'records'=>[$record],'points'=>(object)[],'ways'=>[]]; $results[]=valid_world($world); } echo json_encode($results);`],
+  {input:JSON.stringify(samples),encoding:'utf8'});
+ if(result.error?.code==='ENOENT'){t.diagnostic('PHP CLI unavailable');return;}
+ assert.equal(result.status,0,result.stderr);
+ assert.deepEqual(JSON.parse(result.stdout),expected);
 });
 
 test('object validation supports worlds larger than the former 9,999-record limit',()=>{
@@ -76,16 +189,22 @@ test('terrain patches validate and survive island and chunk round trips',async t
  const {islandFile,initialIslandWorld,validIslandWorld}=await import('../src/world/alderney-world.js');
  const {splitObjectChunks,mergeObjectChunks,objectChunksNear}=await import('../src/world/object-chunks.js');
  const points=[{x:0,z:0},{x:120,z:0},{x:120,z:20},{x:0,z:20}];
- const patches=['patch-sand','patch-gravel','patch-tarmac','patch-concrete','patch-parking','patch-loading','patch-oil'].map(kind=>({id:kind,kind,points}));
+ const patches=['patch-sand','patch-gravel','patch-tarmac','patch-concrete','patch-parking','patch-loading','patch-oil'].map(kind=>({
+  id:kind,kind,points,...(kind==='patch-parking'?{buildingId:'building:1'}:{})
+ }));
  const world=islandFile({...initialIslandWorld(),features:patches});
  assert.ok(validIslandWorld(world));
  const {manifest,chunks}=splitObjectChunks(world);
  assert.ok(objectChunksNear(manifest,{x:120,z:10},1).includes('0,0'));
  assert.deepEqual(mergeObjectChunks(manifest,chunks),world);
  assert.equal(validFeature({...patches[0],points:[points[0],points[2],points[1],points[3]]}),false);
- const result=spawnSync('php',['-r',`require 'editor/validate.php'; $features=json_decode(stream_get_contents(STDIN)); echo json_encode(world_features_valid($features));`],{input:JSON.stringify(patches),encoding:'utf8'});
+ assert.equal(validFeature({...patches[0],buildingId:'building:1'}),false);
+ assert.equal(validFeature({...patches[4],buildingId:''}),false);
+ assert.equal(validFeature({...patches[4],buildingId:null}),false);
+ const samples=[patches,[{...patches[0],buildingId:'building:1'}],[{...patches[4],buildingId:''}],[{...patches[4],buildingId:null}]];
+ const result=spawnSync('php',['-r',`require 'editor/validate.php'; $samples=json_decode(stream_get_contents(STDIN)); echo json_encode(array_map('world_features_valid',$samples));`],{input:JSON.stringify(samples),encoding:'utf8'});
  if(result.error?.code==='ENOENT'){t.diagnostic('PHP CLI unavailable');return;}
- assert.equal(result.status,0,result.stderr);assert.equal(JSON.parse(result.stdout),true);
+ assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),[true,false,false,false]);
 });
 
 test('short and tall hedges share editable straight and curved paths with host validation',t=>{
@@ -204,15 +323,13 @@ test('all mapped road classes can be authored with their surface and traffic beh
  const world={version:3,records:[],...data},restored=JSON.parse(JSON.stringify(world));
  assert.ok(validWorld(restored));
  const roads=compileRoads(restored.points,restored.ways),graph=createTrafficGraph(restored.points,restored.ways);
- assert.deepEqual(roads.map(road=>road.width),[6.2,8,5.6,3.6,3.1,3.2,1.65,1.28,1.5]);
+ assert.deepEqual(roads.map(road=>road.width),[4.8,8,5.6,3.6,3.1,3.2,1.65,1.28,1.5]);
  for(const [index,type] of types.entries()){
   const road=roads[index];
-  if(index>1){
-   const style=mappedStyle({highway:type});
-   assert.equal(road.surface,style.surface);
-   assert.equal(road.rank,style.rank);
-   assert.equal(road.traffic,style.traffic);
-  }
+  const style=mappedStyle({highway:type});
+  assert.equal(road.surface,style.surface);
+  assert.equal(road.rank,style.rank);
+  assert.equal(road.traffic,style.traffic);
   assert.equal(graph.edges.some(edge=>edge.wayId===road.wayId),index<4);
  }
  const island=JSON.parse(JSON.stringify(islandFile({...initialIslandWorld(),...data})));
@@ -244,7 +361,7 @@ test('curves, types, picking and version 3 geometry survive JSON round-trip',()=
  assert.ok(road.points.some(p=>p.z===5));
  assert.equal(pickRoad(world.points,world.ways,10,5).way.id,'one');
  world.ways[0].roadType='residential';
- assert.equal(compileRoads(world.points,world.ways)[0].width,6.2);
+ assert.equal(compileRoads(world.points,world.ways)[0].width,4.8);
  world.ways[0].segments[0]={kind:'line'};
  assert.equal(compileRoads(world.points,world.ways)[0].points.length,2);
  world.ways[0].segments[0]={kind:'line',control:'missing'};

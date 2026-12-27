@@ -32,58 +32,109 @@ test('rejoining restores absolute foot coordinates and view for this browser and
  assert.equal(open().load(),null);
 });
 
-test('a changed revision removes the previous location, leaving editor storage alone',()=>{
+test('a changed revision preserves the location, leaving editor storage alone',()=>{
  const {data,open}=browser();
  data.set('simmetro-shared-draft','untouched');
  open().save(player,yaw,pitch);
- assert.equal(open(next).load(),null);
- assert.equal(open().load(),null);
- assert.deepEqual([...data],[['simmetro-shared-draft','untouched']]);
+ const updated=open(next);
+ assert.deepEqual(updated.load(),{revision,...player,yaw,pitch});
+ updated.save(player,yaw,pitch);
+ assert.deepEqual(open(next).load(),{revision:next,...player,yaw,pitch});
+ assert.equal(data.get('simmetro-shared-draft'),'untouched');
 });
 
-test('publishing or saving a changed world invalidates the position during the session',()=>{
+test('saving a changed world preserves the position during the session',()=>{
  const {open}=browser(),session=open();
  session.save(player,yaw,pitch);
  session.changeRevision(revision);
  assert.equal(open().load().x,player.x);
  session.changeRevision(next);
- assert.equal(open().load(),null);
+ assert.equal(open().load().x,player.x);
  session.save(player,yaw,pitch);
  assert.equal(open(next).load().revision,next);
 });
 
-test('a stale tab cannot overwrite a location saved on a newer revision',()=>{
+test('a tab can save a newly changed position after another world revision',()=>{
  const {open}=browser(),older=open(),newer=open(next);
  older.save(player,yaw,pitch);
- assert.equal(newer.load(),null);
+ assert.equal(newer.load().yaw,yaw);
  newer.save(player,1,0);
  older.save({...player,x:0},yaw,pitch);
- assert.equal(open(next).load().yaw,1);
+ assert.deepEqual(open(next).load(),{revision,...player,x:0,yaw,pitch});
 });
 
-test('damaged or invalid positions are discarded without affecting entry',()=>{
- const {data,open}=browser();
+test('an unchanged inactive tab does not overwrite another tab',()=>{
+ const {open}=browser(),first=open(),second=open(next);
+ first.save(player,yaw,pitch);
+ second.load();
+ second.save({...player,x:12},1,0);
+ first.save(player,yaw,pitch);
+ assert.equal(open(next).load().x,12);
+});
+
+test('flying and editor viewpoints restore camera and walking anchor',()=>{
+ const {open}=browser(),camera={x:100,y:80,z:-200};
+ open().save(camera,yaw,pitch,{viewMode:'fly',player});
+ assert.deepEqual(open(next).load(),{revision,...camera,yaw,pitch,viewMode:'fly',player});
+});
+
+test('damaged or invalid positions are reported without deleting saved data',()=>{
+ const {data,open,storage}=browser();
  const session=open();
  session.save(player,yaw,pitch);
  const [key]=data.keys(),valid={revision,...player,yaw,pitch};
  for(const value of ['{','null','{}',...[
-  {x:1e12},{y:null},{z:'1'},{pitch:1.51},{yaw:undefined}
+  {x:1e12},{y:null},{z:'1'},{pitch:1.51},{yaw:undefined},
+  {viewMode:'fly',player:{...player,y:NaN}},{viewMode:'editor',player}
  ].map(fields=>JSON.stringify({...valid,...fields}))]){
   data.set(key,value);
-  assert.equal(open().load(),null);
-  assert.ok(!data.has(key));
+  const errors=[],reader=createPlayerPosition('shared:/world/',revision,()=>storage,message=>errors.push(message));
+  assert.equal(reader.load(),null);
+  assert.ok(errors.some(message=>message?.includes('Could not restore')));
+  assert.equal(data.get(key),value);
  }
  session.save({...player,x:NaN},yaw,pitch);
- assert.equal(data.size,0);
+ assert.equal(data.size,1);
 });
 
-test('denied access and exhausted storage do not interrupt play',()=>{
+test('a corrupt saved position is not replaced until the user moves',()=>{
+ const {data,storage,open}=browser(),key='simmetro-player-position:shared:/world/';
+ data.set(key,'{');
+ const errors=[],session=createPlayerPosition('shared:/world/',revision,()=>storage,message=>errors.push(message));
+ assert.equal(session.load(),null);
+ session.save(player,yaw,pitch);
+ session.changeRevision(next);
+ session.save(player,yaw,pitch);
+ assert.equal(data.get(key),'{');
+ session.save({...player,x:player.x+1},yaw,pitch);
+ assert.equal(open().load().x,player.x+1);
+ assert.equal(errors.at(-1),null);
+});
+
+test('denied access and exhausted storage are reported without interrupting play',()=>{
  const denied=()=>{throw Error('Storage blocked');};
  for(const getStorage of [denied,()=>({getItem:()=>null,setItem:denied,removeItem:denied})]){
-  const session=createPlayerPosition('shared:/world/',revision,getStorage);
+  const errors=[],session=createPlayerPosition('shared:/world/',revision,getStorage,message=>errors.push(message));
   assert.equal(session.load(),null);
   session.save(player,yaw,pitch);
   session.clear();
   session.changeRevision(next);
+  assert.ok(errors.some(message=>message?.includes('Storage blocked')));
  }
+});
+
+test('a failed position save is retried and clears its warning on success',()=>{
+ const {storage,open}=browser(),errors=[],setItem=storage.setItem;
+ let fail=true;
+ storage.setItem=function(key,value){
+  if(fail)throw Error('Storage full');
+  setItem.call(this,key,value);
+ };
+ const session=createPlayerPosition('shared:/world/',revision,()=>storage,message=>errors.push(message));
+ session.save(player,yaw,pitch);
+ assert.match(errors.at(-1),/Storage full/);
+ fail=false;
+ session.save(player,yaw,pitch);
+ assert.equal(errors.at(-1),null);
+ assert.deepEqual(open().load(),{revision,...player,yaw,pitch});
 });

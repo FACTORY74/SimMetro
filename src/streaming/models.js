@@ -1,9 +1,11 @@
 // Model factories create Three.js objects, so run them between frames. The
 // simulation requests work by identity each frame and alone mounts results.
 // A browser with no idle time still builds one item after a short timeout.
+const waitMs=250;
 function schedule(work){
- if(globalThis.requestIdleCallback)return requestIdleCallback(work,{timeout:80});
- return setTimeout(()=>work({didTimeout:true,timeRemaining:()=>0}),0);
+ if(globalThis.requestIdleCallback&&globalThis.requestAnimationFrame)
+  return requestAnimationFrame(()=>requestIdleCallback(work,{timeout:waitMs}));
+ return setTimeout(()=>work({didTimeout:true,timeRemaining:()=>0}),waitMs);
 }
 
 export function createModelQueue({release,prepare,scheduleWork=schedule,now=()=>performance.now()}){
@@ -23,18 +25,15 @@ export function createModelQueue({release,prepare,scheduleWork=schedule,now=()=>
  function run(deadline){
   scheduled=false;
   const start=now();
-  const waiting=[...jobs.values()].filter(job=>!job.result).sort((a,b)=>a.distance-b.distance);
-  let built=0;
-  for(const job of waiting){
-   if(preparing>=2||built>=2||now()-start>=2)break;
-   // Several short idle callbacks can arrive before a timeout fires. Keep
-   // the original wait limit even when the browser repeatedly reschedules.
-   if(deadline.timeRemaining()<2&&(built||(!deadline.didTimeout&&start-lastBuild<80)))break;
-   job.result=job.build();
-   if(prepare)prepareJob(job);
-   lastBuild=now();
-   built++;
-  }
+  if(preparing>=2)return;
+  let nearest=null;
+  for(const job of jobs.values())if(!job.result&&(!nearest||job.distance<nearest.distance))nearest=job;
+  if(!nearest)return;
+  // Several short idle callbacks can arrive before a timeout fires.
+  if(deadline.timeRemaining()<2&&!deadline.didTimeout&&start-lastBuild<waitMs)return;
+  nearest.result=nearest.build();
+  if(prepare)prepareJob(nearest);
+  lastBuild=now();
  }
  return {
   begin(){generation++;},

@@ -18,6 +18,14 @@ export function barrelPaint(seed=1){
  const n=barrelPaints.length;
  return barrelPaints[((Math.trunc(seed)-1)%n+n)%n];
 }
+export const skipColours=[0xda831b,0x24558b,0xa33527,0x27705a,0xe1e2dc,0x687580,0xe5b231];
+export function skipFilled(seed=0){return Math.abs(Math.trunc(seed))%2===1;}
+export function skipPaint(seed=0){
+ return skipColours[(Math.trunc(seed)%skipColours.length+skipColours.length)%skipColours.length];
+}
+export function validSkipOptions(record){
+ return record.skipColourSeed===undefined||record.kind==='skip'&&Number.isSafeInteger(record.skipColourSeed);
+}
 export const industrialItems={
  'iso-container':['ISO container',2.438,6.058],
  'k-rail':['Concrete K-rail',3.66,.61],
@@ -46,9 +54,10 @@ export const industrialItems={
  'wind-turbine':['Wind turbine (30 m)',3,3,true]
 };
 export function isIndustrial(kind){return typeof kind==='string'&&Object.hasOwn(industrialItems,kind);}
-export function industrialSpec({kind,seed=1,containerSize='20ft',containerColour}){
+export function industrialSpec({kind,seed=1,containerSize='20ft',containerColour,skipColourSeed=0}){
  const [,w,d,pad=false]=industrialItems[kind];
  if(kind==='barrel')return {w,d,pad,...barrelPaint(seed)};
+ if(kind==='skip')return {w,d,pad,paint:skipPaint(skipColourSeed),filled:skipFilled(seed),seed};
  if(kind!=='iso-container')return {w,d,pad};
  const [length,h]=containerSizes[containerSize];
  const colours=Object.values(containerColours);

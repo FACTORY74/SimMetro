@@ -5,6 +5,9 @@ export function createJourneyOverlay(height){
  const red=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0xff3434,side:T.DoubleSide,depthWrite:false}));
  const green=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0x26ff55,side:T.DoubleSide,depthWrite:false}));
  for(const mesh of [red,green]){mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=10;group.add(mesh);}
+ const tracks=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x40bfff,depthWrite:false}));
+ const occupied=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffa126,depthWrite:false}));
+ for(const lines of [tracks,occupied]){lines.frustumCulled=false;lines.visible=false;lines.renderOrder=11;group.add(lines);}
  let redPoints=[],greenPoints=[];
  function writePoint(attribute,index,point,neighbour){
   const dx=neighbour.x-point.x,dz=neighbour.z-point.z,length=Math.hypot(dx,dz)||1;
@@ -31,6 +34,14 @@ export function createJourneyOverlay(height){
   const direction=index===0?neighbour:{x:2*point.x-neighbour.x,z:2*point.z-neighbour.z};
   writePoint(attribute,index,point,direction);attribute.needsUpdate=true;
  }
+ function buildLines(lines,segments){
+  const coordinates=new Float32Array(segments.length*6);
+  for(const [i,[x1,z1,x2,z2]] of segments.entries()){
+   coordinates.set([x1,height(x1,z1)+.5,z1,x2,height(x2,z2)+.5,z2],i*6);
+  }
+  lines.geometry.dispose();lines.geometry=new T.BufferGeometry();
+  lines.geometry.setAttribute('position',new T.BufferAttribute(coordinates,3));lines.visible=segments.length>0;
+ }
  return {
   group,
   set(route,vehicle){
@@ -42,7 +53,9 @@ export function createJourneyOverlay(height){
    if(redPoints.length>=2)endpoint(red,redPoints,redPoints.length-1,vehicle);
    if(greenPoints.length>=2)endpoint(green,greenPoints,0,vehicle);
   },
-  clear(){red.visible=green.visible=false;redPoints=[];greenPoints=[];},
+  debug(data){buildLines(tracks,data.tracks);buildLines(occupied,data.occupied);},
+  clearRoute(){red.visible=green.visible=false;redPoints=[];greenPoints=[];},
+  clear(){red.visible=green.visible=tracks.visible=occupied.visible=false;redPoints=[];greenPoints=[];},
   rebase(origin){group.position.set(-origin.x,-origin.y,-origin.z);}
  };
 }

@@ -3,6 +3,10 @@ import {commercialPlans,buildCommercialPlan} from '../world/commercial-plans.js'
 import {windowOpening} from '../world/building-windows.js';
 import {hallPlans,defaultHall,validHall} from '../world/hall-plans.js';
 
+import {greenhousePlans,defaultGreenhouse,validGreenhouse} from '../world/greenhouse.js';
+
+const greenhouseFields=Object.keys(defaultGreenhouse);
+export const greenhouseDimensions=$=>Object.fromEntries(greenhouseFields.map(key=>[key,$('greenhouse-'+key).valueAsNumber]));
 const hallFields=['width','length','floors'];
 export const hallDimensions=$=>Object.fromEntries(hallFields.map(key=>[key,$('hall-'+key).valueAsNumber]));
 
@@ -30,14 +34,31 @@ export function setupBuildingPreview($){
  let level=0,kind;
  for(const p of hallPlans)industrial.append(new Option(p.name,p.kind+':'+p.id));
  kinds.set('industrial-hall',hallPlans);
+ const greenhouses=document.createElement('optgroup');
+ greenhouses.label='Greenhouses';
+ industrial.after(greenhouses);
+ greenhouses.append(new Option('Greenhouse from seed','greenhouse'),
+  ...greenhousePlans.map(p=>new Option(p.name,'greenhouse:'+p.id)));
+ kinds.set('greenhouse',greenhousePlans);
+ function setGreenhouse(dimensions){
+  for(const key of greenhouseFields)$('greenhouse-'+key).value=dimensions[key];
+ }
+ for(const key of greenhouseFields)$('greenhouse-'+key).oninput=()=>{if(kind==='greenhouse')refresh();};
+ $('greenhouse-home').onclick=()=>{setGreenhouse(defaultGreenhouse);refresh();};
+ $('greenhouse-commercial').onclick=()=>{setGreenhouse({width:12,length:30,height:5});refresh();};
  function refresh(){
   const seed=Number($('seed').value),id=layout.value||undefined;
   const hall=kind==='industrial-hall'?hallDimensions($):undefined;
+  const greenhouse=kind==='greenhouse'?greenhouseDimensions($):undefined;
+  if(greenhouse&&!validGreenhouse(greenhouse)){
+   $('plan-caption').textContent='Choose width 2-48 m, length 2-96 m and height 2.3-12 m.';
+   $('plan-preview').replaceChildren();levels.replaceChildren();return;
+  }
   if(hall&&!validHall(hall)){
    $('plan-caption').textContent='Choose a width of 8–64 m, length of 8–96 m and 1–6 whole floors.';
    $('plan-preview').replaceChildren();levels.replaceChildren();return;
   }
-  const plan=kind==='house'?buildHousePlan(seed,id):buildCommercialPlan(kind,seed,id,hall);
+  const plan=kind==='house'?buildHousePlan(seed,id):buildCommercialPlan(kind,seed,id,greenhouse??hall);
   level=Math.min(level,plan.levels-1);
   $('plan-caption').textContent=label(plan)+' · '+plan.w+' × '+plan.d+' m';
   levels.hidden=plan.levels===1;
@@ -58,9 +79,11 @@ export function setupBuildingPreview($){
   $('seed').value=1+Math.floor(Math.random()*2147483647);
   $('seed').dispatchEvent(new Event('input',{bubbles:true}));
  };
- $('seed').oninput=()=>{if(kinds.has(kind)&&(!layout.value||kind==='office'||kind==='industrial-hall'))refresh();};
+ $('seed').oninput=()=>{if(kinds.has(kind)&&(!layout.value||kind==='office'||kind==='industrial-hall'||kind==='greenhouse'))refresh();};
  return record=>{
   kind=record?.kind;
+  $('greenhouse-options').hidden=kind!=='greenhouse';
+  if(kind==='greenhouse')setGreenhouse(record.greenhouse??defaultGreenhouse);
   $('hall-options').hidden=kind!=='industrial-hall';
   if(kind==='industrial-hall'){
    for(const key of hallFields)$('hall-'+key).value=(record.hall??defaultHall)[key];
@@ -105,6 +128,10 @@ function drawPlan(plan,level){
    for(const item of plan.furniture)if(item.room===r.id){
     const colour=equipment[item.type]??(item.type==='counter'?'#ba7452':item.type==='chair'?'#a7c3bd':'#d6c6ad');
     rect(item.x,item.z,item.w,item.d,colour);
+    if(item.type==='Growing bench'){
+     const count=Math.max(2,Math.floor(item.d/.53));
+     for(let i=0;i<count;i++)root.append(svg('circle',{cx:item.x,cy:item.z+item.d*((i+.5)/count-.5),r:.12,fill:'#45804d'}));
+    }
     if(item.type==='conveyor'){
      const horizontal=item.w>item.d,length=Math.max(item.w,item.d);
      for(let i=-length/2+.32;i<length/2;i+=.5){
