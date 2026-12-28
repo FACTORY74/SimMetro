@@ -1,0 +1,24 @@
+{
+  "records": [
+    {
+      "id": "osm-building-1114880035",
+      "kind": "house",
+      "x": -355.63,
+      "z": -640.873,
+      "yaw": 0.823,
+      "seed": 1114880035,
+      "housePlan": "terrace",
+      "tileKey": "-6,-11"
+    },
+    {
+      "id": "user-1798414950097-2",
+      "kind": "recycling-centre",
+      "x": -353.219,
+      "z": -701.974,
+      "yaw": -1.415,
+      "seed": 3,
+      "tileKey": "-6,-11"
+    }
+  ],
+  "features": []
+}

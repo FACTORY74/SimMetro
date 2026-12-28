@@ -1,24 +1,29 @@
-import {hatchback} from './hatchback.js';
+import {serviceSite} from './buildings/service-site.js';
+import {isServiceSite} from '../world/service-sites.js';
+import {batch} from './vehicles/vehicle-mesh.js';
+import {tinted} from '../rendering/tinted.js';
+import {hatchback} from './vehicles/hatchback.js';
 import {positionLocal,normalView,positionViewDirection,materialOpacity,smoothstep} from 'three/tsl';
-import {f40} from './f40.js';
-import {forklift} from './forklift.js';
-import {lightTruck} from './light-truck.js';
+import {f40} from './vehicles/f40.js';
+import {forklift} from './vehicles/forklift.js';
+import {lightTruck} from './vehicles/light-truck.js';
 import * as T from 'three';import {rng} from '../world/world.js';
-import {plannedCommercial} from './commercial.js';
-import {gardenStructure} from './garden-structures.js';
-import {greenhouse} from './greenhouse.js';
+import {plannedCommercial} from './buildings/commercial.js';
+import {gardenStructure} from './outdoor/garden-structures.js';
+import {gardenShed} from './buildings/garden-shed.js';
+import {greenhouse} from './buildings/greenhouse.js';
 import {isCommercialPlan} from '../world/commercial-plans.js';
-import {cruiser} from './cruiser.js';
-import {harbour12} from './harbour12.js';
-import {airbus} from './airbus.js';
-import {cessna} from './aircraft.js';
-import {house} from './house.js';
-import {tree} from './trees.js';
-import {person} from './person.js';
-import {industrial} from './industrial.js';
+import {cruiser} from './vehicles/cruiser.js';
+import {harbour12} from './vehicles/harbour12.js';
+import {airbus} from './vehicles/airbus.js';
+import {cessna} from './vehicles/aircraft.js';
+import {house} from './buildings/house.js';
+import {tree} from './outdoor/trees.js';
+import {person} from './people/person.js';
+import {industrial} from './outdoor/industrial.js';
 import {isIndustrial} from '../world/industrial.js';
 import {isInteriorItem} from '../world/interior-items.js';
-import {interiorItem,customInteriorItem} from './interior-items.js';
+import {interiorItem,customInteriorItem} from './indoor/interior-items.js';
 export {house,tree};
 const mats=new Map();export function material(c){if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c}));return mats.get(c);}
 export const sharedBox=new T.BoxGeometry(1,1,1);
@@ -226,6 +231,20 @@ function legacyVehicle(kind,seed){
 // coherent volumes: proportion and stance do more for realism than layers of
 // unconnected trim. Local +Z is the front of every vehicle.
 export function roadVehiclePaint(seed){return vehiclePaint[Math.floor(rng(seed)()*vehiclePaint.length)];}
+// One shared buffer per chassis for the fixed, unpainted trim and wheels.
+// Leave the cab, glass, lights and cockpit independently controllable.
+const trimMeshes=new Map(),trimMaterial=tinted(new T.MeshLambertNodeMaterial());
+function combineTrim(group,kind,paint,windows,lamps){
+ const separate=new Set([...windows,...lamps.heads,...lamps.tails]);
+ const parts=group.children.filter(m=>(m.geometry===sharedBox||m.geometry===wheel)&&m.material!==material(paint)&&!separate.has(m));
+ if(!trimMeshes.has(kind)){
+  const trim=batch();
+  for(const m of parts)trim.part(m.geometry,m.position.toArray(),m.scale.toArray(),m.material.color,m.quaternion);
+  trimMeshes.set(kind,trim.mesh(trimMaterial).geometry);
+ }
+ group.remove(...parts);
+ group.add(new T.Mesh(trimMeshes.get(kind),trimMaterial));
+}
 function vehicle(kind,seed){
  let g=new T.Group(),paint=roadVehiclePaint(seed);
  if(kind==='hatchback')return hatchback(paint);
@@ -338,6 +357,7 @@ function vehicle(kind,seed){
   box(g,0,belt+.22,rear-.035,s.w*.72,.75,.035,paint);
   box(g,0,belt+.22,rear-.06,.035,.7,.04,trim);
  }
+ combineTrim(g,kind,paint,windows,lamps);
  return g;
 }
 export function car(seed){let styles=['saloon','hatchback','sports-car','4x4-truck'],r=rng(seed);return vehicle(styles[Math.floor(r()*styles.length)],seed);}
@@ -352,13 +372,13 @@ function planter(){let g=new T.Group();box(g,0,.22,0,1.25,.44,.55,0x9a7958);box(
 function picnicTable(){let g=new T.Group();box(g,0,.78,0,1.7,.1,.8,0x997855);for(let z of [-.65,.65]){box(g,0,.46,z,1.7,.1,.3,0x997855);for(let x of [-.6,.6])box(g,x,.23,z,.09,.46,.09,0x6b5945);}return g;}
 function bicycle(){let g=new T.Group();for(let x of [-.65,.65]){let m=mesh(g,wheel,0x303636,x,.36,0);m.rotation.x=Math.PI/2;m.scale.set(1,1,.35);}box(g,0,.65,0,1.25,.08,.08,0x537989);box(g,0,.95,0,.08,.65,.08,0x537989);return g;}
 function pallet(){let g=new T.Group();for(let z of [-.35,0,.35])box(g,0,.15,z,1.2,.15,.2,0xa48660);for(let x of [-.45,.45])box(g,x,.06,0,.15,.12,1,0x806848);return g;}
-function buildingSign(group,label,width,y,z){
+function buildingSign(group,label,width,y,z,x=0){
  let canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
  let ctx=canvas.getContext('2d');if(!ctx)throw Error('Cannot create building sign.');
  ctx.fillStyle='#243b43';ctx.fillRect(0,0,512,128);ctx.fillStyle='#f4edd9';ctx.font='bold 72px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,66,470);
  let texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
  let geometry=new T.PlaneGeometry(width,width/4),signMaterial=new T.MeshBasicMaterial({map:texture}),sign=new T.Mesh(geometry,signMaterial);
- sign.position.set(0,y,z);group.add(sign);(group.userData.owned??=[]).push(geometry,signMaterial,texture);
+ sign.position.set(x,y,z);group.add(sign);(group.userData.owned??=[]).push(geometry,signMaterial,texture);
 }
 
 export function commercialBuilding(kind,seed,layout,hall,options){
@@ -376,6 +396,7 @@ export function commercialBuilding(kind,seed,layout,hall,options){
  return building;
 }
 export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
+ if(isServiceSite(kind))return serviceSite(kind,seed,buildingSign);
  if(isInteriorItem(kind))return interiorItem(kind,seed,options);
  if(kind==='interior-custom')return customInteriorItem(options.interiorPieces,options.interiorLight);
  if(isIndustrial(kind))return industrial({kind,seed,containerSize:options.containerSize,containerColour:options.containerColour,doorsOpen:options.doorsOpen,skipColourSeed:options.skipColourSeed});
@@ -389,6 +410,7 @@ export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
  if(kind==='cessna')return cessna(seed);
  if(kind==='house')return house(seed,layout,options);
  if(kind==='gazebo'||kind==='pergola')return gardenStructure(kind,seed);
+ if(kind==='garden-shed')return gardenShed(seed,layout,options);
  if(kind==='greenhouse')return greenhouse(seed,layout,options);
  if(isCommercialPlan(kind))return commercialBuilding(kind,seed,layout,options.hall,options);
  let generators={tree:s=>tree(s,layout,treeStyle),car,saloon:s=>vehicle('saloon',s),hatchback:s=>vehicle('hatchback',s),'sports-car':s=>vehicle('sports-car',s),van:s=>vehicle('van',s),'4x4-truck':s=>vehicle('4x4-truck',s),lorry:s=>vehicle('lorry',s),bench,lamppost,'litter-bin':litterBin,postbox,'road-sign':roadSign,shrub,planter,'picnic-table':picnicTable,bicycle,pallet},f=generators[kind];

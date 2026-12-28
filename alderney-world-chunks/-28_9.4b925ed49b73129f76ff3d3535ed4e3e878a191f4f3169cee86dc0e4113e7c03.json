@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-207:99",
+      "kind": "tree",
+      "x": -1745.945,
+      "z": 632.406,
+      "yaw": 0.399,
+      "seed": 2883872568,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-28,9"
+    }
+  ],
+  "features": []
+}

@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import {createTerrainPool,workerCount} from '../src/streaming/terrain-pool.js';
 import {createTileStream} from '../src/streaming/tiles.js';
+import {waterBuffers} from '../src/rendering/water-buffers.js';
+import {terrainBuffers} from '../src/rendering/terrain-buffers.js';
 import {terrainGrid,terrainJob,kinds} from '../src/streaming/terrain-grid.js';
 import {configureSurface} from '../src/world/terrain-surface.js';
 import {landscape} from '../src/world/landscape.js';
@@ -75,6 +77,30 @@ test('transferable tile data matches graded terrain at every lattice point',()=>
   assert.equal(result.water[k],p.water);
   assert.equal(kinds[result.kind[k]],p.kind);
   if(x===0||x===64||z===0||z===64)assert.ok(result.edges[k*3+1]>0);
+ }
+});
+
+test('transferred terrain matches local geometry, including quay cuts and both normal modes',()=>{
+ const map=landscape('test','test',(x,z)=>({height:x*.04+z*.02,water:0}),[]);
+ const quays=[{elevation:4,dredgeWidth:10,dredgeDepth:4,waterfront:[true,false,true,false],
+  points:[{x:-11,z:-9},{x:10,z:-10},{x:10,z:10},{x:-10,z:10}]}];
+ configureSurface(map,()=>undefined,()=>quays);
+ const surface=map.terrainSurface;
+ for(const x of [-32,128]){
+  const tile={x,z:-32,size:64};
+  const local=terrainBuffers(tile,surface,surface.height,null,quays);
+  const worker=terrainBuffers(tile,surface,surface.height,terrainGrid(tile,surface),quays);
+  const transfer=Object.values(worker).filter(ArrayBuffer.isView).map(a=>a.buffer);
+  const copy=structuredClone(worker,{transfer});
+  assert.equal(worker.position.byteLength,0);
+  assert.equal(copy.cut,x===-32);
+  assert.deepEqual(copy,local);
+  const water=waterBuffers(tile,copy);
+  if(x===-32){
+   assert.ok(water.index.length>0);
+   assert.equal(water.waterDepth.length,copy.surfaceVertices);
+   for(const i of water.index)assert.ok(i<copy.surfaceVertices);
+  }else assert.equal(water,null);
  }
 });
 

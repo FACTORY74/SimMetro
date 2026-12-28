@@ -1,0 +1,69 @@
+{
+  "records": [
+    {
+      "id": "user-1797545775533-1",
+      "kind": "harbour18",
+      "x": -589.076,
+      "z": -1093.374,
+      "yaw": -1.71,
+      "seed": 2,
+      "tileKey": "-10,-18"
+    },
+    {
+      "id": "user-1797550027182-1",
+      "kind": "barrel",
+      "x": -577.795,
+      "z": -1107.648,
+      "yaw": 0,
+      "seed": 2,
+      "tileKey": "-10,-18",
+      "supportId": "user-1797809214695-0"
+    },
+    {
+      "id": "user-1797550040741-2",
+      "kind": "barrel",
+      "x": -578.333,
+      "z": -1107.296,
+      "yaw": -0.524,
+      "seed": 3,
+      "tileKey": "-10,-18",
+      "supportId": "user-1797809214695-0"
+    },
+    {
+      "id": "user-1797551426227-0",
+      "kind": "person",
+      "x": -576.319,
+      "z": -1104.846,
+      "yaw": 0,
+      "seed": 1,
+      "person": {
+        "height": 1.85,
+        "gender": "neutral",
+        "pose": "walk",
+        "walkDistance": 17,
+        "walkSpeed": 1.05,
+        "seatHeight": 0.4625
+      },
+      "tileKey": "-10,-18"
+    },
+    {
+      "id": "user-1797809214695-0",
+      "kind": "pallet",
+      "yaw": 0,
+      "x": -578.094,
+      "z": -1107.473,
+      "seed": 1,
+      "tileKey": "-10,-18"
+    },
+    {
+      "id": "user-1797809229502-1",
+      "kind": "crate",
+      "yaw": 0,
+      "x": -578.767,
+      "z": -1108.622,
+      "seed": 2,
+      "tileKey": "-10,-18"
+    }
+  ],
+  "features": []
+}

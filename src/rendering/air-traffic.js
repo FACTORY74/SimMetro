@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {airbus} from '../assets/airbus.js';
+import {airbus} from '../assets/vehicles/airbus.js';
 import {airPoint,passage,trailLifetime,trailMayBeVisible,SKY_EFFECT_RADIUS} from '../world/air-traffic.js';
 
 const steps=120,columns=[-1,-.42,0,.42,1],density=[0,.48,1,.48,0];

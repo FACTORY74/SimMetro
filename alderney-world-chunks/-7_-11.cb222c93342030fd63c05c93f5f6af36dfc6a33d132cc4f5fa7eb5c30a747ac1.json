@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "id": "user-1798414918947-0",
+      "kind": "sewage-treatment",
+      "x": -396.667,
+      "z": -688.823,
+      "yaw": 3.927,
+      "seed": 1,
+      "tileKey": "-7,-11"
+    }
+  ],
+  "features": []
+}

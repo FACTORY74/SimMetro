@@ -1,0 +1,38 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:182:-113",
+      "kind": "tree",
+      "x": 1464.667,
+      "z": -949.803,
+      "yaw": 2.842,
+      "seed": 1119431540,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "22,-15"
+    },
+    {
+      "id": "edited-tree:178:-112",
+      "kind": "tree",
+      "x": 1459.68,
+      "z": -939.621,
+      "yaw": 5.325,
+      "seed": 3444243190,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "22,-15"
+    },
+    {
+      "id": "edited-tree:175:-109",
+      "kind": "tree",
+      "x": 1446.5,
+      "z": -939.035,
+      "yaw": 5.122,
+      "seed": 2574146691,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "22,-15"
+    }
+  ],
+  "features": []
+}

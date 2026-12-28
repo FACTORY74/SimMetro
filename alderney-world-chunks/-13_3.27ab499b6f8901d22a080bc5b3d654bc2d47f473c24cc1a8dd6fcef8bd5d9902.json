@@ -1,0 +1,36 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-105:29",
+      "kind": "tree",
+      "x": -823.67,
+      "z": 217.013,
+      "yaw": 5.238,
+      "seed": 1078174287,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-13,3"
+    },
+    {
+      "id": "edited-tree:-105:32",
+      "kind": "tree",
+      "x": -811.717,
+      "z": 247.471,
+      "yaw": 1.598,
+      "seed": 581532968,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-13,3"
+    },
+    {
+      "id": "user-1798312334727-2",
+      "kind": "cell-tower",
+      "x": -777.536,
+      "z": 213.267,
+      "yaw": 0,
+      "seed": 3,
+      "tileKey": "-13,3"
+    }
+  ],
+  "features": []
+}

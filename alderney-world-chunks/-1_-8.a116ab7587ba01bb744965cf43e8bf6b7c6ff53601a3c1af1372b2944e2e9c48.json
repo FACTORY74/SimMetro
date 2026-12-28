@@ -1,0 +1,105 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-7:-65",
+      "kind": "tree",
+      "x": -62.873,
+      "z": -507.718,
+      "yaw": 6.161,
+      "seed": 3430338307,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-1,-8"
+    },
+    {
+      "id": "edited-tree:-6:-65",
+      "kind": "tree",
+      "x": -56.787,
+      "z": -502.862,
+      "yaw": 0.58,
+      "seed": 2564710669,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-1,-8"
+    },
+    {
+      "id": "beaumont-gardens-141",
+      "kind": "picnic-table",
+      "x": -40.3,
+      "z": -509.5,
+      "yaw": 0.209,
+      "seed": 45693,
+      "tileKey": "-1,-8"
+    },
+    {
+      "id": "beaumont-gardens-142",
+      "kind": "interior-plant-table",
+      "x": -39.762,
+      "z": -509.614,
+      "yaw": 0.209,
+      "seed": 17374,
+      "supportId": "beaumont-gardens-141",
+      "potColour": "#47746e",
+      "potSeed": 8,
+      "tileKey": "-1,-8"
+    },
+    {
+      "id": "beaumont-gardens-143",
+      "kind": "bench",
+      "x": -50.4,
+      "z": -505,
+      "yaw": 3.316,
+      "seed": 25369,
+      "tileKey": "-1,-8"
+    },
+    {
+      "id": "beaumont-gardens-147",
+      "kind": "tree",
+      "x": -38.1,
+      "z": -507,
+      "yaw": 0,
+      "seed": 89606,
+      "treeSpecies": "birch",
+      "tileKey": "-1,-8"
+    },
+    {
+      "id": "beaumont-gardens-342",
+      "kind": "interior-plant-table",
+      "x": -48.403,
+      "z": -509.576,
+      "yaw": 4.555,
+      "seed": 96195,
+      "supportId": "osm-building-672254994",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 7,
+      "potColour": "#40546f",
+      "tileKey": "-1,-8"
+    }
+  ],
+  "features": [
+    {
+      "id": "beaumont-gardens-f139",
+      "kind": "flower-bed",
+      "points": [
+        {
+          "x": -47.092,
+          "z": -504.948
+        },
+        {
+          "x": -41.296,
+          "z": -506.501
+        },
+        {
+          "x": -40.908,
+          "z": -505.052
+        },
+        {
+          "x": -46.704,
+          "z": -503.499
+        }
+      ],
+      "tileKey": "-1,-8"
+    }
+  ]
+}

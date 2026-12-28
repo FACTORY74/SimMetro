@@ -41,7 +41,10 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   assert.ok(chunk.records.length+chunk.features.length>0);
   assert.equal((await fetch(`${base}/api/alderney/chunks/not-a-chunk`)).status,400);
   let changed=structuredClone(first.world);
-  changed.records[0].x+=1;
+  // Keep both edits valid regardless of which furnished building sorts first.
+  const supports=new Set(changed.records.map(r=>r.supportId));
+  const moved=changed.records.find(r=>r.supportId===undefined&&!supports.has(r.id));
+  moved.x+=1;
   changed.removedTrees=['tree:80:2','tree:-80:3'];
   changed.quays=[{id:'test-quay',name:'Test quay',elevation:1.2,dredgeDepth:4,dredgeWidth:12,
    points:[{x:2000,z:0},{x:2020,z:0},{x:2020,z:20},{x:2000,z:20}],edgeEffects:['none','dredge','dredge','blend']}];
@@ -49,7 +52,7 @@ test('local server saves validated worlds, protects against conflicts, and reloa
    {id:'test-walker',kind:'person',x:100,z:-770,yaw:.6,seed:1,person:{height:1.6,gender:'female',pose:'walk',walkDistance:4,walkSpeed:.9}},
    {id:'test-sitter',kind:'person',x:102,z:-770,yaw:0,seed:2,person:{height:1.9,gender:'male',pose:'sit',seatHeight:.45}}
   ];
-  const ferrari={id:'test-f40',kind:'f40',seed:4,x:1070,z:-1302.3,yaw:-1.065};
+  const ferrari={id:'test-f40',kind:'f40',seed:4,x:1070.12367,z:-1302.30038,yaw:-1.06531};
   const container={id:'test-container',kind:'iso-container',seed:5,x:1040,z:-1300,yaw:0,doorsOpen:true};
   changed.records.push(ferrari,container,...people);
   const expectedPeople=changed.records.filter(r=>r.kind==='person').map(r=>({...r,tileKey:Math.floor(r.x/64)+','+Math.floor(r.z/64)}));
@@ -59,7 +62,7 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   let saved=await put(first.revision,changed);
   assert.equal(saved.status,200);
   let revision=(await saved.json()).revision;
-  assert.equal((await get()).world.records.find(record=>record.id===changed.records[0].id).x,changed.records[0].x);
+  assert.equal((await get()).world.records.find(record=>record.id===moved.id).x,moved.x);
   assert.deepEqual((await get()).world.removedTrees,changed.removedTrees);
   const savedManifest=JSON.parse(await readFile(file,'utf8'));
   assert.deepEqual(savedManifest.removedTrees,changed.removedTrees);
@@ -70,7 +73,7 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   const savedKey=objectChunkKey(changed.records.find(r=>r.id==='test-walker'));
   const savedChunk=JSON.parse(await readFile(path.join(dir,'alderney-world-chunks',savedManifest.objectChunkFiles[savedKey]),'utf8'));
   assert.deepEqual(savedChunk.records.filter(r=>people.some(person=>person.id===r.id)),expectedPeople.filter(record=>people.some(person=>person.id===record.id)));
-  assert.deepEqual((await get()).world.records.find(r=>r.id===ferrari.id),{...ferrari,tileKey:'16,-21'});
+  assert.deepEqual((await get()).world.records.find(r=>r.id===ferrari.id),{...ferrari,x:1070.124,z:-1302.3,yaw:-1.065,tileKey:'16,-21'});
   assert.deepEqual((await get()).world.records.find(r=>r.id===container.id),{...container,tileKey:'16,-21'});
   const invalidPerson=structuredClone(changed);invalidPerson.records.at(-1).person.height=-1;
   assert.equal((await put(revision,invalidPerson)).status,400);
@@ -79,7 +82,7 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   assert.equal((await put(revision,invalidQuay)).status,400);
   assert.deepEqual((await get()).world.quays,changed.quays);
   assert.equal((await put(first.revision,changed)).status,200);
-  let stale=structuredClone(changed);stale.records[0].x+=1;
+  let stale=structuredClone(changed);stale.records.find(r=>r.id===moved.id).x+=1;
   assert.equal((await put(first.revision,stale)).status,409);
   assert.equal((await get()).revision,revision);
   assert.equal((await fetch(`${base}/import/car_001.glb`)).status,404);

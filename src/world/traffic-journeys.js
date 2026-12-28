@@ -20,6 +20,12 @@ function anchorsFor(place,edges,shortEdges=false){
    const along=Math.max(margin,Math.min(edge.length-(shortEdges?margin:10),segment.start+t));
    const s=edge.segments.find(part=>along<=part.start+part.span)??edge.segments.at(-1);
    const x=s.a.x+s.dx*(along-s.start),z=s.a.z+s.dz*(along-s.start);
+   if(place.forecourt){
+    // Approach the street-facing edge, never through the shop or chargers.
+    const dx=x-place.entry.x,dz=z-place.entry.z;
+    const c=Math.cos(place.yaw),s=Math.sin(place.yaw);
+    if(dx*s+dz*c>0||Math.abs(dx*c-dz*s)>bayWidth)continue;
+   }
    const distance=Math.hypot(place.x-x,place.z-z);
    if(!best||distance<best.distance)best={edge,along,distance};
   }

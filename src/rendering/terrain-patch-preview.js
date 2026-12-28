@@ -18,6 +18,9 @@ export function terrainPatchPreview(group,value){
  }else if(value==='patch-parking'){
   const points=[{x:1,z:1},{x:18.5,z:1},{x:18.5,z:11},{x:1,z:11}];
   drawTerrainPatches(ctx,[{kind:value,points}],tile,8);
+ }else if(value==='patch-loading'){
+  const points=[{x:1,z:1},{x:9,z:1},{x:9,z:5},{x:1,z:5}];
+  drawTerrainPatches(ctx,[{kind:value,points}],tile,16);
  }else{
   const points=[{x:8,z:7},{x:72,z:7},{x:72,z:41},{x:8,z:41}];
   drawTerrainPatches(ctx,[{kind:value,points}],tile,2);

@@ -57,7 +57,7 @@ export function validStacks(records){
    r=byId.get(child.supportId);
    if(child.floorLevel!==undefined){
     if(!r||r.supportId!==undefined||!(r.kind==='house'||isCommercialPlan(r.kind)))return false;
-    if(!plans.has(r.id))plans.set(r.id,r.kind==='house'?buildHousePlan(r.seed,r.housePlan):buildCommercialPlan(r.kind,r.seed,r.commercialPlan,r.greenhouse??r.hall));
+    if(!plans.has(r.id))plans.set(r.id,r.kind==='house'?buildHousePlan(r.seed,r.housePlan):buildCommercialPlan(r.kind,r.seed,r.commercialPlan,r.shed??r.greenhouse??r.hall));
     if(!floorPlaceable(child.kind,plans.get(r.id)))return false;
     const dx=child.x-r.x,dz=child.z-r.z,c=Math.cos(r.yaw),s=Math.sin(r.yaw);
     if(!floorRoom(plans.get(r.id),child.floorLevel,c*dx-s*dz,s*dx+c*dz))return false;

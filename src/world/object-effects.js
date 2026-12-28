@@ -4,7 +4,11 @@ export const TREE_EFFECT_RADIUS=180,BOAT_EFFECT_RADIUS=220,TURBINE_EFFECT_RADIUS
 const fadeDistance=30;
 
 export function effectWeight(eye,point,radius){
- const distance=Math.hypot(eye.x-point.x,eye.y-point.y,eye.z-point.z);
+ const dx=eye.x-point.x,dy=eye.y-point.y,dz=eye.z-point.z;
+ const squared=dx*dx+dy*dy+dz*dz;
+ if(squared>=radius*radius)return 0;
+ if(radius>=fadeDistance&&squared<=(radius-fadeDistance)**2)return 1;
+ const distance=Math.sqrt(squared);
  return Math.max(0,Math.min(1,(radius-distance)/fadeDistance));
 }
 

@@ -6,7 +6,7 @@ import {buildingBlocked} from '../src/world/plan-geometry.js';
 import {windowOpening,exteriorWallPanels} from '../src/world/building-windows.js';
 import {roomCeiling,roomLights,ceilingLightItem,interiorLightLayout,interiorLightSources,selectInteriorLights} from '../src/world/interior-lighting.js';
 import {interiorItemKey,captureInteriorItem} from '../src/world/interior-items.js';
-import {industrialExterior} from '../src/assets/factory.js';
+import {industrialExterior} from '../src/assets/buildings/factory.js';
 import {buildingInteriorState,interiorOwners} from '../src/world/interior-streaming.js';
 
 test('interior lifetimes follow the floor attachment of the entire stack in any load order',()=>{

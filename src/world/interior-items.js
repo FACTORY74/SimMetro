@@ -45,7 +45,7 @@ export function validInteriorOptions(record){
  if(record.potColour!==undefined&&(!isHouseplant(record.kind)||typeof record.potColour!=='string'||
   !/^#[0-9a-f]{6}$/i.test(record.potColour)))return false;
  if(record.removedInterior!==undefined&&(
-  !['house','office','warehouse','factory','greenhouse','industrial-hall','retail','cafe'].includes(record.kind)||
+  !['house','office','warehouse','factory','garden-shed','greenhouse','industrial-hall','retail','cafe'].includes(record.kind)||
   !Array.isArray(record.removedInterior)||record.removedInterior.length>10000||
   new Set(record.removedInterior).size!==record.removedInterior.length||
   !record.removedInterior.every(id=>typeof id==='string'&&id.length>0&&id.length<=160&&

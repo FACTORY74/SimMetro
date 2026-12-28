@@ -1,0 +1,79 @@
+{
+  "records": [
+    {
+      "id": "osm-building-395628683",
+      "kind": "house",
+      "x": -1205.689,
+      "z": 196.614,
+      "yaw": -1.428,
+      "seed": 395628683,
+      "housePlan": "villa",
+      "tileKey": "-19,3"
+    },
+    {
+      "id": "osm-building-484431934",
+      "kind": "house",
+      "x": -1171.481,
+      "z": 212.969,
+      "yaw": 0.331,
+      "seed": 484431934,
+      "housePlan": "terrace",
+      "tileKey": "-19,3"
+    },
+    {
+      "id": "osm-building-604406957",
+      "kind": "house",
+      "x": -1183.722,
+      "z": 253.89,
+      "yaw": 0.442,
+      "seed": 604406957,
+      "housePlan": "terrace",
+      "tileKey": "-19,3"
+    },
+    {
+      "id": "edited-tree:-148:25",
+      "kind": "tree",
+      "x": -1172.832,
+      "z": 201.089,
+      "yaw": 0.912,
+      "seed": 1748635840,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,3"
+    },
+    {
+      "id": "edited-tree:-147:26",
+      "kind": "tree",
+      "x": -1162.293,
+      "z": 197.266,
+      "yaw": 3.116,
+      "seed": 4229997697,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,3"
+    },
+    {
+      "id": "edited-tree:-148:26",
+      "kind": "tree",
+      "x": -1163.054,
+      "z": 201.846,
+      "yaw": 2.897,
+      "seed": 3974806537,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,3"
+    },
+    {
+      "id": "edited-tree:-148:31",
+      "kind": "tree",
+      "x": -1210.688,
+      "z": 254.774,
+      "yaw": 2.649,
+      "seed": 3431710595,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,3"
+    }
+  ],
+  "features": []
+}

@@ -1,0 +1,91 @@
+{
+  "records": [
+    {
+      "id": "osm-building-1235311674",
+      "kind": "house",
+      "x": -1176.777,
+      "z": -605.082,
+      "yaw": 1.652,
+      "seed": 1235311674,
+      "housePlan": "terrace",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "osm-building-1235311675",
+      "kind": "house",
+      "x": -1200.418,
+      "z": -600.778,
+      "yaw": -1.455,
+      "seed": 1235311675,
+      "housePlan": "terrace",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-147:-76",
+      "kind": "tree",
+      "x": -1163.844,
+      "z": -605.787,
+      "yaw": 5.454,
+      "seed": 3097860256,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-148:-76",
+      "kind": "tree",
+      "x": -1162.604,
+      "z": -617.141,
+      "yaw": 6.153,
+      "seed": 33707589,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-150:-76",
+      "kind": "tree",
+      "x": -1159.392,
+      "z": -631.659,
+      "yaw": 0.58,
+      "seed": 766067569,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-151:-75",
+      "kind": "tree",
+      "x": -1208.238,
+      "z": -589.487,
+      "yaw": 5.06,
+      "seed": 2098512638,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-150:-75",
+      "kind": "tree",
+      "x": -1189.319,
+      "z": -593.1,
+      "yaw": 0.557,
+      "seed": 2645879090,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    },
+    {
+      "id": "edited-tree:-149:-76",
+      "kind": "tree",
+      "x": -1190.764,
+      "z": -605.257,
+      "yaw": 5.979,
+      "seed": 1579273532,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-19,-10"
+    }
+  ],
+  "features": []
+}

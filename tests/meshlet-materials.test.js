@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGlazingFade} from '../src/assets/glazing.js';
+import {createGlazingFade} from '../src/assets/shared/glazing.js';
 import {createInteriorFade} from '../src/rendering/interior-fade.js';
 
 class Channel {

@@ -6,6 +6,51 @@ import {createTrafficSimulation,trafficJourneyTrace} from '../src/world/traffic.
 import {rectanglesOverlap} from '../src/world/driving.js';
 import {parkingBays,parkingVisitInputs} from '../src/world/parking.js';
 import {createResidentJourneyPlanner,trafficTurnChoices} from '../src/world/traffic-journeys.js';
+import {sitePlan} from '../src/assets/buildings/service-plan.js';
+
+test('station visitors park beside pumps or at chargers and return home without a drawn lot',()=>{
+ const points={a:{x:-100,z:0},b:{x:100,z:0}};
+ const ways=[{id:'road',roadType:'residential',nodes:['a','b'],segments:[{kind:'line'}]}];
+ const records=[{id:'home',kind:'house',x:70,z:10,yaw:0,seed:1}],town=generateTown(records);
+ for(const kind of ['petrol-station','charging-station']){
+  const station={kind,id:'station',x:0,z:kind==='petrol-station'?-13:-9,yaw:0,seed:2};
+  const parkingVisits=parkingVisitInputs([...records,station],[]);
+  const sim=createTrafficSimulation(points,ways,{count:0,residentTown:{records,town},parkingVisits});
+  const bays=parkingBays(station),visited=new Set(),visitor=sim.vehicles[0];
+  assert.equal(bays.length,kind==='petrol-station'?2:4);
+  assert.ok(visitor);
+  const {colliders}=sitePlan(kind,station.seed);
+  let returned=false;
+  for(let i=0;i<18000&&visited.size<bays.length;i++){
+   sim.update(.1);
+   if(visitor.parked&&visitor.place===station.id){
+    visited.add(visitor.spot.id);
+    assert.ok(visitor.visibleParked);
+   }
+   if(visited.size&&visitor.parked&&visitor.place==='home')returned=true;
+   if(visitor.z<-2){
+    const car={x:visitor.x,z:visitor.z-station.z,yaw:visitor.yaw,w:2.1,d:4.45};
+    for(const b of colliders)assert.ok(!rectanglesOverlap(car,{...b,yaw:0}),kind);
+   }
+  }
+  assert.ok(returned);
+  assert.deepEqual(visited,new Set(bays.map(b=>b.id)));
+ }
+});
+
+test('rotated stations use the approach road even when a road behind the pumps is closer',()=>{
+ const points={a:{x:15,z:-80},b:{x:15,z:80},c:{x:-10,z:-80},d:{x:-10,z:80}};
+ const ways=[['a','b'],['c','d']].map((nodes,i)=>({id:i?'rear':'front',nodes,roadType:'residential',segments:[{kind:'line'}]}));
+ const {graph}=createTrafficSimulation(points,ways,{count:0});
+ const stations=['petrol-station','charging-station'].map(kind=>({kind,id:kind,x:0,z:0,yaw:Math.PI/2,seed:1}));
+ const {places}=createResidentJourneyPlanner(graph,[],{households:[],residents:[],workplaces:[]},undefined,stations);
+ for(const {id} of stations){
+  const {bays,anchors}=places.get(id);
+  assert.equal(bays.length,id==='charging-station'?6:2);
+  assert.ok(bays.every(bay=>anchors.some(a=>a.spot===bay)));
+  assert.ok(anchors.every(a=>a.edge.wayId==='front'));
+ }
+});
 
 test('resident routes take a loop rather than reversing at a junction',()=>{
  const points={a:{x:-60,z:0},j:{x:0,z:0},b:{x:60,z:0},c:{x:30,z:60}};

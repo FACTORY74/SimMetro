@@ -1,0 +1,55 @@
+{
+  "records": [
+    {
+      "id": "osm-building-434323743",
+      "kind": "house",
+      "x": -523.331,
+      "z": -19.303,
+      "yaw": 0.135,
+      "seed": 434323743,
+      "housePlan": "garden",
+      "tileKey": "-9,-1"
+    },
+    {
+      "id": "osm-building-604406850",
+      "kind": "house",
+      "x": -562.005,
+      "z": -56.846,
+      "yaw": -2.599,
+      "seed": 604406850,
+      "housePlan": "bungalow",
+      "tileKey": "-9,-1"
+    },
+    {
+      "id": "osm-building-604406873",
+      "kind": "house",
+      "x": -548.54,
+      "z": -9.837,
+      "yaw": -0.155,
+      "seed": 604406873,
+      "housePlan": "terrace",
+      "tileKey": "-9,-1"
+    },
+    {
+      "id": "edited-tree:-66:-2",
+      "kind": "tree",
+      "x": -525.752,
+      "z": -10.738,
+      "yaw": 4.725,
+      "seed": 311717765,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-1"
+    },
+    {
+      "id": "user-1798312323113-1",
+      "kind": "cell-tower",
+      "x": -514.921,
+      "z": -59.058,
+      "yaw": 0,
+      "seed": 2,
+      "tileKey": "-9,-1"
+    }
+  ],
+  "features": []
+}

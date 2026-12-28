@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "id": "osm-building-978862536",
+      "kind": "house",
+      "x": -716.383,
+      "z": -76.538,
+      "yaw": -1.542,
+      "seed": 978862536,
+      "housePlan": "bungalow",
+      "tileKey": "-12,-2"
+    }
+  ],
+  "features": []
+}

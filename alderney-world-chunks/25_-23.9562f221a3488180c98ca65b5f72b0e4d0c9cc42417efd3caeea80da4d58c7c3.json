@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "id": "osm-building-972214847",
+      "kind": "house",
+      "x": 1645.744,
+      "z": -1419.051,
+      "yaw": -1.024,
+      "seed": 972214847,
+      "housePlan": "villa",
+      "tileKey": "25,-23"
+    }
+  ],
+  "features": []
+}

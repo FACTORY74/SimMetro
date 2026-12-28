@@ -25,6 +25,25 @@ export function tileWorld({plots,points,ways,records,features,...rest}){
  return {...rest,points,ways,records:records.map(r=>attach(r,r)),features:(features??[]).map(f=>attach(f,f.points[0]))};
 }
 
+// Only round the copies written to object chunks. The editor, road network
+// and local furniture geometry keep their original precision. Recalculate
+// ownership afterwards: a point at 63.9999 m now belongs to the next tile.
+export function worldForChunkSave(world){
+ const round=n=>Number(n.toFixed(3))+0; // Normalise negative zero.
+ function point(p){
+  const saved={...p,x:round(p.x),z:round(p.z)};
+  if(Number.isFinite(p.y))saved.y=round(p.y);
+  return saved;
+ }
+ const records=world.records.map(r=>({...point(r),yaw:round(r.yaw)}));
+ const features=(world.features??[]).map(f=>{
+  const saved={...f,points:f.points.map(point)};
+  if(Array.isArray(f.segments))saved.segments=f.segments.map(s=>s.kind==='quadratic'?{...s,control:point(s.control)}:s);
+  return saved;
+ });
+ return tileWorld({...world,records,features});
+}
+
 export function islandFile(world){
  const {points,ways,records,features,airfield,quays=[],terrainEdits=[],landUseEdits=[],removedTrees=[]}=tileWorld({records:[],...world});
  return {version:3,landscape:'alderney',osmSnapshot:snapshot,

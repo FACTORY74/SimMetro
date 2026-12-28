@@ -26,15 +26,19 @@ For **Commercial and industrial → Open skip**, even **Seed** values leave it e
 
 Under **Gardens**, choose **Gazebo** for a solid roof or **Pergola** for open rafters. Change **Seed** to vary the size and finish. Gazebos come in square, octagonal and hexagonal designs. Odd pergola seeds add flowering vines. The posts fit the ground individually, leaving the lawn clear for furniture.
 
+In **Gardens ? Garden shed**, choose a size in feet or enter a custom width (1.5?6 m) and length (1.2?10 m). Select light, mid or dark wood or grey metal. Seed varies the window side and roof. To keep one roof style, choose **Apex**, **Pent** or **Offset apex** under **Layout**. Press **E** near the double doors or tap the on-screen button to open or close them. Step outside before closing. New sheds start closed unless you tick **Doors open**. Furniture and stored items can be placed on the floor. Select a shed and use **Apply changes** to update it.
+
 In **Greenhouses**, start with **Garden size** (3 ? 5 ? 2.8 m) or **Commercial size** (12 ? 30 ? 5 m). Adjust width (2?48 m), length (2?96 m) and ridge height (2.3?12 m). Choose full glass, glass on brick, polytunnel or multi-span glass, or leave **Layout** on **From seed**. The floor plan shows the growing benches and aisles. Select a pot to edit it individually, or select a bench to move its remaining pots with it.
 
 Under **Interiors**, choose a floor, table or windowsill houseplant. Aim at the top of a table or sill to place a small plant there. **Seed** varies the foliage. **Pot seed** cycles through square, hexagonal and octagonal pots, switching profile every three seeds. Try 0?11 for all twelve combinations. **Pot colour** changes only the ceramic. Use **Apply changes** to update a selected plant.
 
 In the local object editor, click existing furniture, equipment or ceiling lights inside a house or commercial building to select, move, rotate or delete them. The item becomes an independent object when selected; untouched furnishings retain their original layout. Use **Interiors** in the object picker to add furniture and equipment, or **Copy interior item** to place another copy of a selected item. For placed bookshelf, shop shelving, chiller and warehouse rack objects, changing the seed changes their contents and arrangement. Objects placed on building floors follow the building when it moves; their height above the floor is editable. Moved ceiling fixtures carry their light sources. Edited generated interiors lock the building's seed, layout and dimensions; **Restore original interior items** unlocks them, retaining edited copies separately.
 
-Water uses wind-driven ripples and multi-scale surface noise to break up highlights, with patchy shoreline foam. The surface remains level for shoreline and boat placement.
+Water uses wind-driven ripples and two independently moving layers of multi-scale surface noise to break up highlights, with patchy shoreline foam. The overlapping ripples evolve rather than sliding as a frozen texture, and retain a gentle drift in calm weather. The surface remains level for shoreline and boat placement.
 
 Parking bay markings remain above other surface patches, regardless of the order in which the patches are drawn.
+
+Yellow-bordered, diagonally hatched surfaces are the built-in **TerrainPatch → Surface patches → Loading zone (yellow hatch)** patch, also used by the Loading bay object group.
 
 ## Run locally
 
@@ -50,25 +54,31 @@ On macOS or Linux, use `npm start`. Open <http://127.0.0.1:8001/> in your browse
 
 The local server enables editing and saves the world manifest to `alderney-world.json` and object data to `alderney-world-chunks/`. Wait for the saved status before closing the page. Back up or publish the manifest and its chunk folder together. **Export Alderney world** creates a single-file JSON backup.
 
+Object chunk saves round positions, polygon vertices and curve controls to the nearest millimetre and yaw to 0.001 radians. The editor keeps full precision while you work. Road coordinates and furniture geometry retain their original precision.
+
 The hosted app fetches nearby object chunks as you move. If you edit object data directly in a full-world JSON export, rebuild the canonical chunk files with `npm run build:world-chunks` before publishing.
 
 ## Rendering
 
-Both worlds use Three.js r188 and its WebGPU meshlet pipeline. Open the game over HTTPS or localhost. The HUD reports WebGPU and the number of meshlets drawn, or WebGL compatibility mode if Three.js could not start WebGPU. Compatibility mode uses the same scene and materials without GPU meshlet simplification.
+Publish `index.html` and `src/vendor/three-0.188.0/` together. Both worlds load Three.js and its add-ons from the same origin as the game so startup works when browsers block third-party scripts.
 
-The GPU chooses detail within compatible models using projected error (1 pixel on desktop, 2 pixels with a coarse pointer). Trees, vehicles and buildings use a single source model per variant. The terrain quadtree still controls ground resolution. Object chunks and nearby interiors stream independently. Windows become transparent as the interior appears and write depth as opaque surfaces once it disappears.
+Both worlds use the standard Three.js r188 WebGPU pipeline with a WebGL fallback. Open the game over HTTPS or localhost. The HUD reports the backend and triangle count. Desktop WebGPU warms the colour and shadow passes for nearby objects in every direction during loading. Play and local editing share the renderer's in-memory pipeline cache. New material combinations can still require compilation. Reloading starts a fresh renderer.
 
-During free flight and aircraft operation, nearby models are built in idle time, nearest first, at most one per frame. They appear when meshlet preparation finishes. Flying out of range cancels pending work. Terrain streaming builds at most one tile per frame outside forced refreshes. Startup prepares representative shaders for the loaded world, including harbour surfaces and vessels.
+For comparisons, add `?meshlets` or `?perf&meshlets` to enable experimental WebGPU meshlet rendering. New batches can introduce compilation stalls during travel. In this mode the GPU chooses detail within compatible models using projected error (1 pixel on desktop, 2 pixels with a coarse pointer). Trees, vehicles and buildings use a single source model per variant. The terrain quadtree still controls ground resolution. Object chunks and nearby interiors stream independently. Windows become transparent as the interior appears and write depth as opaque surfaces once it disappears.
+
+During free flight and aircraft operation, nearby models are built in idle time, nearest first, at most one per frame. In meshlet mode they appear when meshlet preparation finishes. Flying out of range cancels pending work. Terrain streaming builds at most one tile per frame outside forced refreshes. Startup prepares representative shaders for the loaded world, including harbour surfaces and vessels.
 
 When object chunks change, affected grass tiles refresh one at a time during idle work; grass around newly loaded or removed objects can briefly be out of date. Editor changes still update grass immediately.
 
-Open [the local performance display](http://127.0.0.1:8001/?perf) for the longest frame in the reporting interval, queued models, CPU timings, GPU time when supported, and the meshlet budget bias. Triangle slots count 64 per visible meshlet including padding. They exclude regular draws such as translucent glass and terrain. Compare steady views after streaming and shader compilation settle.
+Open [the local performance display](http://127.0.0.1:8001/?perf) for the longest frame in the reporting interval, queued models, CPU timings, and GPU time when supported. Meshlet mode also reports the budget bias. Triangle slots count 64 per visible meshlet including padding. They exclude regular draws such as translucent glass and terrain. Compare steady views after streaming and shader compilation settle.
 
 ## Generate town data
 
 Run `npm run generate:town` to create `alderney-town.json` from the saved Alderney world. The generator assigns fictional residents to houses and available workplaces, and gives households and businesses initial inventories. Residents without an assigned workplace are recorded as unassigned, not presumed unemployed. It reads all referenced object chunks and does not change the world. The export is separate from the game: traffic generates the same seeded residents from the current buildings, rather than loading this file. The export's clock is an initial saved value, not a running clock.
 
 Ambient cars represent residents travelling between their homes and reachable workplaces or shops. They reserve a destination bay before setting off and wait if it is full. Buildings without linked bays retain off-screen parking at a nearby road. The existing Alderney staff parking near x=-576, z=-983 also has cars that leave and return, with visitors using available bays. Journey and parking state lasts only for the current session; people are not yet visible as pedestrians, and daily schedules, inventories and trade are not simulated.
+
+Petrol stations and EV chargers automatically attract car journeys. Face the open forecourt towards a connected road. Cars reserve a space between the pump islands or in a marked charging bay, stop briefly and return home. These sites need no separate parking patch.
 
 To name an object, select it in the local editor, enter an optional **Name**, and apply changes. To add functional parking, choose **TerrainPatch → Surface patches → Parking bays**, draw and finish a polygon, then select its **Parking for** house or business. The list shows the 20 closest buildings to the patch, including their names when set; existing links outside that list remain intact. Unassigned patches are markings only. Bays are 2.5 × 5 m; the layout uses the first edge or its perpendicular, whichever fits more spaces, and requires room for a full bay. Place them near a connected driving road with enough clear space for cars to manoeuvre. A bay must have a reachable road anchor within 80 m and a route back; painted markings do not create a road or guarantee an obstacle-free driveway. Placed passenger cars overlapping a bay occupy it. Traffic restarts with the edited parking when leaving the editor.
 

@@ -625,6 +625,9 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
     if(visitors.length<8&&visitors.filter(v=>v.parkingVisit.lot===feature.id).length>=Math.ceil(lot.bays.length/4))break;
    }
   }
+  // Keep fuel stops in regular rotation. Only send their drivers to other
+  // lots when the ordinary parking visitors cannot serve those bays.
+  const regular=visitors.filter(v=>!planner.places.get(v.parkingVisit.lot).bays[0].forecourt);
   for(const feature of visitLots){
    const lot=planner.places.get(feature.id);
    if(!lot.bays.length)continue;
@@ -634,7 +637,8 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
     if(bays.length){
      for(const bay of bays)reachable.add(bay.id);
      // Keep local trips short. Share a visitor only for otherwise unserved bays.
-     if(!locals.includes(visitor)&&bays.some(bay=>!locals.some(local=>canVisit(local,lot,bay))))
+     const preferred=regular.includes(visitor)?locals:locals.concat(regular);
+     if(!locals.includes(visitor)&&bays.some(bay=>!preferred.some(local=>canVisit(local,lot,bay))))
       visitor.parkingVisit.lots.push(feature.id);
     }
    }

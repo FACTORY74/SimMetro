@@ -5,7 +5,7 @@ import {generateParking,parkingBays,createParkingRegistry} from '../src/world/pa
 import {pointInFeatureArea,validFeatures} from '../src/world/features.js';
 import {validObjectRecords} from '../src/world/objects.js';
 import {splitObjectChunks,mergeObjectChunks} from '../src/world/object-chunks.js';
-import {initialIslandWorld,islandFile,validIslandWorld} from '../src/world/alderney-world.js';
+import {initialIslandWorld,islandFile,validIslandWorld,worldForChunkSave} from '../src/world/alderney-world.js';
 
 const lot=(w,d)=>({kind:'patch-parking',id:'lot',points:[{x:0,z:0},{x:w,z:0},{x:w,z:d},{x:0,z:d}]});
 
@@ -20,6 +20,14 @@ test('parking fits full bays, rotates narrow rows and faces entries into the ais
    assert.ok(Math.abs(b.z-b.entry.z-2.5*Math.cos(b.yaw))<1e-8);
    if(d===16)assert.ok(b.entry.z===5||b.entry.z===11);
   }
+ }
+});
+
+test('a rotated four-bay parking group keeps its capacity after millimetre rounding',()=>{
+ for(const angle of [0,15,30,45,60,90,150,210,315]){
+  const group=generateObjectGroup('parking',{id:'lot',x:-583.67,z:-985.15,yaw:angle*Math.PI/180});
+  const [saved]=worldForChunkSave(group).features;
+  assert.equal(generateParking(saved).length,4,'angle '+angle);
  }
 });
 

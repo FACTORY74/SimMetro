@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "id": "user-1797458218836-1",
+      "kind": "warehouse",
+      "commercialPlan": "pallet-store",
+      "x": -1742.49,
+      "z": 318.848,
+      "yaw": 1.022,
+      "seed": 2,
+      "tileKey": "-28,4"
+    }
+  ],
+  "features": []
+}

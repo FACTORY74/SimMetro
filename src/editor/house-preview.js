@@ -5,6 +5,9 @@ import {hallPlans,defaultHall,validHall} from '../world/hall-plans.js';
 
 import {greenhousePlans,defaultGreenhouse,validGreenhouse} from '../world/greenhouse.js';
 
+import {shedPlans,shedMaterials,defaultShed,validShed,shedDoorsOpen,setShedDoorCollision} from '../world/garden-shed.js';
+
+export const shedSettings=$=>({width:$('shed-width').valueAsNumber,length:$('shed-length').valueAsNumber,material:$('shed-material').value});
 const greenhouseFields=Object.keys(defaultGreenhouse);
 export const greenhouseDimensions=$=>Object.fromEntries(greenhouseFields.map(key=>[key,$('greenhouse-'+key).valueAsNumber]));
 const hallFields=['width','length','floors'];
@@ -40,6 +43,26 @@ export function setupBuildingPreview($){
  greenhouses.append(new Option('Greenhouse from seed','greenhouse'),
   ...greenhousePlans.map(p=>new Option(p.name,'greenhouse:'+p.id)));
  kinds.set('greenhouse',greenhousePlans);
+ kinds.set('garden-shed',shedPlans);
+ for(const [id,name] of Object.entries(shedMaterials))$('shed-material').append(new Option(name,id));
+ $('shed-material').value=defaultShed.material;
+ const metres=feet=>Math.round(feet*30.48)/100;
+ const sizes=[[5,4],[6,4],[7,5],[8,6],[8,8],[10,6],[10,8],[12,8],[12,10],[16,8]];
+ const size=$('shed-size');
+ for(const [w,d] of sizes)size.append(new Option(w+' ? '+d,[metres(w),metres(d)].join(',')));
+ function setShed(s){
+  $('shed-width').value=s.width;$('shed-length').value=s.length;$('shed-material').value=s.material;
+  size.value=[s.width,s.length].join(',');
+  if(size.selectedIndex<0)size.value='';
+ }
+ size.onchange=()=>{
+  if(!size.value)return;
+  const [width,length]=size.value.split(',').map(Number);
+  setShed({width,length,material:$('shed-material').value});refresh();
+ };
+ for(const field of ['width','length'])$('shed-'+field).oninput=()=>{
+  size.value='';refresh();
+ };
  function setGreenhouse(dimensions){
   for(const key of greenhouseFields)$('greenhouse-'+key).value=dimensions[key];
  }
@@ -48,6 +71,11 @@ export function setupBuildingPreview($){
  $('greenhouse-commercial').onclick=()=>{setGreenhouse({width:12,length:30,height:5});refresh();};
  function refresh(){
   const seed=Number($('seed').value),id=layout.value||undefined;
+  const shed=kind==='garden-shed'?shedSettings($):undefined;
+  if(shed&&!validShed(shed)){
+   $('plan-caption').textContent='Choose width 1.5?6 m and length 1.2?10 m.';
+   $('plan-preview').replaceChildren();levels.replaceChildren();return;
+  }
   const hall=kind==='industrial-hall'?hallDimensions($):undefined;
   const greenhouse=kind==='greenhouse'?greenhouseDimensions($):undefined;
   if(greenhouse&&!validGreenhouse(greenhouse)){
@@ -58,7 +86,8 @@ export function setupBuildingPreview($){
    $('plan-caption').textContent='Choose a width of 8–64 m, length of 8–96 m and 1–6 whole floors.';
    $('plan-preview').replaceChildren();levels.replaceChildren();return;
   }
-  const plan=kind==='house'?buildHousePlan(seed,id):buildCommercialPlan(kind,seed,id,greenhouse??hall);
+  const plan=kind==='house'?buildHousePlan(seed,id):buildCommercialPlan(kind,seed,id,shed??greenhouse??hall);
+  if(shed)setShedDoorCollision(plan,$('shed-doors-open').checked);
   level=Math.min(level,plan.levels-1);
   $('plan-caption').textContent=label(plan)+' · '+plan.w+' × '+plan.d+' m';
   levels.hidden=plan.levels===1;
@@ -73,15 +102,21 @@ export function setupBuildingPreview($){
   }
   $('plan-preview').replaceChildren(drawPlan(plan,level));
  }
+ $('shed-doors-open').onchange=refresh;
  layout.onchange=refresh;
  for(const key of hallFields)$('hall-'+key).oninput=()=>{if(kind==='industrial-hall')refresh();};
- $('hall-reroll').onclick=()=>{
+ $('shed-reroll').onclick=$('hall-reroll').onclick=()=>{
   $('seed').value=1+Math.floor(Math.random()*2147483647);
   $('seed').dispatchEvent(new Event('input',{bubbles:true}));
  };
- $('seed').oninput=()=>{if(kinds.has(kind)&&(!layout.value||kind==='office'||kind==='industrial-hall'||kind==='greenhouse'))refresh();};
+ $('seed').oninput=()=>{if(kinds.has(kind)&&(!layout.value||kind==='garden-shed'||kind==='office'||kind==='industrial-hall'||kind==='greenhouse'))refresh();};
  return record=>{
   kind=record?.kind;
+  $('shed-options').hidden=kind!=='garden-shed';
+  if(kind==='garden-shed'){
+   setShed(record.shed??defaultShed);
+   $('shed-doors-open').checked=shedDoorsOpen(record);
+  }
   $('greenhouse-options').hidden=kind!=='greenhouse';
   if(kind==='greenhouse')setGreenhouse(record.greenhouse??defaultGreenhouse);
   $('hall-options').hidden=kind!=='industrial-hall';

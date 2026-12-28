@@ -6,7 +6,7 @@ import {grassExclusionArea,pointInFeatureArea} from '../src/world/features.js';
 import {validObjectRecords} from '../src/world/objects.js';
 import {rng} from '../src/world/world.js';
 import {windowOpening,exteriorWallPanels} from '../src/world/building-windows.js';
-import {officeExterior} from '../src/assets/office.js';
+import {officeExterior} from '../src/assets/buildings/office.js';
 
 function checkClearance(furniture){
  for(const [i,a] of furniture.entries())for(const b of furniture.slice(i+1)){

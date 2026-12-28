@@ -31,10 +31,15 @@ export function planGeometry(){
  return {rooms,walls,connections,windows,room,wall};
 }
 
+const shedEntrance={porchWidth:1.28,stepWidth:1.16,porchDepth:.35,run:.6};
+const commercialEntrance={...entrance,porchDepth:1.05};
+const accessSize=r=>r.kind==='garden-shed'?shedEntrance:r.kind&&r.kind!=='house'?commercialEntrance:entrance;
+
 export function buildingFootprint(record,w,d){
  const {x,z,yaw}=record,c=Math.cos(yaw),s=Math.sin(yaw);
- const a=w/2+.09,b=d/2+.09,p=entrance.porchWidth/2,t=entrance.stepWidth/2;
- const front=d/2+porchDepth(record),end=front+entrance.run;
+ const {porchWidth,stepWidth,porchDepth,run}=accessSize(record);
+ const a=w/2+.09,b=d/2+.09,p=porchWidth/2,t=stepWidth/2;
+ const front=d/2+porchDepth,end=front+run;
  return [[-a,-b],[a,-b],[a,b],[p,b],[p,front],[t,front],[t,end],
   [-t,end],[-t,front],[-p,front],[-p,b],[-a,b]]
   .map(([u,v])=>({x:x+c*u+s*v,z:z-s*u+c*v}));
@@ -77,16 +82,15 @@ export function buildingBlocked(plan,x,z,feet){
  return plan.walls.some(b=>b.level===level && Math.abs(x-b.x)<b.w/2+.29 && Math.abs(z-b.z)<b.d/2+.29);
 }
 
-// Commercial canopies use a shallower landing than the residential porch.
-const porchDepth=record=>record.kind&&record.kind!=='house'?1.05:entrance.porchDepth;
-
 // Keep the same outside footprint as the porch and steps change height.
 export function buildingAccess(r,d,base,surface=height){
- const front=d/2+porchDepth(r),run=entrance.run,c=Math.cos(r.yaw),s=Math.sin(r.yaw);
+ const {porchWidth,stepWidth,porchDepth,run}=accessSize(r);
+ const front=d/2+porchDepth,c=Math.cos(r.yaw),s=Math.sin(r.yaw);
  const at=(x,z)=>surface(r.x+c*x+s*z,r.z-s*x+c*z)-base;
  const drop=-at(0,front+run);
  const count=Math.min(maxTreads,Math.max(1,Math.ceil(drop/.24)));
- const depth=run/count,steps=accessStepProfile(drop,count);
+ // Leave a final riser on the low shed step so it clears the ground.
+ const depth=run/count,steps=r.kind==='garden-shed'?accessStepProfile(drop,count+1).slice(0,count):accessStepProfile(drop,count);
  const bottom=(a,b)=>Math.min(...[-1,0,1].flatMap(x=>[at(x,a),at(x,b)]))-.14;
  const porchBottom=Math.min(-.2,bottom(d/2,front));
  for(const [i,step] of steps.entries()){
@@ -95,12 +99,12 @@ export function buildingAccess(r,d,base,surface=height){
   step.height=step.top-step.bottom;
   step.y=(step.top+step.bottom)/2;
  }
- return {front,depth,steps,porchBottom,porchDepth:porchDepth(r)};
+ return {front,depth,steps,porchBottom,porchDepth,porchWidth,stepWidth};
 }
 
 export function accessHeight(access,x,z){
- if(z<=access.front&&Math.abs(x)<=entrance.porchWidth/2)return 0;
- if(Math.abs(x)>entrance.stepWidth/2)return -Infinity;
+ if(z<=access.front&&Math.abs(x)<=access.porchWidth/2)return 0;
+ if(Math.abs(x)>access.stepWidth/2)return -Infinity;
  const i=Math.floor((z-access.front)/access.depth);
  return access.steps[i]?.top??-Infinity;
 }

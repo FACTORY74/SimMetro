@@ -4,7 +4,7 @@ import {containerColliders,industrialItems,industrialSpec,containerSizes,contain
 import {validObjectRecords,addWorldObject} from '../src/world/objects.js';
 import {grassExclusionArea} from '../src/world/features.js';
 import {initialIslandWorld,validIslandWorld,islandFile} from '../src/world/alderney-world.js';
-import {skipJunk} from '../src/assets/skip-junk.js';
+import {skipJunk} from '../src/assets/outdoor/skip-junk.js';
 
 const record=kind=>({kind,id:'item-'+kind,x:10,z:25,yaw:Math.PI/2,seed:12});
 

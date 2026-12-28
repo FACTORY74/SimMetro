@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "id": "user-1798414930047-1",
+      "kind": "waste-disposal",
+      "x": -375.44,
+      "z": -712.228,
+      "yaw": -5.477,
+      "seed": 2,
+      "tileKey": "-6,-12"
+    }
+  ],
+  "features": []
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bookshelf,bookshelfKeyPosition} from '../src/assets/bookshelf.js';
+import {bookshelf,bookshelfKeyPosition} from '../src/assets/indoor/bookshelf.js';
 import {interiorItemKey} from '../src/world/interior-items.js';
 
 function generate(item,seed=12){

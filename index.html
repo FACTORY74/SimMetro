@@ -79,7 +79,7 @@
  <div id="features-edit" hidden>
    <p id="feature-help">Draw on terrain, then finish. For fences and hedges, choose the shape before each endpoint. Select a feature to drag its points or curve controls.</p>
    <label id="feature-kind-row">Feature <select id="feature-kind"><option value="picket-fence">Picket fence</option><option value="tall-fence">Tall fence</option><option value="short-hedge">Short hedge</option><option value="tall-hedge">Tall hedge</option><option value="tarmac-drive">Tarmac drive</option><option value="flower-bed">Flower bed</option></select></label>
-   <label id="patch-kind-row" hidden>Patch material <select id="patch-kind"><option value="patch-sand">Sand</option><option value="patch-gravel">Gravel</option><option value="patch-tarmac">Tarmac</option><option value="patch-parking">Parking bays</option><option value="patch-concrete">Concrete slabs</option><option value="patch-loading">Loading zone</option><option value="patch-oil">Oil stain</option></select></label>
+   <label id="patch-kind-row" hidden>Patch material <select id="patch-kind"><option value="patch-sand">Sand</option><option value="patch-gravel">Gravel</option><option value="patch-tarmac">Tarmac</option><option value="patch-parking">Parking bays</option><option value="patch-concrete">Concrete slabs</option><option value="patch-loading">Loading zone (yellow hatch)</option><option value="patch-oil">Oil stain</option></select></label>
    <label id="feature-draw-shape-row">Fence / hedge segment <select id="feature-draw-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
    <button id="feature-draw">Draw feature</button><button id="feature-finish" disabled>Finish feature</button><button id="feature-cancel" disabled>Cancel feature</button>
    <div id="feature-status"></div>
@@ -172,7 +172,17 @@
  <div id="object-edit">
  <p>Drag an object or default landscape tree to move it, or use arrow keys relative to the camera and [ / ] to rotate. Edit its name, X/Z, yaw, seed or tree species and Apply changes, or use Delete selected to clear it.</p>
  <label hidden>Asset <select id="kind">
-<optgroup label="Buildings"><option value="house">House</option><option value="office">Office building</option><option value="warehouse">Warehouse</option><option value="factory">Factory</option><option value="retail">Retail outlet</option><option value="cafe">Cafe</option></optgroup><optgroup label="People"><option value="person">Walking mannequin</option></optgroup><optgroup label="Street furniture"><option value="bench">Bench</option><option value="lamppost">Lamppost</option><option value="litter-bin">Litter bin</option><option value="postbox">Postbox</option><option value="road-sign">Road sign</option></optgroup><optgroup label="Gardens"><option value="tree">Tree (varied)</option><option value="tree:oak">Oak</option><option value="tree:willow">Weeping willow</option><option value="tree:conifer">Conifer</option><option value="tree:birch">Silver birch</option><option value="shrub">Shrub</option><option value="planter">Planter</option><option value="picnic-table">Picnic table</option><option value="gazebo">Gazebo</option><option value="pergola">Pergola</option></optgroup><optgroup label="Vehicles"><option value="cessna">Cessna 172</option><option value="a320">Airbus A320</option><option value="harbour12">Harbour 12 cruiser</option><option value="harbour18">Harbour 18 cruiser</option><option value="harbour24">Harbour 24 cruiser</option><option value="car">Car (varied)</option><option value="saloon">Saloon car</option><option value="hatchback">Hatchback</option><option value="sports-car">2-seat sports car</option><option value="f40">Ferrari F40</option><option value="forklift">Forklift truck</option><option value="light-truck">Light truck</option><option value="van">Van</option><option value="4x4-truck">4x4 truck</option><option value="lorry">Lorry</option><option value="bicycle">Bicycle</option></optgroup><optgroup label="Commercial and industrial"><option value="crate">Crate</option><option value="dumpster">Dumpster</option><option value="pallet">Pallet</option><option value="barrel">Barrel</option></optgroup></select></label>
+<optgroup label="Buildings"><option value="house">House</option><option value="office">Office building</option><option value="warehouse">Warehouse</option><option value="factory">Factory</option><option value="retail">Retail outlet</option><option value="cafe">Cafe</option></optgroup><optgroup label="People"><option value="person">Walking mannequin</option></optgroup><optgroup label="Street furniture"><option value="bench">Bench</option><option value="lamppost">Lamppost</option><option value="litter-bin">Litter bin</option><option value="postbox">Postbox</option><option value="road-sign">Road sign</option></optgroup><optgroup label="Gardens"><option value="garden-shed">Garden shed</option><option value="tree">Tree (varied)</option><option value="tree:oak">Oak</option><option value="tree:willow">Weeping willow</option><option value="tree:conifer">Conifer</option><option value="tree:birch">Silver birch</option><option value="shrub">Shrub</option><option value="planter">Planter</option><option value="picnic-table">Picnic table</option><option value="gazebo">Gazebo</option><option value="pergola">Pergola</option></optgroup><optgroup label="Vehicles"><option value="cessna">Cessna 172</option><option value="a320">Airbus A320</option><option value="harbour12">Harbour 12 cruiser</option><option value="harbour18">Harbour 18 cruiser</option><option value="harbour24">Harbour 24 cruiser</option><option value="car">Car (varied)</option><option value="saloon">Saloon car</option><option value="hatchback">Hatchback</option><option value="sports-car">2-seat sports car</option><option value="f40">Ferrari F40</option><option value="forklift">Forklift truck</option><option value="light-truck">Light truck</option><option value="van">Van</option><option value="4x4-truck">4x4 truck</option><option value="lorry">Lorry</option><option value="bicycle">Bicycle</option></optgroup><optgroup label="Commercial and industrial"><option value="crate">Crate</option><option value="dumpster">Dumpster</option><option value="pallet">Pallet</option><option value="barrel">Barrel</option></optgroup></select></label>
+ <fieldset id="shed-options" hidden>
+  <legend>Garden shed</legend>
+  <label>Size (ft) <select id="shed-size"><option value="">Custom</option></select></label>
+  <label>Width (m) <input id="shed-width" type="number" min="1.5" max="6" step="any" value="2.44"></label>
+  <label>Length (m) <input id="shed-length" type="number" min="1.2" max="10" step="any" value="1.83"></label>
+  <label>Material <select id="shed-material"></select></label>
+  <label>Doors open <input id="shed-doors-open" type="checkbox"></label>
+  <button id="shed-reroll" type="button">Try another seed</button>
+  <p>Seed chooses the roof and window side. Use Layout below to fix the roof style.</p>
+ </fieldset>
  <fieldset id="greenhouse-options" hidden>
   <legend>Greenhouse</legend>
   <label>Width (m) <input id="greenhouse-width" type="number" min="2" max="48" step="any" value="3"></label>
@@ -310,10 +320,10 @@
 <div id="loading"><div><small>FACTORY74</small><h1>SIMMETRO</h1><div id="world-choice"><p>Choose a world</p><button type="button" data-landscape="alderney">Alderney</button> <button type="button" data-landscape="starter-town">Starter town · view-only prototype</button></div><p id="status" hidden>Loading renderer…</p><progress id="progress" max="4" value="0" hidden></progress><p class="muted"></p></div></div>
 <script type="importmap">
 {"imports":{
- "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
- "three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js",
- "three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js",
- "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+ "three":"./src/vendor/three-0.188.0/build/three.webgpu.js",
+ "three/webgpu":"./src/vendor/three-0.188.0/build/three.webgpu.js",
+ "three/tsl":"./src/vendor/three-0.188.0/build/three.tsl.js",
+ "three/addons/":"./src/vendor/three-0.188.0/examples/jsm/"
 }}
 </script>
 <script type="module">

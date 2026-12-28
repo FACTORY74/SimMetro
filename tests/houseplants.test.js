@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {plantPot,foliage} from '../src/assets/plant-geometry.js';
+import {plantPot,foliage} from '../src/assets/indoor/plant-geometry.js';
 
 function triangles(build,value){
  const result=[];

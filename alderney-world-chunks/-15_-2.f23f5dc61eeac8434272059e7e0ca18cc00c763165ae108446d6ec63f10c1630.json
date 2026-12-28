@@ -1,0 +1,27 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-115:-8",
+      "kind": "tree",
+      "x": -914.569,
+      "z": -73.946,
+      "yaw": 1.253,
+      "seed": 2170636348,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-15,-2"
+    },
+    {
+      "id": "edited-tree:-112:-7",
+      "kind": "tree",
+      "x": -899.462,
+      "z": -69.721,
+      "yaw": 6.254,
+      "seed": 316252977,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-15,-2"
+    }
+  ],
+  "features": []
+}

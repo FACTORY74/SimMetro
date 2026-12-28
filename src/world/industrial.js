@@ -82,5 +82,5 @@ export function nearestContainerDoor(candidates,point,reach=3.2){
 export function validContainerOptions(r){
  return (r.containerSize===undefined||r.kind==='iso-container'&&typeof r.containerSize==='string'&&Object.hasOwn(containerSizes,r.containerSize))&&
   (r.containerColour===undefined||r.kind==='iso-container'&&typeof r.containerColour==='string'&&Object.hasOwn(containerColours,r.containerColour))&&
-  (r.doorsOpen===undefined||r.kind==='iso-container'&&typeof r.doorsOpen==='boolean');
+  (r.doorsOpen===undefined||(r.kind==='iso-container'||r.kind==='garden-shed')&&typeof r.doorsOpen==='boolean');
 }

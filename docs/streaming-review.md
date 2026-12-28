@@ -2,6 +2,15 @@
 
 The goal is to make the cost of visiting or editing one area depend on local density and view distance. Adding another island outside the view should add no detailed data, scene objects or simulation work to that visit.
 
+## Worker-first design rule
+
+Run independent simulation and data preparation in workers by default. Keep input, DOM updates, immediate interaction feedback, live scene changes and GPU submission on the main thread. When adding main-thread work, explain which live state, browser API or same-frame dependency requires it. Measure the complete frame cost, including message handling and uploads.
+
+- Reuse bounded worker pools. Send changes to shared inputs once per revision and transfer numeric buffers. Discard stale results after edits, movement or world changes.
+- Keep a synchronous path for unsupported devices, worker failures and edits that require immediate results. Use the same algorithms and test output parity.
+- Traffic runs separately from the terrain pool. Terrain jobs prepare elevation, tree placement, clipped ground geometry, water meshes, masks, colours, normals and road geometry and paint where worker canvas support is available. A short-lived startup worker builds water textures and common interior finishes. The renderer mounts ready tiles and owns their GPU resources.
+- Verify movement in a dense area at fixed settings. Track slow frames at 60 Hz and uncapped frame times against the 2 ms target separately.
+
 ## Map ownership
 
 Objects now belong to the 64 m cell containing their position. Features belong to their first point and remain discoverable across their full bounds. The file writer derives each tileKey from the current coordinates. The previous property boundaries and their editor have been retired. Earlier review notes below describe the project before that change.

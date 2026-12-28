@@ -1,0 +1,25 @@
+{
+  "records": [
+    {
+      "id": "osm-building-978564726",
+      "kind": "house",
+      "x": -489.257,
+      "z": -481.53,
+      "yaw": 1.29,
+      "seed": 978564726,
+      "housePlan": "terrace",
+      "tileKey": "-8,-8"
+    },
+    {
+      "id": "osm-building-978564727",
+      "kind": "house",
+      "x": -510.826,
+      "z": -459.166,
+      "yaw": -0.14,
+      "seed": 978564727,
+      "housePlan": "terrace",
+      "tileKey": "-8,-8"
+    }
+  ],
+  "features": []
+}

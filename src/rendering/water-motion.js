@@ -1,6 +1,7 @@
 import {hash} from '../world/world.js';
 
 export const rippleMetres=16;
+export const waterDetailScale=1.73;
 const driftFraction=.65/3;
 
 export function rippleValue(u,v){
@@ -26,16 +27,25 @@ export function waterSurfaceHeight(u,v){
 }
 
 export function createWaterMotion(){
- const state={acrossX:1,acrossZ:0,alongX:0,alongZ:1,offsetX:0,offsetY:0,time:0};
+ const state={acrossX:1,acrossZ:0,alongX:0,alongZ:1,offsetX:0,offsetY:0,detailX:0,detailY:0,time:0};
  return {
   state,
   update(dt,{windX,windZ},eye){
    const speed=Math.hypot(windX,windZ);
    state.time+=dt;
-   if(!speed)return;
+   state.detailX=(state.detailX+.012*dt)%1;
+   state.detailY=(state.detailY-.018*dt)%1;
+   if(!speed){
+    state.offsetX=(state.offsetX-.35*dt/rippleMetres)%1;
+    return;
+   }
    const alongX=windX/speed,alongZ=windZ/speed,acrossX=alongZ,acrossZ=-alongX;
-   state.offsetX=(state.offsetX+((state.alongX-alongX)*eye.x+(state.alongZ-alongZ)*eye.z)/rippleMetres-speed*dt*driftFraction/rippleMetres)%1;
-   state.offsetY=(state.offsetY+((state.acrossX-acrossX)*eye.x+(state.acrossZ-acrossZ)*eye.z)/rippleMetres)%1;
+   const alongShift=((state.alongX-alongX)*eye.x+(state.alongZ-alongZ)*eye.z)/rippleMetres;
+   const acrossShift=((state.acrossX-acrossX)*eye.x+(state.acrossZ-acrossZ)*eye.z)/rippleMetres;
+   state.offsetX=(state.offsetX+alongShift-Math.max(.35,speed*driftFraction)*dt/rippleMetres)%1;
+   state.offsetY=(state.offsetY+acrossShift)%1;
+   state.detailX=(state.detailX-acrossShift*waterDetailScale)%1;
+   state.detailY=(state.detailY+alongShift*waterDetailScale)%1;
    Object.assign(state,{acrossX,acrossZ,alongX,alongZ});
   }
  };

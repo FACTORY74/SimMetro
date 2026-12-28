@@ -1,0 +1,62 @@
+{
+  "records": [
+    {
+      "id": "osm-building-318796805",
+      "kind": "house",
+      "x": -700.509,
+      "z": -970.047,
+      "yaw": 1.485,
+      "seed": 318796805,
+      "housePlan": "villa",
+      "tileKey": "-11,-16"
+    },
+    {
+      "id": "edited-tree:-84:-127",
+      "kind": "tree",
+      "x": -649.83,
+      "z": -995.621,
+      "yaw": 2.833,
+      "seed": 806903992,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-11,-16"
+    },
+    {
+      "id": "edited-tree:-88:-122",
+      "kind": "tree",
+      "x": -700.846,
+      "z": -989.394,
+      "yaw": 3.494,
+      "seed": 951373965,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-11,-16"
+    }
+  ],
+  "features": [
+    {
+      "id": "feature-1798290978902-1",
+      "kind": "patch-parking",
+      "points": [
+        {
+          "x": -695.129,
+          "z": -967.628
+        },
+        {
+          "x": -695.478,
+          "z": -964.404
+        },
+        {
+          "x": -686.753,
+          "z": -963.482
+        },
+        {
+          "x": -687.011,
+          "z": -967.006
+        }
+      ],
+      "tileKey": "-11,-16",
+      "buildingId": "osm-building-318796805"
+    }
+  ]
+}

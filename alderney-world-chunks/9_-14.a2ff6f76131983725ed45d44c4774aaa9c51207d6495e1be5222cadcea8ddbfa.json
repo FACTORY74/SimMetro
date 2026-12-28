@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "id": "apron-airbus-a320",
+      "kind": "a320",
+      "x": 589.276,
+      "z": -863.646,
+      "yaw": -5.238,
+      "seed": 320,
+      "tileKey": "9,-14"
+    }
+  ],
+  "features": []
+}

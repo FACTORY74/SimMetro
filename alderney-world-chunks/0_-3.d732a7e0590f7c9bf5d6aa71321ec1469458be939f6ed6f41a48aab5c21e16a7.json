@@ -1,0 +1,63 @@
+{
+  "records": [
+    {
+      "id": "osm-building-434323671",
+      "kind": "house",
+      "x": 33.108,
+      "z": -142.051,
+      "yaw": 3.452,
+      "seed": 434323671,
+      "housePlan": "garden",
+      "tileKey": "0,-3"
+    },
+    {
+      "id": "osm-building-434323700",
+      "kind": "house",
+      "x": 52.916,
+      "z": -138.158,
+      "yaw": -2.259,
+      "seed": 434323700,
+      "housePlan": "terrace",
+      "tileKey": "0,-3"
+    },
+    {
+      "id": "user-1797461970078-14",
+      "kind": "car",
+      "x": 42.41,
+      "z": -148.836,
+      "yaw": 0,
+      "seed": 15,
+      "tileKey": "0,-3"
+    },
+    {
+      "id": "user-1797807590485-0",
+      "kind": "office",
+      "commercialPlan": "studio",
+      "x": 17.083,
+      "z": -171.889,
+      "yaw": -4.009,
+      "seed": 3,
+      "tileKey": "0,-3"
+    },
+    {
+      "id": "user-1797807607047-2",
+      "kind": "office",
+      "commercialPlan": "hub",
+      "x": 37.741,
+      "z": -189.998,
+      "yaw": 5.45,
+      "seed": 3,
+      "tileKey": "0,-3"
+    },
+    {
+      "id": "user-1797807831936-3",
+      "kind": "sports-car",
+      "x": 36.624,
+      "z": -159.301,
+      "yaw": 0,
+      "seed": 4,
+      "tileKey": "0,-3"
+    }
+  ],
+  "features": []
+}

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shopFixture,repairCapturedShopShelves} from '../src/assets/shop.js';
-import {industrialEquipment} from '../src/assets/factory.js';
-import {furnitureRandom} from '../src/assets/furniture-random.js';
+import {shopFixture,repairCapturedShopShelves} from '../src/assets/indoor/shop.js';
+import {industrialEquipment} from '../src/assets/buildings/factory.js';
+import {furnitureRandom} from '../src/assets/indoor/furniture-random.js';
 import {captureInteriorItem} from '../src/world/interior-items.js';
 
 function fixture(type,w,d,seed=1,x=0){

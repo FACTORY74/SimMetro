@@ -1,9 +1,12 @@
-import {rectanglesOverlap} from './driving.js';
+import {rectanglesOverlap,vehiclePoint} from './driving.js';
+import {isFuelStop,siteSize,stationLayout} from './service-sites.js';
 
 // Dimensions are metres. A pair of rows parks back-to-back. Further pairs
 // share a manoeuvring aisle, with the outer rows accessed from the perimeter.
 export const bayWidth=2.5,bayDepth=5,aisleWidth=6;
-const epsilon=1e-7,cache=new WeakMap();
+// Two independently millimetre-rounded corners can shorten a rotated
+// edge by more than 1 mm. Keep exact-fit bays after a save and reload.
+const epsilon=.002,cache=new WeakMap();
 
 export function parkingBayOccupied(bay,vehicle){
  return rectanglesOverlap({x:bay.x,z:bay.z,yaw:bay.yaw,w:bayWidth,d:bayDepth},
@@ -84,6 +87,13 @@ function fitRows(id,points,a,c,s){
 // Editor moves replace the points array. One layout is shared by all tiles
 // touched by a patch and by the NPC index. Only the polygon is saved.
 export function parkingBays(feature){
+ if(isFuelStop(feature.kind)){
+  const {kind,seed,id,yaw}=feature,{w,d}=siteSize(kind,seed);
+  const {lanes,z}=stationLayout(kind,w);
+  return lanes.map((x,i)=>({id:id+'/bay/'+i,patchId:id,width:bayWidth,depth:bayDepth,
+   ...vehiclePoint(feature,x,kind==='charging-station'?0:z),yaw:yaw+Math.PI,
+   entry:vehiclePoint(feature,x,d/2),forecourt:true}));
+ }
  const cached=cache.get(feature);
  if(cached?.points===feature.points&&cached.count===feature.points.length)return cached.bays;
  const bays=generateParking(feature);
@@ -92,7 +102,9 @@ export function parkingBays(feature){
 }
 
 export function parkingVisitInputs(items,areas){
- const lots=areas.filter(feature=>feature.kind==='patch-parking');
+ // Allocate local visitors to stations before the shared visitor pool fills
+ // up with trips to ordinary parking lots elsewhere on the island.
+ const lots=items.filter(record=>isFuelStop(record.kind)).concat(areas.filter(feature=>feature.kind==='patch-parking'));
  const bays=lots.flatMap(parkingBays);
  return {features:lots,records:items.filter(record=>record.kind==='hatchback'&&
   bays.some(bay=>Math.hypot(record.x-bay.x,record.z-bay.z)<.75))};

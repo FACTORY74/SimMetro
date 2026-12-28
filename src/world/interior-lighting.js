@@ -2,6 +2,7 @@ import {windowOpening} from './building-windows.js';
 import {interiorItemKey} from './interior-items.js';
 
 export function roomCeiling(plan,room){
+ if(plan.kind==='garden-shed')return plan.eaves;
  if(!plan.kind)return plan.rise-(!room.level&&plan.flights.length?.15:.13);
  return plan.industrial&&['office','lobby','wc','lockers','break'].includes(room.type)?3:plan.rise-.16;
 }

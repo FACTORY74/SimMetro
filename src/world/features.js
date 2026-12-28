@@ -1,3 +1,4 @@
+import {isServiceSite,siteSize,siteBevel} from './service-sites.js';
 import {sampleRoadCurve} from './roads.js';
 import {commercialSize,isCommercialPlan} from './commercial-plans.js';
 import {houseFootprint} from './house-plans.js';
@@ -25,12 +26,12 @@ export function grassExclusionArea(feature){
  let points;
  if(feature.kind==='house')points=houseFootprint(feature);
  else if(isCommercialPlan(feature.kind)){
-  const {w,d}=commercialSize(feature.kind,feature.seed,feature.commercialPlan,feature.greenhouse??feature.hall);
+  const {w,d}=commercialSize(feature.kind,feature.seed,feature.commercialPlan,feature.shed??feature.greenhouse??feature.hall);
   points=buildingFootprint(feature,w,d);
- }else if(isIndustrial(feature.kind)||feature.kind==='pallet'){
-  const {w,d}=feature.kind==='pallet'?{w:1.2,d:1}:industrialSpec(feature);
-  const c=Math.cos(feature.yaw),s=Math.sin(feature.yaw);
-  points=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([x,z])=>({x:feature.x+c*x+s*z,z:feature.z-s*x+c*z}));
+ }else if(isServiceSite(feature.kind)||isIndustrial(feature.kind)||feature.kind==='pallet'){
+  const {w,d}=isServiceSite(feature.kind)?siteSize(feature.kind,feature.seed):feature.kind==='pallet'?{w:1.2,d:1}:industrialSpec(feature);
+  const c=Math.cos(feature.yaw),s=Math.sin(feature.yaw),edge=siteBevel(feature.kind),X=w/2+edge,Z=d/2+edge;
+  points=[[-X,-Z],[X,-Z],[X,Z],[-X,Z]].map(([x,z])=>({x:feature.x+c*x+s*z,z:feature.z-s*x+c*z}));
  }else if(areaKinds.includes(feature.kind))points=feature.points;
  else return null;
  let xs=points.map(p=>p.x),zs=points.map(p=>p.z);

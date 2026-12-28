@@ -3,14 +3,14 @@ import {mkdir,readFile,rename,unlink,writeFile} from 'node:fs/promises';
 import {createHash,randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {initialIslandWorld,validIslandManifest,validIslandWorld,tileWorld} from '../src/world/alderney-world.js';
+import {initialIslandWorld,validIslandManifest,validIslandWorld,tileWorld,worldForChunkSave} from '../src/world/alderney-world.js';
 import {mergeObjectChunks,objectChunkFilename,splitObjectChunks,validObjectChunk} from '../src/world/object-chunks.js';
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const limit=20*1024*1024;
 const hash=data=>createHash('sha256').update(data).digest('hex');
 function canonicalWorld(world){
- const {manifest,chunks}=splitObjectChunks(tileWorld(world));
+ const {manifest,chunks}=splitObjectChunks(world);
  return {manifest,chunks,world:mergeObjectChunks(manifest,chunks)};
 }
 const json=(response,status,value)=>{
@@ -57,7 +57,7 @@ export function createLocalServer(worldPath=path.join(root,'alderney-world.json'
    }
    if(req.method==='GET'){
     try{
-     let data=await currentFile(),stored=JSON.parse(data),world=canonicalWorld(await loadWorld(data)).world;
+     let data=await currentFile(),stored=JSON.parse(data),world=canonicalWorld(tileWorld(await loadWorld(data))).world;
      let resultWorld=url.searchParams.get('manifest')==='1'&&Array.isArray(stored.objectChunks)
       ?{...stored,records:[],features:[]}:world;
      json(res,200,{world:resultWorld,revision:hash(JSON.stringify(world)),usingDefault});
@@ -76,7 +76,10 @@ export function createLocalServer(worldPath=path.join(root,'alderney-world.json'
     if(typeof input.revision!=='string'||!/^[a-f0-9]{64}$/.test(input.revision)||!validate(input.world)){
      json(res,400,{error:'Invalid world or revision.'});return;
     }
-    input.world=tileWorld(input.world);
+    input.world=worldForChunkSave(input.world);
+    if(!validate(input.world)){
+     json(res,400,{error:'Rounding positions to millimetres would invalidate a feature or support.'});return;
+    }
     let {manifest,chunks:objectChunks,world:canonical}=canonicalWorld(input.world);
     if([...objectChunks].some(([key,chunk])=>!validObjectChunk(key,chunk))){json(res,400,{error:'Invalid object chunk.'});return;}
     let chunkWrites=[];
@@ -87,7 +90,7 @@ export function createLocalServer(worldPath=path.join(root,'alderney-world.json'
     }
     let data=Buffer.from(JSON.stringify(manifest,null,2)+'\n');
     let operation=writes.then(async()=>{
-     let current=await currentFile(),currentWorld=canonicalWorld(await loadWorld(current)).world;
+     let current=await currentFile(),currentWorld=canonicalWorld(tileWorld(await loadWorld(current))).world;
      let currentRevision=hash(JSON.stringify(currentWorld)),newRevision=hash(JSON.stringify(canonical));
      if(currentRevision===newRevision)return {revision:currentRevision};
      if(currentRevision!==input.revision)return {conflict:true};

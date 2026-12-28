@@ -27,6 +27,19 @@ unset($world->records[0]->treeSpecies);
 foreach (['bungalow','terrace','family','garden','detached','villa'] as $plan) {
     $world->records[] = (object)['id' => $plan, 'kind' => 'house', 'housePlan' => $plan, 'x' => 1, 'z' => 1, 'yaw' => 0, 'seed' => 42];
 }
+$shed = (object)['id'=>'shed','kind'=>'garden-shed','x'=>4,'z'=>3,'yaw'=>0,'seed'=>2,
+    'shed'=>(object)['width'=>2.44,'length'=>1.83,'material'=>'pine']];
+$world->records[] = $shed;
+if (valid_world($world)) throw new RuntimeException('Unknown shed finish accepted.');
+$shed->shed->material = 'mid-wood';
+$shed->doorsOpen = 'false';
+if (valid_world($world)) throw new RuntimeException('Invalid shed door state accepted.');
+$shed->doorsOpen = false;
+foreach (['apex','pent','offset-apex'] as $style) {
+    $shed->commercialPlan = $style;
+    if (!valid_world($world)) throw new RuntimeException('Shed style rejected.');
+}
+unset($shed->commercialPlan);
 $hall = (object)['id'=>'unit7','kind'=>'industrial-hall','commercialPlan'=>'brick-apex','x'=>2,'z'=>3,'yaw'=>0,'seed'=>7,
     'hall'=>(object)['width'=>15.5,'length'=>44,'floors'=>2]];
 $world->records[] = $hall;
@@ -59,6 +72,8 @@ world_migrate($database);
 $json = json_encode($world, JSON_THROW_ON_ERROR);
 world_insert($database, $world, $json, hash('sha256', $json), 'test');
 $stored = json_decode(world_current($database)['snapshot_json']);
+if (array_column($stored->records, 'shed') != [$shed->shed]) throw new RuntimeException('Shed settings did not round trip.');
+if (array_column($stored->records, 'doorsOpen') !== [false]) throw new RuntimeException('Shed doors did not round trip.');
 if ($stored->landUseEdits !== $world->landUseEdits) throw new RuntimeException('Land use did not round trip.');
 if ($stored->terrainEdits !== $world->terrainEdits) throw new RuntimeException('Terrain edits did not round trip.');
 if (array_column($stored->records, 'commercialPlan') !== ['studio','suites','hub','coffee','bistro','social','assembly','machining','packing','market','boutique','homewares','pallet-store','fulfilment','cross-dock','steel']) throw new RuntimeException('Commercial layouts did not round trip.');

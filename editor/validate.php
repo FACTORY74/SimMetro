@@ -279,7 +279,7 @@ function world_interior_options_valid($record) {
             !preg_match('/^#[0-9a-f]{6}$/iD', $record->potColour))) return false;
     }
     if (property_exists($record, 'removedInterior')) {
-        if (!in_array($record->kind, ['house','office','warehouse','factory','greenhouse','industrial-hall','retail','cafe'], true) ||
+        if (!in_array($record->kind, ['house','office','warehouse','factory','garden-shed','greenhouse','industrial-hall','retail','cafe'], true) ||
             !is_array($record->removedInterior) || count($record->removedInterior) > 10000) return false;
         foreach ($record->removedInterior as $id) if (!is_string($id) || !preg_match('/^[a-zA-Z0-9 .|+\-]{1,160}$/D', $id)) return false;
         if (count(array_unique($record->removedInterior)) !== count($record->removedInterior)) return false;
@@ -317,13 +317,18 @@ function valid_world($world) {
     foreach ($world->records as $record) {
         if (!is_object($record) || !isset($record->id, $record->kind, $record->x, $record->z, $record->yaw, $record->seed) ||
             !is_string($record->id) || isset($ids[$record->id]) ||
-            (!in_array($record->kind, ['person', 'house', 'office', 'warehouse', 'factory', 'greenhouse', 'industrial-hall', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', 'forklift', 'light-truck', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'gazebo', 'pergola', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel', 'skip'], true) &&
+            (!in_array($record->kind, ['person', 'house', 'office', 'warehouse', 'factory', 'garden-shed', 'greenhouse', 'industrial-hall', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', 'forklift', 'light-truck', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'gazebo', 'pergola', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel', 'skip'], true) &&
                 !world_interior_kind($record->kind)) ||
             !world_interior_options_valid($record) ||
             (property_exists($record, 'lightTruckColour') && ($record->kind !== 'light-truck' ||
                 !is_string($record->lightTruckColour) || !preg_match('/^#[0-9a-f]{6}$/iD', $record->lightTruckColour))) ||
             (property_exists($record, 'name') && (!is_string($record->name) ||
                 ($nameLength = preg_match_all('/[\s\S]/u', $record->name)) === false || $nameLength > 80)) ||
+            (property_exists($record, 'doorsOpen') && ($record->kind !== 'garden-shed' || !is_bool($record->doorsOpen))) ||
+            (property_exists($record, 'shed') && ($record->kind !== 'garden-shed' || !is_object($record->shed) ||
+                !world_number($record->shed->width ?? null) || $record->shed->width < 1.5 || $record->shed->width > 6 ||
+                !world_number($record->shed->length ?? null) || $record->shed->length < 1.2 || $record->shed->length > 10 ||
+                !in_array($record->shed->material ?? null, ['light-wood','mid-wood','dark-wood','grey-metal'], true))) ||
             (property_exists($record, 'greenhouse') && ($record->kind !== 'greenhouse' || !is_object($record->greenhouse) ||
                 !world_number($record->greenhouse->width ?? null) || $record->greenhouse->width < 2 || $record->greenhouse->width > 48 ||
                 !world_number($record->greenhouse->length ?? null) || $record->greenhouse->length < 2 || $record->greenhouse->length > 96 ||
@@ -345,6 +350,7 @@ function valid_world($world) {
                 'factory' => ['assembly', 'machining', 'packing'],
                 'retail' => ['market', 'boutique', 'homewares'],
                 'warehouse' => ['pallet-store', 'fulfilment', 'cross-dock'],
+                'garden-shed' => ['apex', 'pent', 'offset-apex'],
                 'greenhouse' => ['glass', 'brick', 'tunnel', 'span'],
                 'industrial-hall' => ['brick-apex', 'brick-flat', 'steel'],
                 default => [],

@@ -1,0 +1,26 @@
+{
+  "records": [
+    {
+      "id": "osm-building-1235311665",
+      "kind": "house",
+      "x": -953.775,
+      "z": -670.04,
+      "yaw": -1.311,
+      "seed": 1235311665,
+      "housePlan": "terrace",
+      "tileKey": "-15,-11"
+    },
+    {
+      "id": "edited-tree:-119:-85",
+      "kind": "tree",
+      "x": -941.638,
+      "z": -673.655,
+      "yaw": 2.769,
+      "seed": 690338926,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-15,-11"
+    }
+  ],
+  "features": []
+}

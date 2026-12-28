@@ -2,6 +2,7 @@ import {retailFloor,warehouseFloor} from './shop-warehouse-plans.js';
 import {factoryFloor} from './factory-plans.js';
 import {commercialFurniture} from './commercial-furniture.js';
 import {rng} from './world.js';
+import {buildShedPlan,defaultShed} from './garden-shed.js';
 import {buildGreenhousePlan,defaultGreenhouse} from './greenhouse.js';
 import {buildHallPlan,defaultHall} from './hall-plans.js';
 import {planGeometry} from './plan-geometry.js';
@@ -31,7 +32,7 @@ const buildings=new Map([
  ['retail',{w:12,d:10,rise:4.2,floor:retailFloor}],
  ['warehouse',{w:24,d:18,rise:6,floor:warehouseFloor,industrial:true}]
 ]);
-export const isCommercialPlan=kind=>kind==='greenhouse'||kind==='industrial-hall'||buildings.has(kind);
+export const isCommercialPlan=kind=>kind==='garden-shed'||kind==='greenhouse'||kind==='industrial-hall'||buildings.has(kind);
 function commercialSpec(kind,seed,id){
  const choices=commercialPlans.filter(p=>p.kind===kind);
  const spec=id===undefined?choices[(seed>>>0)%choices.length]:choices.find(p=>p.id===id);
@@ -39,6 +40,10 @@ function commercialSpec(kind,seed,id){
  return spec;
 }
 export function commercialSize(kind,seed=0,id,dimensions){
+ if(kind==='garden-shed'){
+  const {width:w,length:d}=dimensions??defaultShed;
+  return {w,d};
+ }
  if(kind==='greenhouse'||kind==='industrial-hall'){
   const {width:w,length:d}=dimensions??(kind==='greenhouse'?defaultGreenhouse:defaultHall);
   return {w,d};
@@ -48,6 +53,7 @@ export function commercialSize(kind,seed=0,id,dimensions){
 }
 
 export function buildCommercialPlan(kind,seed,id,dimensions){
+ if(kind==='garden-shed')return buildShedPlan(seed,id,dimensions);
  if(kind==='greenhouse')return buildGreenhousePlan(seed,id,dimensions);
  if(kind==='industrial-hall')return buildHallPlan(seed,id,dimensions);
  const spec=commercialSpec(kind,seed,id);

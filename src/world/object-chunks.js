@@ -91,6 +91,27 @@ export function objectChunksNear(manifest,point,radius){
  });
 }
 
+// A chunk can arrive before the building or stack supporting its contents.
+// Publish only chains reachable from a loaded root. Keep the raw chunks
+// intact so missing descendants appear automatically on the next refresh.
+function supportedRecords(active){
+ const records=[],ready=new Set(),children=new Map();
+ for(const chunk of active.values())for(const record of chunk.records){
+  records.push(record);
+  if(record.supportId===undefined)ready.add(record.id);
+  else{
+   if(!children.has(record.supportId))children.set(record.supportId,[]);
+   children.get(record.supportId).push(record.id);
+  }
+ }
+ // Set iteration includes newly added IDs, even for deeply nested stacks.
+ for(const id of ready){
+  const items=children.get(id);
+  if(items)for(const child of items)ready.add(child);
+ }
+ return records.filter(record=>ready.has(record.id));
+}
+
 export function createObjectChunkStream(manifest,loadChunks,{onLoad=()=>{},onUnload=()=>{},onChange=()=>{}}={}){
  const available=new Set(manifest.objectChunks??[]),active=new Map();
  const order=new Map([...available].map((key,index)=>[key,index]));
@@ -144,7 +165,7 @@ export function createObjectChunkStream(manifest,loadChunks,{onLoad=()=>{},onUnl
  return {
   update,
   active,
-  get records(){return [...active.values()].flatMap(chunk=>chunk.records);},
+  get records(){return supportedRecords(active);},
   get features(){return [...active.values()].flatMap(chunk=>chunk.features);}
  };
 }

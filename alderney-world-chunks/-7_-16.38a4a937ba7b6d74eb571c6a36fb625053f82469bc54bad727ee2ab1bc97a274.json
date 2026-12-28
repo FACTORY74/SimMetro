@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "id": "braye-harbour12",
+      "kind": "harbour12",
+      "x": -389.171,
+      "z": -1001.791,
+      "yaw": -2.52,
+      "seed": 12,
+      "tileKey": "-7,-16"
+    }
+  ],
+  "features": []
+}

@@ -21,7 +21,7 @@ export function terrainFrame(yaw,y,across,along){
  return {y,xAxis,yAxis,zAxis};
 }
 export function accessStepProfile(drop,count){let d=Math.max(.12,drop),n=Math.max(1,count|0);return Array.from({length:n},(_,i)=>{let top=-d*(i+1)/n,bottom=-d-.12;return {top,bottom,height:Math.max(.12,top-bottom),y:(top+bottom)/2};});}
-export function foundation(x,z,yaw,w,d,surface=height){let c=Math.cos(yaw),s=Math.sin(yaw),min=Infinity,max=-Infinity,nx=Math.ceil(w),nz=Math.ceil(d);for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){let lx=w*(i/nx-.5),lz=d*(j/nz-.5),y=surface(x+c*lx+s*lz,z-s*lx+c*lz);min=Math.min(min,y);max=Math.max(max,y);}let top=max+.25;return {top,depth:top-min+.25};}
+export function foundation(x,z,yaw,w,d,surface=height,clearance=.25){let c=Math.cos(yaw),s=Math.sin(yaw),min=Infinity,max=-Infinity,nx=Math.ceil(w),nz=Math.ceil(d);for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){let lx=w*(i/nx-.5),lz=d*(j/nz-.5),y=surface(x+c*lx+s*lz,z-s*lx+c*lz);min=Math.min(min,y);max=Math.max(max,y);}let top=max+clearance;return {top,depth:top-min+clearance};}
 export function onFoundation(x,z,r,w,d){let dx=x-r.x,dz=z-r.z,c=Math.cos(r.yaw),s=Math.sin(r.yaw);return Math.abs(c*dx-s*dz)<=w/2&&Math.abs(s*dx+c*dz)<=d/2;}
 export function chunkKey(x,z){return `${Math.floor(x/CHUNK)},${Math.floor(z/CHUNK)}`;}
 export function localPosition(x,y,z,origin){return [x-origin.x,y-origin.y,z-origin.z];}

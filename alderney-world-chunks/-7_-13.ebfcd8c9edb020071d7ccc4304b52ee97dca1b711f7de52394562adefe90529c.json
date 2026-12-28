@@ -1,0 +1,34 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-53:-97",
+      "kind": "tree",
+      "x": -440.697,
+      "z": -769.422,
+      "yaw": 1.685,
+      "seed": 2887642834,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-7,-13"
+    },
+    {
+      "id": "user-1798414434924-7",
+      "kind": "charging-station",
+      "x": -445.606,
+      "z": -803.614,
+      "yaw": 2.304,
+      "seed": 8,
+      "tileKey": "-7,-13"
+    },
+    {
+      "id": "user-1798414454970-8",
+      "kind": "car-workshop",
+      "x": -418.943,
+      "z": -771.416,
+      "yaw": -2.856,
+      "seed": 9,
+      "tileKey": "-7,-13"
+    }
+  ],
+  "features": []
+}

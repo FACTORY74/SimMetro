@@ -1,0 +1,43 @@
+{
+  "records": [
+    {
+      "id": "osm-building-434323683",
+      "kind": "house",
+      "x": -15.051,
+      "z": -101.067,
+      "yaw": -0.675,
+      "seed": 434323683,
+      "housePlan": "garden",
+      "tileKey": "-1,-2"
+    },
+    {
+      "id": "osm-building-434323704",
+      "kind": "house",
+      "x": -45.535,
+      "z": -82.776,
+      "yaw": 0.484,
+      "seed": 434323704,
+      "housePlan": "bungalow",
+      "tileKey": "-1,-2"
+    },
+    {
+      "id": "user-1797461977904-16",
+      "kind": "car",
+      "x": -3.275,
+      "z": -97.415,
+      "yaw": 0,
+      "seed": 17,
+      "tileKey": "-1,-2"
+    },
+    {
+      "id": "user-1797461982033-17",
+      "kind": "car",
+      "x": -57.635,
+      "z": -69.863,
+      "yaw": 0,
+      "seed": 18,
+      "tileKey": "-1,-2"
+    }
+  ],
+  "features": []
+}

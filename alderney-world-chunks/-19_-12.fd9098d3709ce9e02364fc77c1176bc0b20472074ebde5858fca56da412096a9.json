@@ -1,0 +1,35 @@
+{
+  "records": [
+    {
+      "id": "osm-building-577530818",
+      "kind": "house",
+      "x": -1188.331,
+      "z": -723.932,
+      "yaw": 3.358,
+      "seed": 577530818,
+      "housePlan": "family",
+      "tileKey": "-19,-12"
+    },
+    {
+      "id": "osm-building-1235311690",
+      "kind": "house",
+      "x": -1175.965,
+      "z": -727.235,
+      "yaw": -2.84,
+      "seed": 1235311690,
+      "housePlan": "detached",
+      "tileKey": "-19,-12"
+    },
+    {
+      "id": "osm-building-1235311691",
+      "kind": "house",
+      "x": -1162.504,
+      "z": -731.523,
+      "yaw": -4.398,
+      "seed": 1235311691,
+      "housePlan": "terrace",
+      "tileKey": "-19,-12"
+    }
+  ],
+  "features": []
+}

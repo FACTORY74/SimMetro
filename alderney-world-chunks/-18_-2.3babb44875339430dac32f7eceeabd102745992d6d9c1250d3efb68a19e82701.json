@@ -1,0 +1,98 @@
+{
+  "records": [
+    {
+      "id": "osm-building-201285999",
+      "kind": "house",
+      "x": -1118.588,
+      "z": -113.175,
+      "yaw": 0.072,
+      "seed": 201285999,
+      "housePlan": "garden",
+      "tileKey": "-18,-2"
+    },
+    {
+      "id": "osm-building-434323658",
+      "kind": "house",
+      "x": -1151.001,
+      "z": -111.538,
+      "yaw": 0.049,
+      "seed": 434323658,
+      "housePlan": "family",
+      "tileKey": "-18,-2"
+    },
+    {
+      "id": "osm-building-434323711",
+      "kind": "house",
+      "x": -1127.417,
+      "z": -77.977,
+      "yaw": -3.051,
+      "seed": 434323711,
+      "housePlan": "terrace",
+      "tileKey": "-18,-2"
+    },
+    {
+      "id": "osm-building-434323727",
+      "kind": "house",
+      "x": -1104.294,
+      "z": -82.665,
+      "yaw": -1.268,
+      "seed": 434323727,
+      "housePlan": "villa",
+      "tileKey": "-18,-2"
+    },
+    {
+      "id": "osm-building-484431554",
+      "kind": "house",
+      "x": -1140.517,
+      "z": -77.927,
+      "yaw": 0.083,
+      "seed": 484431554,
+      "housePlan": "family",
+      "tileKey": "-18,-2"
+    },
+    {
+      "id": "osm-building-484431555",
+      "kind": "house",
+      "x": -1091.452,
+      "z": -104.835,
+      "yaw": 1.621,
+      "seed": 484431555,
+      "housePlan": "terrace",
+      "tileKey": "-18,-2"
+    },
+    {
+      "id": "edited-tree:-135:-11",
+      "kind": "tree",
+      "x": -1096.64,
+      "z": -118.575,
+      "yaw": 4.251,
+      "seed": 4155930759,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-18,-2"
+    },
+    {
+      "id": "edited-tree:-136:-11",
+      "kind": "tree",
+      "x": -1108.663,
+      "z": -98.883,
+      "yaw": 6.136,
+      "seed": 567285197,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-18,-2"
+    },
+    {
+      "id": "edited-tree:-136:-13",
+      "kind": "tree",
+      "x": -1102.012,
+      "z": -96.622,
+      "yaw": 4.153,
+      "seed": 3139213704,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-18,-2"
+    }
+  ],
+  "features": []
+}

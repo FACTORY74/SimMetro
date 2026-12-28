@@ -2,6 +2,7 @@ import {readFile,mkdir,readdir,writeFile,rename,unlink} from 'node:fs/promises';
 import {createHash,randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {validIslandWorld,worldForChunkSave} from '../src/world/alderney-world.js';
 import {mergeObjectChunks,objectChunkFilename,splitObjectChunks} from '../src/world/object-chunks.js';
 
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -25,6 +26,9 @@ export async function buildObjectChunks(){
   }
   world=mergeObjectChunks(world,chunks);
  }
+ if(!validIslandWorld(world))throw Error('Invalid Alderney world.');
+ world=worldForChunkSave(world);
+ if(!validIslandWorld(world))throw Error('Rounding positions to millimetres would invalidate a feature or support.');
  const {manifest,chunks}=splitObjectChunks(world);
  await mkdir(chunksPath,{recursive:true});
  const objectChunkFiles={};

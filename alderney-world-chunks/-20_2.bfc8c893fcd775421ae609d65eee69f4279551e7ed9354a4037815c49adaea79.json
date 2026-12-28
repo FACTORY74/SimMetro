@@ -1,0 +1,113 @@
+{
+  "records": [
+    {
+      "id": "osm-building-484425480",
+      "kind": "house",
+      "x": -1216.15,
+      "z": 159.349,
+      "yaw": -1.49,
+      "seed": 484425480,
+      "housePlan": "terrace",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "osm-building-484425517",
+      "kind": "house",
+      "x": -1270.515,
+      "z": 143.982,
+      "yaw": -3.105,
+      "seed": 484425517,
+      "housePlan": "terrace",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "edited-tree:-160:14",
+      "kind": "tree",
+      "x": -1251.107,
+      "z": 129.53,
+      "yaw": 2.513,
+      "seed": 2893896006,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "edited-tree:-160:12",
+      "kind": "tree",
+      "x": -1248.916,
+      "z": 139.894,
+      "yaw": 4.235,
+      "seed": 3322901100,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "edited-tree:-157:11",
+      "kind": "tree",
+      "x": -1256.28,
+      "z": 134.11,
+      "yaw": 4.613,
+      "seed": 1107756932,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "edited-tree:-154:24",
+      "kind": "tree",
+      "x": -1225.167,
+      "z": 179.704,
+      "yaw": 5.747,
+      "seed": 4244235837,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "edited-tree:-154:25",
+      "kind": "tree",
+      "x": -1216.567,
+      "z": 175.068,
+      "yaw": 3.829,
+      "seed": 1630643437,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "edited-tree:-152:24",
+      "kind": "tree",
+      "x": -1219.212,
+      "z": 179.594,
+      "yaw": 2.242,
+      "seed": 772455039,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "edited-tree:-151:25",
+      "kind": "tree",
+      "x": -1225.087,
+      "z": 172.56,
+      "yaw": 3.697,
+      "seed": 1325538187,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-20,2"
+    },
+    {
+      "id": "edited-tree:-156:24",
+      "kind": "tree",
+      "x": -1243.031,
+      "z": 186.499,
+      "yaw": 3.199,
+      "seed": 4074265172,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-20,2"
+    }
+  ],
+  "features": []
+}

@@ -1,0 +1,47 @@
+{
+  "records": [
+    {
+      "id": "osm-building-577437083",
+      "kind": "house",
+      "x": -1005.82,
+      "z": 338.929,
+      "yaw": 0.039,
+      "seed": 577437083,
+      "housePlan": "villa",
+      "tileKey": "-16,5"
+    },
+    {
+      "id": "osm-building-604406933",
+      "kind": "house",
+      "x": -1003.556,
+      "z": 371.096,
+      "yaw": -3.108,
+      "seed": 604406933,
+      "housePlan": "villa",
+      "tileKey": "-16,5"
+    },
+    {
+      "id": "edited-tree:-126:42",
+      "kind": "tree",
+      "x": -986.326,
+      "z": 374.032,
+      "yaw": 1.186,
+      "seed": 3440945449,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-16,5"
+    },
+    {
+      "id": "edited-tree:-126:41",
+      "kind": "tree",
+      "x": -986.328,
+      "z": 366.056,
+      "yaw": 0.969,
+      "seed": 941631129,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-16,5"
+    }
+  ],
+  "features": []
+}

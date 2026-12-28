@@ -1,0 +1,15 @@
+{
+  "records": [
+    {
+      "id": "osm-building-1555865334",
+      "kind": "house",
+      "x": 1660.111,
+      "z": -1654.522,
+      "yaw": 4.556,
+      "seed": 1555865334,
+      "housePlan": "terrace",
+      "tileKey": "25,-26"
+    }
+  ],
+  "features": []
+}

@@ -1,0 +1,25 @@
+{
+  "records": [
+    {
+      "id": "osm-building-577441684",
+      "kind": "house",
+      "x": 2237.566,
+      "z": -1648.532,
+      "yaw": -0.406,
+      "seed": 577441684,
+      "housePlan": "detached",
+      "tileKey": "34,-26"
+    },
+    {
+      "id": "osm-building-1041386361",
+      "kind": "house",
+      "x": 2223.051,
+      "z": -1608.078,
+      "yaw": -1.975,
+      "seed": 1041386361,
+      "housePlan": "garden",
+      "tileKey": "34,-26"
+    }
+  ],
+  "features": []
+}

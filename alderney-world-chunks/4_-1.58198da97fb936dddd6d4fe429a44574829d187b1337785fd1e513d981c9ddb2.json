@@ -1,0 +1,45 @@
+{
+  "records": [
+    {
+      "id": "osm-building-434323662",
+      "kind": "house",
+      "x": 271.72,
+      "z": -56.317,
+      "yaw": 2.081,
+      "seed": 434323662,
+      "housePlan": "bungalow",
+      "tileKey": "4,-1"
+    },
+    {
+      "id": "osm-building-434323693",
+      "kind": "house",
+      "x": 295.405,
+      "z": -12.947,
+      "yaw": -2.556,
+      "seed": 434323693,
+      "housePlan": "terrace",
+      "tileKey": "4,-1"
+    },
+    {
+      "id": "osm-building-434323713",
+      "kind": "house",
+      "x": 311.677,
+      "z": -37.632,
+      "yaw": -1.622,
+      "seed": 434323713,
+      "housePlan": "garden",
+      "tileKey": "4,-1"
+    },
+    {
+      "id": "osm-building-434323721",
+      "kind": "house",
+      "x": 268.443,
+      "z": -1.247,
+      "yaw": -4.159,
+      "seed": 434323721,
+      "housePlan": "villa",
+      "tileKey": "4,-1"
+    }
+  ],
+  "features": []
+}

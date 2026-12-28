@@ -41,7 +41,7 @@ const result = generateParking({
 
 In **Objects → Industrial buildings**, choose brick with an apex roof, brick with a flat roof, or steel cladding with a steel roof. Set the frontage width (8–64 m), length (8–96 m) and floor count (1–6). Change the seed to try different finishes and layouts while keeping those dimensions. [Compare four rendered examples](docs/industrial-halls.png).
 
-Start with [commercial plans](src/world/commercial-plans.js), [commercial assets](src/assets/commercial.js) and [factory assets](src/assets/factory.js).
+Start with [commercial plans](src/world/commercial-plans.js), [commercial assets](src/assets/buildings/commercial.js) and [factory assets](src/assets/buildings/factory.js).
 
 - [ ] **`generateRoof`** splits a footprint into structural bays. Offer flat, single-slope, gabled and repeated pitched roofs. Expose pitch, bay width, ridge direction, eaves and panel spacing.
 - [ ] Add corrugated metal and fibre cement finishes, ridge caps, flashing, skylight strips, gutters and downpipes. Align detail to the roof slope and panel spacing.

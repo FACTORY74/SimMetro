@@ -1,0 +1,55 @@
+{
+  "records": [
+    {
+      "id": "user-1797461944246-11",
+      "kind": "car",
+      "x": -172.409,
+      "z": -508.519,
+      "yaw": -1.336,
+      "seed": 12,
+      "tileKey": "-3,-8"
+    },
+    {
+      "id": "beaumont-gardens-291",
+      "kind": "shrub",
+      "x": -183.959,
+      "z": -507.948,
+      "yaw": 1.694,
+      "seed": 62768,
+      "tileKey": "-3,-8"
+    },
+    {
+      "id": "beaumont-gardens-292",
+      "kind": "shrub",
+      "x": -180.651,
+      "z": -508.479,
+      "yaw": 0.264,
+      "seed": 35354,
+      "tileKey": "-3,-8"
+    },
+    {
+      "id": "beaumont-gardens-294",
+      "kind": "bench",
+      "x": -188.695,
+      "z": -507.794,
+      "yaw": 0.159,
+      "seed": 86929,
+      "tileKey": "-3,-8"
+    },
+    {
+      "id": "beaumont-gardens-363",
+      "kind": "interior-plant-sill",
+      "x": -190.585,
+      "z": -510.336,
+      "yaw": -1.152,
+      "seed": 8388,
+      "supportId": "osm-building-672255010",
+      "floorLevel": 0,
+      "interiorElevation": 0.456,
+      "potSeed": 3,
+      "potColour": "#b56041",
+      "tileKey": "-3,-8"
+    }
+  ],
+  "features": []
+}

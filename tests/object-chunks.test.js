@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {worldForChunkSave} from '../src/world/alderney-world.js';
 import {createObjectChunkStream,mergeObjectChunks,objectChunksNear,objectChunkFilename,splitObjectChunks,validObjectChunkKey} from '../src/world/object-chunks.js';
 
 test('split world assigns records and features to their 64 metre owner cells',()=>{
@@ -17,6 +18,29 @@ test('split world assigns records and features to their 64 metre owner cells',()
  const merged=mergeObjectChunks(manifest,chunks);
  assert.deepEqual(merged.records.sort((a,b)=>a.id.localeCompare(b.id)),world.records.sort((a,b)=>a.id.localeCompare(b.id)));
  assert.deepEqual(merged.features,world.features);
+});
+
+test('chunk saves round positions before computing ownership and extended bounds',()=>{
+ const input={
+  points:{road:{x:63.99998,z:23.456789}},ways:[],
+  records:[{id:'house',kind:'house',x:63.99998,z:-.0001,yaw:-1.23456,seed:73},
+   {id:'plant',kind:'interior-plant-table',x:62.12349,z:-1.75289,yaw:1.00001,
+    supportId:'house',floorLevel:0,interiorElevation:.78599999}],
+  features:[{id:'fence',kind:'picket-fence',points:[{x:-64.0002,z:64.0003},{x:15.77777,z:92.33333}],
+   segments:[{kind:'quadratic',control:{x:37.55555,z:84.24242}}]}]
+ };
+ const original=structuredClone(input),saved=worldForChunkSave(input);
+ assert.deepEqual(input,original);
+ assert.deepEqual(saved.points,input.points);
+ assert.deepEqual(worldForChunkSave(saved),saved);
+ assert.deepEqual(saved.records[0],{...input.records[0],x:64,z:0,yaw:-1.235,tileKey:'1,0'});
+ assert.deepEqual(saved.records[1],{...input.records[1],x:62.123,z:-1.753,yaw:1,tileKey:'0,-1'});
+ assert.equal(saved.features[0].tileKey,'-1,1');
+ assert.deepEqual(saved.features[0].segments[0].control,{x:37.556,z:84.242});
+ const {manifest,chunks}=splitObjectChunks(saved);
+ assert.equal(chunks.get('1,0').records[0].id,'house');
+ assert.deepEqual(manifest.objectChunkBounds['-1,1'],{minX:-64,minZ:64,maxX:37.556,maxZ:92.333});
+ assert.deepEqual(manifest.objectChunkBounds['1,0'],{minX:62.123,minZ:-1.753,maxX:62.123,maxZ:-1.753});
 });
 
 test('nearby selection uses signed cell coordinates and ignores distant chunks',()=>{
@@ -67,6 +91,25 @@ test('stream loads nearby chunks, pins requested chunks, and unloads distant chu
  assert.deepEqual(loaded,['0,0','6,0','-6,0']);
  assert.deepEqual(unloaded,['0,0']);
  assert.deepEqual(stream.records.map(record=>record.id).sort(),['-6,0','6,0']);
+});
+
+test('a retained chunk waits for its neighbouring hall before exposing the entire stack',async()=>{
+ const hall={id:'hall',kind:'industrial-hall',x:-523,z:-1023};
+ const shelf={id:'shelf',kind:'interior-shelf',x:-511,z:-1023,supportId:'hall',floorLevel:0};
+ const pot={id:'pot',kind:'interior-plant-table',x:-511,z:-1023,supportId:'shelf'};
+ const tree={id:'tree',kind:'tree',x:-475,z:-1023};
+ const {manifest,chunks}=splitObjectChunks({records:[pot,shelf,tree,hall]});
+ const stream=createObjectChunkStream(manifest,async keys=>new Map(keys.map(k=>[k,chunks.get(k)])));
+ const outside={x:-100,z:-1004},inside={x:-140,z:-1004};
+ await stream.update(outside,380);
+ assert.deepEqual(stream.records,[tree]);
+ const pending=stream.update(inside,380);
+ assert.deepEqual(stream.records,[tree]);
+ await pending;
+ assert.deepEqual(stream.records,[pot,shelf,tree,hall]);
+ await stream.update(outside,380);
+ assert.deepEqual(stream.records,[tree]);
+ assert.deepEqual(stream.active.get('-8,-16').records,[pot,shelf,tree]);
 });
 
 test('late chunk responses do not restore chunks after the player has moved away',async()=>{

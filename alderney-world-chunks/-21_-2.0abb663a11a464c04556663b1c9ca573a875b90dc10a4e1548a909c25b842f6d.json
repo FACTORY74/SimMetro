@@ -1,0 +1,26 @@
+{
+  "records": [
+    {
+      "id": "osm-building-484431543",
+      "kind": "house",
+      "x": -1297.303,
+      "z": -64.049,
+      "yaw": -0.05,
+      "seed": 484431543,
+      "housePlan": "garden",
+      "tileKey": "-21,-2"
+    },
+    {
+      "id": "edited-tree:-163:-9",
+      "kind": "tree",
+      "x": -1312.514,
+      "z": -73.213,
+      "yaw": 2.461,
+      "seed": 4288796737,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-21,-2"
+    }
+  ],
+  "features": []
+}
