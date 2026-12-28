@@ -53,6 +53,11 @@ test('object chunk loading uses the manifest filename and rejects invalid respon
   };
   const chunks=await loadSharedObjectChunks(manifest,[key]);
   assert.deepEqual(chunks.get(key),chunk);
+  // Prefetched content-hashed files are reused, without sharing parsed records.
+  globalThis.fetch=async()=>{throw Error('downloaded twice');};
+  const again=(await loadSharedObjectChunks(manifest,[key])).get(key);
+  assert.deepEqual(again,chunk);
+  assert.notEqual(again,chunks.get(key));
   const invalid={records:[{id:'wrong-cell',kind:'tree',x:64,z:0,yaw:0,seed:1}],features:[]},invalidText=JSON.stringify(invalid);
   manifest.objectChunkFiles[key]=objectChunkFilename(key,createHash('sha256').update(invalidText).digest('hex'));
   globalThis.fetch=async()=>new Response(invalidText);

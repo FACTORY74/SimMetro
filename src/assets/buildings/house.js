@@ -1,7 +1,7 @@
 import {tinted} from '../../rendering/tinted.js';
 import * as T from 'three';
 import {rng} from '../../world/world.js';
-import {buildHousePlan,storey} from '../../world/house-plans.js';
+import {buildHousePlan,houseColours,storey} from '../../world/house-plans.js';
 import {cube,parts,entranceSteps,stairFlight,outerWall,interiorWallFinish,glazing} from './building-parts.js';
 import {houseFloorFinish} from '../indoor/interior-materials.js';
 import {windowOpening} from '../../world/building-windows.js';
@@ -87,9 +87,8 @@ function windowUnit(add,panes,plan,p,shutter){
 
 export function house(seed,id,options={}){
  const plan=buildHousePlan(seed,id),{w,d,floors}=plan,group=new T.Group();
- const {add,finish}=parts(group),random=rng(seed),panes=glazing(group);
- const wall=[0xe5d5b3,0xc9b5a0,0xd1d9c4,0xe3c5a0][Math.floor(random()*4)];
- const tile=[0x824b3d,0x52616a,0x75665a][Math.floor(random()*3)];
+ const {add,finish}=parts(group),panes=glazing(group);
+ const {wall,tile,shutter}=houseColours(seed);
  const top=floors.length*storey,front=d/2;
  const foundation=new T.Mesh(cube,stone);
  foundation.scale.set(w,1,d);foundation.position.y=-.5-groundSlab;group.add(foundation);
@@ -100,7 +99,6 @@ export function house(seed,id,options={}){
   const bottom=b.level?groundHeight:0,end=b.level?top:groundHeight;
   outerWall(add,plan,b,bottom,end,wall);
  }
- const shutter=random()>.45?tile:null;
  for(const p of plan.windows)windowUnit(add,panes,plan,p,shutter);
  roof(group,add,plan,top,tile,wall);
  for(const sign of [-1,1]){
@@ -145,7 +143,9 @@ function interior(plan,removed,seed){
   if(r.type!=='hall'&&r.type!=='landing'){
    let item;
    furnish((...box)=>item.boxes.push(box),r,type=>{
-    item={level:r.level,type,boxes:[]};items.push(item);
+    item={level:r.level,type,boxes:[]};
+    if(type==='rug')item.seed=seed;
+    items.push(item);
    },seed);
   }
  }
@@ -218,7 +218,7 @@ function furnish(add,r,begin,seed=0){
   }
   case 'living':
    begin('rug');
-   put(1.35,.025,0,1.9,.035,2.65,0xb57a5d);
+   put(1.35,.025,0,1.9,.035,2.65,0xffffff);
    begin('sofa');
    put(.62,.28,0,.93,.45,2.42,blue);
    put(.26,.67,0,.22,.61,2.43,blue);

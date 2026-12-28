@@ -1,4 +1,5 @@
 import {planGeometry,buildingFootprint,storey} from './plan-geometry.js';
+import {rng} from './world.js';
 export {storey,entrance,maxTreads,stride,stairHeight,buildingAccess as houseAccess,accessHeight,
  buildingBlocked as houseBlocked,buildingFloor as houseFloor} from './plan-geometry.js';
 
@@ -19,6 +20,13 @@ export const housePlans = [
  {id:'villa',name:'Villa',beds:4,w:8,d:9,roof:'gable',mirror:true,
   floors:[[['kitchen','dining'],['bedroom','bathroom','living']], [['bedroom','bedroom'],['bedroom','bathroom','study']]]}
 ];
+
+export function houseColours(seed){
+ const random=rng(seed);
+ const wall=[0xe5d5b3,0xc9b5a0,0xd1d9c4,0xe3c5a0][Math.floor(random()*4)];
+ const tile=[0x824b3d,0x52616a,0x75665a][Math.floor(random()*3)];
+ return {wall,tile,shutter:random()>.45?tile:null};
+}
 
 export function housePlanFor(seed,id){
  const plan = id === undefined ? housePlans[(seed >>> 0) % housePlans.length] : housePlans.find(p=>p.id===id);

@@ -192,6 +192,44 @@ test('revision conflicts retain every subsequent edit without silently retrying 
  }finally{globalThis.fetch=original;}
 });
 
+test('abandoning a blocked save removes recovery and prevents unload from recreating it',async()=>{
+ const original=globalThis.fetch,storage=memoryStorage(),draft=createLocalDraft('draft',()=>storage);
+ let calls=0;
+ globalThis.fetch=async()=>{calls++;return Response.json({error:'Conflict'},{status:409});};
+ const saver=createLocalSaver('a'.repeat(64),()=>{},null,'/test',draft);
+ try{
+  saver.enqueue({n:1});
+  assert.equal(saver.canAbandon(),false);
+  assert.throws(()=>saver.abandon(),/save status changed/);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(saver.canAbandon(),true);
+  assert.ok(storage.getItem('draft'));
+  saver.abandon();
+  saver.enqueue({n:2});
+  saver.retry();
+  assert.equal(saver.isDirty(),false);
+  assert.equal(saver.canAbandon(),false);
+  assert.equal(storage.getItem('draft'),null);
+  assert.equal(calls,1);
+ }finally{globalThis.fetch=original;}
+});
+
+test('abandon refuses to clear a newer recovery draft from another tab',async()=>{
+ const original=globalThis.fetch,storage=memoryStorage(),draft=createLocalDraft('draft',()=>storage);
+ globalThis.fetch=async()=>Response.json({error:'Conflict'},{status:409});
+ const saver=createLocalSaver('a'.repeat(64),()=>{},null,'/test',draft);
+ try{
+  saver.enqueue({n:1});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const other=createLocalDraft('draft',()=>storage);
+  other.load();
+  other.save('b'.repeat(64),{n:2});
+  assert.throws(()=>saver.abandon(),/Another editor tab/);
+  assert.equal(saver.isDirty(),true);
+  assert.deepEqual(other.load().world,{n:2});
+ }finally{globalThis.fetch=original;}
+});
+
 test('storage failures warn explicitly and manual retry backs up and saves the retained edits',async()=>{
  const original=globalThis.fetch,storage=memoryStorage(),status=[],write=storage.setItem;
  let calls=0;

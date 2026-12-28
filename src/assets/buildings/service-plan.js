@@ -9,7 +9,7 @@ const sides=[-1,1];
 // Solids produce their own collision footprints. Roofs leave the lanes open.
 export function sitePlan(kind,seed){
  const {w,d}=siteSize(kind,seed),X=w/2,Z=d/2,n=seed>>>0,random=rng(seed);
- const parts=[],colliders=[],roofs=[],signs=[];
+ const parts=[],colliders=[],roofs=[],signs=[],doors=[];
  const accent=[blue,red,green,0xe88832,0x495983][n%5];
  function box(x,y,z,w,h,d,colour,angle=0){
   parts.push({x,y,z,w,h,d,colour,angle});
@@ -30,12 +30,19 @@ export function sitePlan(kind,seed){
  }
  function cabin(x,z,w,d,name,paint=accent){
   const front=z+d/2;
-  block(x,z,w,3.2,d,concrete);
+  const entry=x-w*.29,width=1.05;
   roof(x,3.2,z,w+.36,d+.36,paint);
-  box(x,.26,z,w+.06,.52,d+.06,ink);
-  box(x-w*.29,1.12,front+.05,1.05,2.24,.1,paint);
-  box(x-w*.29,1.58,front+.115,.83,.92,.04,glass);
-  box(x-w*.29+.37,1,front+.15,.08,.18,.07,chalk);
+  for(const side of sides)block(x+side*(w/2-.07),z,.14,3.2,d,concrete);
+  block(x,z-d/2+.07,w-.28,3.2,.14,concrete);
+  for(const [lo,hi] of [[x-w/2+.14,entry-width/2],[entry+width/2,x+w/2-.14]]){
+   block((lo+hi)/2,front-.07,hi-lo,3.2,.14,concrete);
+   box((lo+hi)/2,.26,front,hi-lo,.52,.06,ink);
+  }
+  box(entry,2.72,front-.07,width,.96,.14,concrete);
+  box(x,.009,z,w-.28,.018,d-.28,steel);
+  for(const side of sides)box(entry+side*.56,1.12,front+.04,.07,2.24,.08,paint);
+  box(entry,2.28,front+.04,1.19,.08,.08,paint);
+  doors.push({x:entry,z:front-.06,width,height:2.22,label:name.toLowerCase()+' door',style:'swing',paint});
   for(let i=0;i<3;i++)box(x+w*(.14+.16*(i-1)),1.52,front+.05,w*.15,1.18,.08,glass);
   box(x+w*.14,.9,front+.09,w*.5,.09,.18,chalk);
   sign(name,x,2.69,front+.08,Math.min(3.4,w*.74));
@@ -183,6 +190,7 @@ export function sitePlan(kind,seed){
    block(x-2,2.08,.32,4.65,.32,ink);
    box(x,4.05,2.08,3.74,1.2,.25,concrete);
    for(let j=0;j<6;j++)box(x,3.52+j*.19,2.23,3.74,.05,.05,steel);
+   doors.push({x,z:2.08,width:3.64,height:3.45,label:'bay '+(i+1)+' shutter',style:'roller',defaultOpen:true});
    sign('BAY 0'+(i+1),x,4.04,2.27,1.84);
    for(const side of sides){
     const u=x+side*1.68;
@@ -242,5 +250,5 @@ export function sitePlan(kind,seed){
    sign('DIESEL',-9.8,2.94,6.64,2);
   }
  }
- return {w,d,parts,colliders,roofs,signs};
+ return {w,d,parts,colliders,roofs,signs,doors};
 }

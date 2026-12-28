@@ -1,0 +1,53 @@
+{
+  "records": [
+    {
+      "id": "user-1798498356553-walker-8",
+      "kind": "person",
+      "x": -359.861,
+      "z": -824.024,
+      "yaw": 0.991,
+      "seed": 333573837,
+      "person": {
+        "gender": "male",
+        "height": 1.69,
+        "pose": "walk",
+        "walkSpeed": 1.3,
+        "footpath": "user-road-1798498048487"
+      },
+      "tileKey": "-6,-13"
+    },
+    {
+      "id": "user-1798498356553-walker-9",
+      "kind": "person",
+      "x": -344.841,
+      "z": -814.195,
+      "yaw": -2.15,
+      "seed": 746420475,
+      "person": {
+        "gender": "female",
+        "height": 1.76,
+        "pose": "walk",
+        "walkSpeed": 0.88,
+        "footpath": "user-road-1798498048487"
+      },
+      "tileKey": "-6,-13"
+    },
+    {
+      "id": "user-1798498356553-walker-10",
+      "kind": "person",
+      "x": -328.797,
+      "z": -803.109,
+      "yaw": -2.23,
+      "seed": 1428381592,
+      "person": {
+        "gender": "male",
+        "height": 1.7,
+        "pose": "walk",
+        "walkSpeed": 1.19,
+        "footpath": "user-road-1798498048487"
+      },
+      "tileKey": "-6,-13"
+    }
+  ],
+  "features": []
+}

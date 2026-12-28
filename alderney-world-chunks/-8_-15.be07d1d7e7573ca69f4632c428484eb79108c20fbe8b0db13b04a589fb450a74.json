@@ -1,0 +1,408 @@
+{
+  "records": [
+    {
+      "id": "user-1798373697486-2",
+      "kind": "greenhouse",
+      "commercialPlan": "brick",
+      "x": -510.316,
+      "z": -952.127,
+      "yaw": 1.076,
+      "seed": 3,
+      "greenhouse": {
+        "width": 3,
+        "length": 10,
+        "height": 2.8
+      },
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798374290388-12",
+      "kind": "planter",
+      "x": -505.057,
+      "z": -942.182,
+      "yaw": 5.76,
+      "seed": 13,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798374293353-13",
+      "kind": "planter",
+      "x": -507.973,
+      "z": -937.647,
+      "yaw": 5.76,
+      "seed": 14,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798374296374-14",
+      "kind": "tree",
+      "treeSpecies": "birch",
+      "x": -508.317,
+      "z": -927.299,
+      "yaw": 0,
+      "seed": 15,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798374312743-17",
+      "kind": "litter-bin",
+      "x": -506.443,
+      "z": -947.764,
+      "yaw": 0,
+      "seed": 18,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798374325672-19",
+      "kind": "skip",
+      "x": -501.937,
+      "z": -945.657,
+      "yaw": 0,
+      "seed": 21,
+      "skipColourSeed": 1,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798376447391-2",
+      "kind": "interior-plant-floor",
+      "x": -511.053,
+      "z": -959.869,
+      "supportId": "user-1798373634991-1",
+      "floorLevel": 0,
+      "interiorElevation": 0,
+      "yaw": 0,
+      "seed": 3,
+      "potSeed": 2,
+      "potColour": "#b76241",
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "interior-1798376450593-3",
+      "kind": "interior-custom",
+      "name": "Growing bench",
+      "x": -504.371,
+      "z": -957.043,
+      "yaw": 1.022,
+      "seed": 0,
+      "interiorPieces": [
+        [
+          0,
+          0.79,
+          0,
+          0.86,
+          0.06,
+          2.8083333333333336,
+          12160089
+        ],
+        [
+          0,
+          0.27,
+          0,
+          0.8,
+          0.04,
+          2.7483333333333335,
+          9596743
+        ],
+        [
+          -0.375,
+          0.38,
+          -1.3391666666666668,
+          0.045,
+          0.76,
+          0.045,
+          4413778
+        ],
+        [
+          -0.375,
+          0.38,
+          1.3391666666666668,
+          0.045,
+          0.76,
+          0.045,
+          4413778
+        ],
+        [
+          0.375,
+          0.38,
+          -1.3391666666666668,
+          0.045,
+          0.76,
+          0.045,
+          4413778
+        ],
+        [
+          0.375,
+          0.38,
+          1.3391666666666668,
+          0.045,
+          0.76,
+          0.045,
+          4413778
+        ]
+      ],
+      "interiorElevation": -0.004,
+      "supportId": "user-1798373634991-1",
+      "floorLevel": 0,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "interior-1798376450593-3-0",
+      "kind": "interior-plant-table",
+      "seed": 11,
+      "potSeed": 2,
+      "potColour": "#48605a",
+      "x": -505.387,
+      "z": -957.536,
+      "yaw": 1.022,
+      "supportId": "interior-1798376450593-3",
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "interior-1798376450593-3-1",
+      "kind": "interior-plant-table",
+      "seed": 5,
+      "potSeed": 2,
+      "potColour": "#48605a",
+      "x": -504.793,
+      "z": -957.43,
+      "yaw": 1.022,
+      "supportId": "interior-1798376450593-3",
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "interior-1798376450593-3-2",
+      "kind": "interior-plant-table",
+      "seed": 7,
+      "potSeed": 1,
+      "potColour": "#804938",
+      "x": -504.429,
+      "z": -956.949,
+      "yaw": 1.022,
+      "supportId": "interior-1798376450593-3",
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "interior-1798376450593-3-3",
+      "kind": "interior-plant-table",
+      "seed": 11,
+      "potSeed": 2,
+      "potColour": "#48605a",
+      "x": -503.835,
+      "z": -956.844,
+      "yaw": 1.022,
+      "supportId": "interior-1798376450593-3",
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "interior-1798376450593-3-4",
+      "kind": "interior-plant-table",
+      "seed": 2,
+      "potSeed": 2,
+      "potColour": "#48605a",
+      "x": -503.47,
+      "z": -956.363,
+      "yaw": 1.022,
+      "supportId": "interior-1798376450593-3",
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798376458050-9",
+      "kind": "interior-plant-floor",
+      "x": -504.078,
+      "z": -957.11,
+      "supportId": "interior-1798376450593-3",
+      "yaw": 0,
+      "seed": 10,
+      "potSeed": 9,
+      "potColour": "#b76241",
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798376490804-11",
+      "kind": "bollard",
+      "x": -490.895,
+      "z": -959.624,
+      "yaw": 0,
+      "seed": 12,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798376495920-12",
+      "kind": "wheel-stop",
+      "x": -496.724,
+      "z": -959.417,
+      "yaw": 4.189,
+      "seed": 13,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798376499410-13",
+      "kind": "wheel-stop",
+      "x": -497.946,
+      "z": -957.153,
+      "yaw": 4.189,
+      "seed": 14,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798376502148-14",
+      "kind": "wheel-stop",
+      "x": -499.255,
+      "z": -955.091,
+      "yaw": 4.189,
+      "seed": 15,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798376505350-15",
+      "kind": "wheel-stop",
+      "x": -500.456,
+      "z": -952.834,
+      "yaw": 4.189,
+      "seed": 16,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798376508852-16",
+      "kind": "wheel-stop",
+      "x": -501.686,
+      "z": -950.576,
+      "yaw": 4.189,
+      "seed": 17,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798417139451-0",
+      "kind": "garden-shed",
+      "x": -509.19,
+      "z": -932.991,
+      "yaw": 2.723,
+      "seed": 1,
+      "shed": {
+        "width": 3.44,
+        "length": 1.83,
+        "material": "grey-metal"
+      },
+      "doorsOpen": false,
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "user-1798479547809-0",
+      "kind": "garage",
+      "x": -475.081,
+      "z": -911.281,
+      "yaw": 5.76,
+      "seed": 2,
+      "tileKey": "-8,-15"
+    }
+  ],
+  "features": [
+    {
+      "id": "feature-1798373810530-3",
+      "kind": "patch-parking",
+      "points": [
+        {
+          "x": -491.127,
+          "z": -958.19
+        },
+        {
+          "x": -497.666,
+          "z": -946.493
+        },
+        {
+          "x": -502.332,
+          "z": -949.207
+        },
+        {
+          "x": -495.967,
+          "z": -960.827
+        }
+      ],
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "feature-1798373894813-4",
+      "kind": "patch-parking",
+      "points": [
+        {
+          "x": -501.986,
+          "z": -939.321
+        },
+        {
+          "x": -503.549,
+          "z": -936.491
+        },
+        {
+          "x": -508.212,
+          "z": -939.153
+        },
+        {
+          "x": -506.544,
+          "z": -941.984
+        }
+      ],
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "feature-1798373945333-5",
+      "kind": "picket-fence",
+      "points": [
+        {
+          "x": -504.732,
+          "z": -935.725
+        },
+        {
+          "x": -507.37,
+          "z": -930.912
+        },
+        {
+          "x": -524.683,
+          "z": -938.701
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-8,-15"
+    },
+    {
+      "id": "feature-1798479566162-1",
+      "kind": "tall-hedge",
+      "points": [
+        {
+          "x": -461.292,
+          "z": -903.528
+        },
+        {
+          "x": -457.916,
+          "z": -914.899
+        },
+        {
+          "x": -476.44,
+          "z": -919.689
+        },
+        {
+          "x": -483.983,
+          "z": -906.913
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-8,-15"
+    }
+  ]
+}

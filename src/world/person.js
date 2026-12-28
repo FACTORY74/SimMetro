@@ -1,13 +1,20 @@
+import {partSeeds} from './person-appearance.js';
+
 export const personDefaults=Object.freeze({height:1.75,gender:'neutral',pose:'walk',walkDistance:6,walkSpeed:1.05});
+export const maxPartSeed=0xffffffff;
 export function personSettings(options={}){
  const settings={...personDefaults,...options};
  return {...settings,seatHeight:options.seatHeight??settings.height*.25};
 }
+// Appearance is optional: anything left out follows the object's own seed.
+const validFootpath=id=>id===undefined||typeof id==='string'&&/^[\w-]{1,100}$/.test(id);
+const validLook=p=>(p.skinColour===undefined||typeof p.skinColour==='string'&&/^#[0-9a-f]{6}$/i.test(p.skinColour))&&
+ partSeeds.every(key=>p[key]===undefined||Number.isInteger(p[key])&&p[key]>=0&&p[key]<=maxPartSeed);
 export function validPerson(options){
  if(options===undefined)return true;
  if(!options||typeof options!=='object'||Array.isArray(options))return false;
  const p=personSettings(options);
- return [p.height,p.walkDistance,p.walkSpeed,p.seatHeight].every(Number.isFinite)&&
+ return validLook(p)&&validFootpath(p.footpath)&&[p.height,p.walkDistance,p.walkSpeed,p.seatHeight].every(Number.isFinite)&&
   p.height>=.8&&p.height<=2.4&&['neutral','female','male'].includes(p.gender)&&
   ['stand','walk','sit'].includes(p.pose)&&p.walkDistance>=2&&p.walkDistance<=20&&
   p.walkSpeed>=.2&&p.walkSpeed<=1.8&&p.seatHeight>=.1&&p.seatHeight<=p.height*.35;
@@ -15,7 +22,7 @@ export function validPerson(options){
 export function personDimensions(options){
  if(!validPerson(options))throw Error('Invalid mannequin parameters.');
  const p=personSettings(options),h=p.height;
- const widths={neutral:[.23,.18],female:[.215,.195],male:[.245,.175]}[p.gender];
+ const widths={neutral:[.23,.118],female:[.215,.122],male:[.245,.116]}[p.gender];
  return {...p,shoulders:h*widths[0],hips:h*widths[1],thigh:h*.235,shin:h*.245,
   upperArm:h*.18,forearm:h*.16,ankle:h*.035,footWidth:h*.07,footLength:h*.16,stride:h*.26};
 }
@@ -43,7 +50,7 @@ export function solveTwoBone(origin,target,upper,lower,pole={x:0,y:0,z:1}){
  const joint=add(origin,add(scale(direction,along),scale(unit(bend),Math.sqrt(Math.max(0,upper*upper-along*along)))));
  return {joint,end:add(origin,scale(direction,reach)),reachable:Math.abs(reach-distance)<1e-7};
 }
-function offset(root,x,z,yaw=root.yaw){
+export function offset(root,x,z,yaw=root.yaw){
  const c=Math.cos(yaw),s=Math.sin(yaw);
  return {x:root.x+c*x+s*z,z:root.z-s*x+c*z,yaw};
 }
@@ -56,7 +63,7 @@ export function footBasis(normal,yaw){
  const tangent=unit(subtract(forward,scale(normal,dot(forward,normal))));
  return {right:unit(cross(normal,tangent)),up:normal,forward:tangent};
 }
-function footContact(point,dimensions,ground,lift=0,planted=true){
+export function footContact(point,dimensions,ground){
  const rx=dimensions.footWidth/2,rz=dimensions.footLength/2,centre=ground(point.x,point.z);
  const probe={x:point.x+Math.sin(point.yaw)*rz,z:point.z+Math.cos(point.yaw)*rz};
  const gx=(ground(probe.x+rx,probe.z).height-ground(probe.x-rx,probe.z).height)/(2*rx);
@@ -67,29 +74,66 @@ function footContact(point,dimensions,ground,lift=0,planted=true){
   const corner=add(scale(basis.right,x),scale(basis.forward,z)),sample=ground(point.x+corner.x,point.z+corner.z);
   rise=Math.max(rise,sample.height-centre.height-corner.y);safe&&=sample.walkable;
  }
- const contact={x:point.x,y:centre.height+rise+lift,z:point.z};
- return {contact,position:add(contact,scale(normal,dimensions.ankle)),normal,yaw:point.yaw,planted,safe};
+ const contact={x:point.x,y:centre.height+rise,z:point.z};
+ return {contact,position:add(contact,scale(normal,dimensions.ankle)),normal,yaw:point.yaw,planted:true,safe};
 }
-export function createPersonState(record){
- const d=personDimensions(record.person),root={x:record.x,z:record.z,yaw:record.yaw};
+export const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const keepLeft=.4;
+// Where a walker belongs after `distance` metres of their walk. On a footpath they
+// keep left so people pass each other, drifting to the middle to turn at the ends.
+function walkPoint(state,distance,direction){
+ const {route,origin}=state;
+ if(!route)return offset(origin,0,distance);
+ const {x,z,heading}=route.at(distance),yaw=direction>0?heading:heading+Math.PI;
+ const side=keepLeft*Math.max(0,Math.min(1,distance/2,(route.length-distance)/2));
+ return offset({x,z,yaw},side,0);
+}
+// `route` is required for records naming a footpath; see person-route.js.
+export function createPersonState(record,route=null){
+ const d=personDimensions(record.person);
+ const state={dimensions:d,route:d.pose==='walk'&&record.person?.footpath?route:null,
+  origin:{x:record.x,z:record.z,yaw:record.yaw},length:d.walkDistance,distance:0,direction:1,
+  turn:0,index:0,step:null,status:'',missing:d.pose==='walk'&&!!record.person?.footpath&&!route,
+  // Ground support is sampled when something changes, never per animation frame.
+  rootY:undefined,contacts:{},retry:0,age:0};
+ let root={...state.origin};
+ if(state.route){
+  state.length=route.length;state.distance=route.nearest(record.x,record.z);
+  state.direction=Math.cos(record.yaw-route.at(state.distance).heading)>=0?1:-1;
+  root=walkPoint(state,state.distance,state.direction);
+ }
  const fore=d.pose==='walk'?d.stride/2:0;
- return {root,dimensions:d,distance:0,direction:1,turn:0,index:0,step:null,status:'',
-  feet:{left:offset(root,-d.hips/2,-fore),right:offset(root,d.hips/2,fore)}};
+ return Object.assign(state,{root,feet:{left:offset(root,-d.hips/2,-fore),right:offset(root,d.hips/2,fore)}});
 }
-function startStep(state,record,ground){
+const sides=[['left',-1],['right',1]],supportRefresh=1,blockedRetry=1;
+function sampleSupport(state,ground){
+ const d=state.dimensions;
+ state.rootY??=ground(state.root.x,state.root.z).height;
+ for(const [side,sign] of sides)state.contacts[side]??=footContact(
+  d.pose==='sit'?offset(state.root,sign*d.hips/2,d.thigh*.94):state.feet[side],d,ground);
+}
+function forgetSupport(state){state.rootY=undefined;state.contacts={};}
+// Split the end of a walk into two steps rather than leaving a tiny final one.
+const stepLength=(remaining,stride)=>remaining>=stride*2?stride:remaining>stride?remaining/2:remaining;
+function startStep(state,ground){
  const d=state.dimensions,root=state.root;
- const remaining=state.direction>0?d.walkDistance-state.distance:state.distance;
+ if(state.missing){state.status='Footpath not found: check its ID.';return false;}
+ const remaining=state.direction>0?state.length-state.distance:state.distance;
  if(remaining<1e-8&&!state.turn)state.turn=2;
- const turning=state.turn>0,distance=turning?0:Math.min(d.stride,remaining);
+ const turning=state.turn>0,distance=turning?0:stepLength(remaining,d.stride);
  const nextDistance=state.distance+distance*state.direction;
- const end=turning?{...root,yaw:root.yaw+Math.PI/2}:{
-  ...offset({x:record.x,z:record.z,yaw:record.yaw},0,nextDistance),yaw:root.yaw};
+ let end={...root,yaw:root.yaw+Math.PI/2};
+ if(!turning){
+  const next=walkPoint(state,nextDistance,state.direction);
+  // Follow bends the short way round; straight walks keep their heading.
+  end={...next,yaw:state.route?root.yaw+wrapAngle(next.yaw-root.yaw):root.yaw};
+ }
  const side=state.index%2===0?'left':'right',sign=side==='left'?-1:1;
  const from=state.feet[side],to=offset(end,sign*d.hips/2,turning?0:d.stride/2);
- const startFoot=footContact(from,d,ground),endFoot=footContact(to,d,ground);
- let previous=ground(root.x,root.z).height,highest=Math.max(startFoot.contact.y,endFoot.contact.y);
- const count=Math.max(2,Math.ceil(Math.max(distance,Math.hypot(to.x-from.x,to.z-from.z))/.12));
- for(let i=0;i<=count;i++){
+ const startFoot=state.contacts[side],endFoot=footContact(to,d,ground);
+ let previous=state.rootY,highest=Math.max(startFoot.contact.y,endFoot.contact.y);
+ const count=Math.max(2,Math.ceil(Math.max(distance,Math.hypot(to.x-from.x,to.z-from.z))/.2));
+ for(let i=1;i<=count;i++){
   const t=i/count,r=mix({...root,y:0},{...end,y:0},t),f=mix({...from,y:0},{...to,y:0},t);
   const support=ground(r.x,r.z),foot=ground(f.x,f.z);
   if(!support.walkable||!foot.walkable||Math.abs(support.height-previous)>d.height*.2||!startFoot.safe||!endFoot.safe){
@@ -98,65 +142,84 @@ function startStep(state,record,ground){
   previous=support.height;highest=Math.max(highest,foot.height);
  }
  state.status='';
- state.step={start:{...root},end,from:{...from},to,side,distance,turning,elapsed:0,
-  duration:turning?.4:distance/d.walkSpeed,
-  lift:d.height*.06+Math.max(0,highest-Math.min(startFoot.contact.y,endFoot.contact.y))*.5,
-  fromY:startFoot.contact.y,toY:endFoot.contact.y};
+ state.step={start:{...root},end,to,side,distance,turning,elapsed:0,
+  duration:turning?.4:Math.max(.25,distance/d.walkSpeed),
+  lift:d.height*.045+Math.max(0,highest-Math.min(startFoot.contact.y,endFoot.contact.y))*.5,
+  startY:state.rootY,endY:previous,startFoot,endFoot};
  return true;
 }
-function personPose(state,ground){
- const d=state.dimensions,h=d.height,root={...state.root,y:ground(state.root.x,state.root.z).height},feet={};
- for(const [side,sign] of [['left',-1],['right',1]]){
-  let point=state.feet[side],lift=0,planted=true;
-  if(d.pose==='sit')point=offset(root,sign*d.hips/2,d.thigh*.94);
-  else if(state.step?.side===side){
-   const t=Math.min(1,state.step.elapsed/state.step.duration/.85),u=smooth(t);
-   point={...mix({...state.step.from,y:0},{...state.step.to,y:0},u),yaw:state.step.from.yaw+(state.step.to.yaw-state.step.from.yaw)*u};
-   const desired=state.step.fromY*(1-u)+state.step.toY*u+state.step.lift*Math.sin(Math.PI*t);
-   lift=t<1?Math.max(0,desired-footContact(point,d,ground).contact.y):0;planted=t>=1;
-  }
-  feet[side]=footContact(point,d,ground,lift,planted);
- }
- const left=local(feet.left.position,root),right=local(feet.right.position,root);
- let pelvis=d.pose==='sit'?d.seatHeight+d.ankle:h*.5;
+function swingFoot(step,ankle){
+ const {startFoot:a,endFoot:b}=step,t=Math.min(1,step.elapsed/step.duration),u=smooth(t);
+ const contact=mix(a.contact,b.contact,u);
+ // Lift off and touch down with no vertical speed.
+ contact.y+=step.lift*Math.sin(Math.PI*t)**2;
+ const normal=unit(mix(a.normal,b.normal,u));
+ return {contact,position:add(contact,scale(normal,ankle)),normal,
+  yaw:a.yaw+wrapAngle(b.yaw-a.yaw)*u,planted:false,safe:a.safe&&b.safe};
+}
+function rootPosition(state){
+ const step=state.step,t=step?Math.min(1,step.elapsed/step.duration):0;
+ return {x:state.root.x,y:step?step.startY+(step.endY-step.startY)*t:state.rootY,z:state.root.z};
+}
+// Solve the whole body above two placed feet; `pelvis` is the preferred hip height above the root.
+export function bodyPose(d,root,feet,pelvis){
+ const h=d.height,left=local(feet.left.position,root),right=local(feet.right.position,root);
  // Lower the pelvis when needed; never stretch a leg to reach a planted foot.
  for(const [foot,sign] of [[left,-1],[right,1]]){
   const horizontal=(foot.x-sign*d.hips/2)**2+foot.z**2,reach=d.thigh+d.shin-1e-6;
   pelvis=Math.min(pelvis,foot.y+Math.sqrt(Math.max(0,reach*reach-horizontal)));
  }
  const joints={hips:{x:0,y:pelvis,z:0},spine:{x:0,y:pelvis+h*.13,z:0},
-  chest:{x:0,y:pelvis+h*.28,z:0},neck:{x:0,y:pelvis+h*.35,z:0},head:{x:0,y:pelvis+h*.43,z:0}};
+  chest:{x:0,y:pelvis+h*.28,z:0},neck:{x:0,y:pelvis+h*.335,z:0},head:{x:0,y:pelvis+h*.41,z:0}};
  let reachable=true;
  for(const [side,sign,foot] of [['left',-1,left],['right',1,right]]){
   const hip={x:sign*d.hips/2,y:pelvis,z:0},leg=solveTwoBone(hip,foot,d.thigh,d.shin);
   joints[`${side}UpperLeg`]=hip;joints[`${side}LowerLeg`]=leg.joint;joints[`${side}Foot`]=leg.end;
   const shoulder={x:sign*d.shoulders/2,y:joints.chest.y,z:0};
   const hand=d.pose==='sit'?{x:leg.joint.x,y:leg.joint.y+h*.03,z:leg.joint.z-h*.025}:
-   {x:shoulder.x+sign*h*.015,y:shoulder.y-h*.31,z:d.pose==='walk'?-foot.z*.65:0};
+   {x:shoulder.x+sign*h*.042,y:shoulder.y-h*.322,z:d.pose==='walk'?-foot.z*.65:0};
   const arm=solveTwoBone(shoulder,hand,d.upperArm,d.forearm,{x:sign*.2,y:0,z:-1});
   joints[`${side}UpperArm`]=shoulder;joints[`${side}LowerArm`]=arm.joint;joints[`${side}Hand`]=arm.end;
   reachable&&=leg.reachable;
  }
+ return {position:{x:root.x,y:root.y,z:root.z},yaw:root.yaw,joints,feet,reachable};
+}
+function personPose(state){
+ const d=state.dimensions,h=d.height,root={...rootPosition(state),yaw:state.root.yaw},feet={...state.contacts},step=state.step;
+ if(step)feet[step.side]=swingFoot(step,d.ankle);
+ // Walking hips rise over the planted leg and keep the knees soft, so they never snap straight.
+ const rise=step&&!step.turning?Math.sin(Math.PI*Math.min(1,step.elapsed/step.duration))**2:0;
+ const {reachable,...pose}=bodyPose(d,root,feet,
+  d.pose==='sit'?d.seatHeight+d.ankle:d.pose==='walk'?h*(.494+.004*rise):h*.512);
  const status=!reachable?'Terrain exceeds the mannequin leg reach.':Object.values(feet).some(f=>!f.safe)?'Feet need dry, unobstructed support.':state.status;
- return {position:{x:root.x,y:root.y,z:root.z},yaw:root.yaw,joints,feet,status};
+ return {...pose,status};
 }
 export function stepPerson(state,record,dt,ground,withPose=true){
  if(!Number.isFinite(dt)||dt<0)throw Error('Mannequin animation needs a non-negative time step.');
+ state.age+=dt;state.retry-=dt;
+ // Between steps, occasionally look again in case the world changed underfoot.
+ if(!state.step&&state.age>=supportRefresh){forgetSupport(state);state.age=0;}
+ sampleSupport(state,ground);
  if(state.dimensions.pose==='walk'){
   let remaining=dt;
   while(true){
-   if(!state.step&&!startStep(state,record,ground))break;
+   if(!state.step){
+    if(state.retry>0)break;
+    if(!startStep(state,ground)){state.retry=blockedRetry;break;}
+   }
    const step=state.step,advance=Math.min(remaining,step.duration-step.elapsed);
    step.elapsed+=advance;remaining-=advance;
    const t=Math.min(1,step.elapsed/step.duration);
-   state.root={...mix({...step.start,y:0},{...step.end,y:0},t),yaw:step.start.yaw+(step.end.yaw-step.start.yaw)*smooth(t)};
+   // Turn linearly while walking so bends do not pulse once per step.
+   state.root={...mix({...step.start,y:0},{...step.end,y:0},t),yaw:step.start.yaw+(step.end.yaw-step.start.yaw)*(step.turning?smooth(t):t)};
    if(t<1)break;
    state.feet[step.side]={...step.to};state.index++;state.distance+=step.distance*state.direction;
+   state.contacts[step.side]=step.endFoot;state.rootY=step.endY;
    if(step.turning&&!--state.turn)state.direction*=-1;
    state.step=null;
    if(remaining<=1e-9)break;
   }
  }
- if(withPose)return personPose(state,ground);
- return {position:{x:state.root.x,y:ground(state.root.x,state.root.z).height,z:state.root.z},yaw:state.root.yaw,status:state.status};
+ if(withPose)return personPose(state);
+ return {position:rootPosition(state),yaw:state.root.yaw,status:state.status};
 }

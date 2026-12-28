@@ -1,0 +1,142 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-62:-111",
+      "kind": "tree",
+      "x": -485.975,
+      "z": -871.827,
+      "yaw": 4.158,
+      "seed": 872483309,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "edited-tree:-61:-112",
+      "kind": "tree",
+      "x": -473.458,
+      "z": -864.337,
+      "yaw": 3.329,
+      "seed": 987532395,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "edited-tree:-64:-109",
+      "kind": "tree",
+      "x": -499.564,
+      "z": -884.035,
+      "yaw": 2.617,
+      "seed": 181493428,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "edited-tree:-59:-111",
+      "kind": "tree",
+      "x": -487.277,
+      "z": -879.367,
+      "yaw": 3.902,
+      "seed": 1044859035,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "edited-tree:-65:-110",
+      "kind": "tree",
+      "x": -492.755,
+      "z": -875.021,
+      "yaw": 3.656,
+      "seed": 779767815,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "edited-tree:-65:-108",
+      "kind": "tree",
+      "x": -496.587,
+      "z": -879.663,
+      "yaw": 4.152,
+      "seed": 3264508378,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "edited-tree:-64:-107",
+      "kind": "tree",
+      "x": -482.684,
+      "z": -877.356,
+      "yaw": 0.388,
+      "seed": 3343955904,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "edited-tree:-68:-106",
+      "kind": "tree",
+      "x": -489.618,
+      "z": -884.992,
+      "yaw": 3.455,
+      "seed": 3260015992,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "edited-tree:-65:-113",
+      "kind": "tree",
+      "x": -495.998,
+      "z": -888.568,
+      "yaw": 2.559,
+      "seed": 3865800911,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-8,-14"
+    },
+    {
+      "id": "osm-building-577441373",
+      "kind": "house",
+      "x": -484.756,
+      "z": -894.635,
+      "yaw": -3.656,
+      "seed": 577441373,
+      "housePlan": "terrace",
+      "tileKey": "-8,-14"
+    }
+  ],
+  "features": [
+    {
+      "id": "feature-1798479644318-3",
+      "kind": "tall-hedge",
+      "points": [
+        {
+          "x": -476.255,
+          "z": -883.465
+        },
+        {
+          "x": -496.428,
+          "z": -891.96
+        },
+        {
+          "x": -488.54,
+          "z": -900.788
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-8,-14"
+    }
+  ]
+}

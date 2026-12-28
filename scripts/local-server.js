@@ -112,7 +112,7 @@ export function createLocalServer(worldPath=path.join(root,'alderney-world.json'
     });
     writes=operation.catch(error=>{console.error('Cannot save project world:',error);});
     let result=await operation;
-    if(result.conflict)json(res,409,{error:'The project file changed elsewhere. Export your edits, then reload.'});
+    if(result.conflict)json(res,409,{error:'The project file changed elsewhere. Export a copy before abandoning edits if you want to keep them'});
     else json(res,200,result);
    }catch(error){console.error('Local world save failed:',error);json(res,error instanceof SyntaxError?400:500,{error:error instanceof SyntaxError?'Invalid JSON.':'Cannot save project world. Check the server console.'});}
    return;

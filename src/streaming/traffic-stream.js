@@ -1,4 +1,5 @@
-import {createTrafficSimulation,trafficJourneyTrace,trafficDebugTrace} from '../world/traffic.js';
+import {createTrafficSimulation} from '../world/traffic.js';
+import {trafficJourneyTrace,trafficDebugTrace} from '../world/traffic-trace.js';
 import {wrappedAngle} from '../world/driving.js';
 
 const step=1/30;

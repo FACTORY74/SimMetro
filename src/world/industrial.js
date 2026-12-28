@@ -71,11 +71,15 @@ export function containerColliders(doorsOpen,w,d){
   {x:0,z:-d/2+.07,w,d:.14}
  ]:[{x:0,z:0,w,d}];
 }
-export function nearestContainerDoor(candidates,point,reach=3.2){
- let nearest=null,best=reach;
+export function nearestContainerDoor(candidates,point,reach=3.2,yaw){
+ let nearest=null,best=Infinity;
  for(const {record,door} of candidates){
-  const distance=Math.hypot(point.x-door.x,point.y-door.y,point.z-door.z);
-  if(distance<=best){nearest=record;best=distance;}
+  const dx=point.x-door.x,dz=point.z-door.z,distance=Math.hypot(dx,point.y-door.y,dz);
+  if(distance>reach)continue;
+  // In a narrow hall, favour the door the player is facing.
+  const facing=yaw===undefined?0:(dx*Math.sin(yaw)+dz*Math.cos(yaw))/Math.max(.01,Math.hypot(dx,dz));
+  const score=distance-.85*facing;
+  if(score<=best){nearest=record;best=score;}
  }
  return nearest;
 }

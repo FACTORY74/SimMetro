@@ -19,8 +19,7 @@ export function createInteriorFade(group){
   group.visible=visibility>0;
   for(const [source,material] of materials){
    material.opacity=source.opacity*visibility;
-   // Only use the regular dithered draw during a transition. A fully
-   // visible opaque interior can rejoin the meshlet pipeline.
+   // Only use the regular dithered draw during a transition.
    const hash=source.alphaHash||(!source.transparent&&visibility<1);
    if(material.alphaHash!==hash){material.alphaHash=hash;material.needsUpdate=true;}
   }

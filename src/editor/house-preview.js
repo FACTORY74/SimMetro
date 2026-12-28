@@ -35,6 +35,7 @@ export function setupBuildingPreview($){
   generic.after(...plans.map(p=>new Option(prefix+label(p),kind+':'+p.id)));
  }
  let level=0,kind;
+ industrial.append(new Option('Industrial hall from seed','industrial-hall'));
  for(const p of hallPlans)industrial.append(new Option(p.name,p.kind+':'+p.id));
  kinds.set('industrial-hall',hallPlans);
  const greenhouses=document.createElement('optgroup');
@@ -43,6 +44,7 @@ export function setupBuildingPreview($){
  greenhouses.append(new Option('Greenhouse from seed','greenhouse'),
   ...greenhousePlans.map(p=>new Option(p.name,'greenhouse:'+p.id)));
  kinds.set('greenhouse',greenhousePlans);
+ kinds.set('garage',[]);
  kinds.set('garden-shed',shedPlans);
  for(const [id,name] of Object.entries(shedMaterials))$('shed-material').append(new Option(name,id));
  $('shed-material').value=defaultShed.material;
@@ -201,6 +203,8 @@ function drawPlan(plan,level){
  }
  if(industrial)for(const bay of plan.rooms.filter(r=>r.type==='receiving'||r.type==='dispatch'))
   rect(bay.x,Math.sign(bay.z)*d/2,4.35,.24,'#81939c');
- if(!level)text(0,d/2+(industrial?.78:.39),'↑ Entry',industrial?.8:plan.kind==='office'||plan.kind==='retail'?.5:.33);
+ if(plan.kind==='garage'){
+  for(const p of plan.connections)text(p.x,p.z+.39,p.z<0?'Rear':'Entry',.3);
+ }else if(!level)text(0,d/2+(industrial?.78:.39),'↑ Entry',industrial?.8:plan.kind==='office'||plan.kind==='retail'?.5:.33);
  return root;
 }

@@ -1,0 +1,21 @@
+{
+  "records": [
+    {
+      "id": "user-1798498356553-walker-17",
+      "kind": "person",
+      "x": -199.281,
+      "z": -765.918,
+      "yaw": 1.283,
+      "seed": 860206848,
+      "person": {
+        "gender": "female",
+        "height": 1.7,
+        "pose": "walk",
+        "walkSpeed": 0.85,
+        "footpath": "user-road-1798498048487"
+      },
+      "tileKey": "-4,-12"
+    }
+  ],
+  "features": []
+}

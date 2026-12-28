@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "id": "user-1798496085902-1",
+      "kind": "wind-turbine",
+      "x": -168.656,
+      "z": -297.794,
+      "yaw": 0,
+      "seed": 2,
+      "tileKey": "-3,-5"
+    }
+  ],
+  "features": []
+}

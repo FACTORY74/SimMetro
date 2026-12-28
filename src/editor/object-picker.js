@@ -46,7 +46,8 @@ export function createObjectPicker({$,renderer:worldRenderer,place,cancel}){
    const bounds=new T.Box3().setFromObject(group.userData.selection||group),centre=bounds.getCenter(new T.Vector3());
    const radius=bounds.getSize(new T.Vector3()).length()/2;
    const distance=radius/Math.sin(T.MathUtils.degToRad(camera.fov/2))*1.12;
-   camera.position.copy(centre).add(new T.Vector3(1,.65,1.3).normalize().multiplyScalar(distance));
+   const view=kind==='interior-rug'?new T.Vector3(.32,1,.025):new T.Vector3(1,.65,1.3);
+   camera.position.copy(centre).add(view.normalize().multiplyScalar(distance*(kind==='interior-rug'?.72:1)));
    camera.far=Math.max(1000,distance*3);camera.updateProjectionMatrix();camera.lookAt(centre);
    renderer.render(scene,camera);
    const image=renderer.domElement.toDataURL();

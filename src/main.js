@@ -1,8 +1,14 @@
-import {f40Paint} from './world/f40-paint.js';
-import {defaultLightTruckColour,lightTruckBody} from './world/light-truck.js';
+import {createObjectFields,personValueError} from './editor/object-fields.js';
 import {createTerrainPool,workerCount} from './streaming/terrain-pool.js';
+import {createVegetationStream,treeCell,VEGETATION_CELL} from './streaming/vegetation-cells.js';
+import {createVegetationView} from './rendering/vegetation-view.js';
 import {createTileStream} from './streaming/tiles.js';
 import {createModelQueue} from './streaming/models.js';
+import {createFrameScheduler,measureFrameTime} from './streaming/scheduler.js';
+import {buildPriority,distanceToBounds} from './streaming/priority.js';
+import {createFlightBenchmark} from './debug/flight-benchmark.js';
+import {createProxyCells} from './streaming/proxy-cells.js';
+import {createProxyView} from './rendering/proxy-view.js';
 import {createGrassRefreshQueue} from './streaming/grass-refresh.js';
 import {createCells,featureBounds} from './streaming/cells.js';
 import * as T from 'three';
@@ -12,11 +18,12 @@ import {setInteriorTextures} from './assets/indoor/interior-materials.js';
 import {loadTextureMaps} from './rendering/water-maps.js';
 import {moveWater,prepareWater} from './rendering/landscape.js';
 import {CHUNK,chunkKey,localPosition,foundation,onFoundation,surfaceFrame} from './world/world.js';
-import {generate,material,sharedBox} from './assets/assets.js';
-import {isFuelStop,isServiceSite,serviceSites,siteGround} from './world/service-sites.js';
+import {generate} from './assets/assets.js';
+import {isFuelStop,isServiceSite,siteGround} from './world/service-sites.js';
 import {isCommercialPlan} from './world/commercial-plans.js';
 import {buildingBlocked,buildingFloor,accessHeight,stride} from './world/plan-geometry.js';
 import {setupBuildingPreview,hallDimensions,greenhouseDimensions,shedSettings} from './editor/house-preview.js';
+import {canReachDoor} from './world/doors.js';
 import {validShed,defaultShed,shedDoorsOpen,shedDoorOffset} from './world/garden-shed.js';
 import {validGreenhouse,defaultGreenhouse} from './world/greenhouse.js';
 import {validHall} from './world/hall-plans.js';
@@ -70,10 +77,13 @@ import {flightState,stepFlight,gearFrame} from './world/aircraft.js';
 import {harbourPlans} from './world/harbour-plans.js';
 import {deckPosition,deckHeight,onBoat,walkDeck,stern,bridge,atHelm,atStern,shorePoint,navigable,stepBoat,canBoardBoat,boatBoardingReach,boatTransferHeight,boatBobbing} from './world/boating.js';
 import {stepDriving,wrappedAngle,vehiclePoint,vehicleDistance,rectanglesOverlap,vehicleSamples,vehicleExit,vehicleBuildingBlocked} from './world/driving.js';
-import {personSettings,createPersonState,stepPerson} from './world/person.js';
+import {createPersonState,stepPerson} from './world/person.js';
+import {createPlayerView} from './rendering/player-view.js';
+import {createRouteLookup} from './world/person-route.js';
+import {createObstacleIndex} from './world/obstacle-index.js';
 import {TREE_EFFECT_RADIUS,BOAT_EFFECT_RADIUS,TURBINE_EFFECT_RADIUS,PERSON_EFFECT_RADIUS,effectWeight} from './world/object-effects.js';
-import {barrelPaint,industrialItems,isIndustrial,containerSizes,containerColours,industrialSpec,nearestContainerDoor} from './world/industrial.js';
-import {interiorItems,isInteriorItem,isHouseplant,defaultPotColour,interiorRecords} from './world/interior-items.js';
+import {isIndustrial,industrialSpec,nearestContainerDoor} from './world/industrial.js';
+import {isRug,isInteriorItem,isHouseplant,interiorRecords} from './world/interior-items.js';
 import {stackable,stackAbove,carryStack,clearSupport,validStacks,floorRoom} from './world/stacks.js';
 import {restOn,dropTarget,supportPoint} from './editor/stack.js';
 const $=id=>document.getElementById(id), stage=(s,n)=>{$('status').textContent=s;$('progress').value=n;};
@@ -101,7 +111,11 @@ $('viewport').append(canvas);
 // usual streaming radius and distance fog.
 const updateAirTraffic=createAirTraffic(scene);
 stage('Preparing terrain…',1);
-const origin=new T.Vector3(),player={x:0,y:0,z:14},eye={x:0,y:1.65,z:14};let yaw=0,pitch=0,mode='walk',vy=0,selected=null,selectionBox=null,keys=new Set(),look=false,drag=null;const tiles=new Map(),entities=new Map(),featureEntities=new Map(),lod=createAdaptiveLod(),roadData={points:{},ways:[],roads:[]};let records=[],features=[],serial=0;const sharedMode=starterTown||document.body.dataset.worldMode!=='local';let localSaver=null;
+// Measured before loading work starts to disturb the frame rate.
+const frameTime=await measureFrameTime();
+const lod=createAdaptiveLod(worldView.mobile,{refresh:1000/frameTime});
+worldView.setResolution(lod.resolutionScale);
+const origin=new T.Vector3(),player={x:0,y:0,z:14},eye={x:0,y:1.65,z:14};let yaw=0,pitch=0,mode='walk',vy=0,selected=null,selectionBox=null,keys=new Set(),look=false,drag=null;const tiles=new Map(),entities=new Map(),featureEntities=new Map(),roadData={points:{},ways:[],roads:[]};let records=[],features=[],serial=0;const sharedMode=starterTown||document.body.dataset.worldMode!=='local';let localSaver=null;
 $('mode').hidden=sharedMode;
 const positionScope=(sharedMode?'shared:':'local:')+new URL('.',location.href).pathname;
 let playerPosition,updateMap,savedPlayerPosition=null;
@@ -134,11 +148,14 @@ function validCurrentWorld(world){return worldEditor.valid(world);}
 let islandStorage='simmetro-island:'+positionScope+':'+landscape?.revision;
 const localDraft=sharedMode?null:createLocalDraft('simmetro-project-draft:'+positionScope+':'+landscape.id);
 function setupLocalSaver(revision,endpoint,pendingDraft){
+ let abandoning=false;
+ const abandon=$('abandon-edits');
  $('local-save').hidden=false;
  $('local-save-status').hidden=false;
  localSaver=createLocalSaver(revision,(message,failed)=>{
   $('local-save-status').textContent=message;$('retry-local-save').hidden=!failed;
   $('local-save').dataset.failed=String(failed);$('export-unsaved').hidden=!failed;
+  abandon.hidden=!localSaver.canAbandon();
   if(!failed&&localStreamingReady&&!localSaver.isDirty())resumeLocalStreaming();
  },next=>{
   localStreamRevision=next;
@@ -150,7 +167,21 @@ function setupLocalSaver(revision,endpoint,pendingDraft){
   }
  },endpoint,localDraft);
  $('retry-local-save').onclick=()=>localSaver.retry();
- window.addEventListener('beforeunload',event=>{if(localSaver.isDirty()||transformDirty||driveDirty){event.preventDefault();event.returnValue='';}});
+ abandon.onclick=async()=>{
+  abandon.disabled=true;
+  try{
+   const saved=await loadLocalWorld(endpoint);
+   if(!saved||saved.usingDefault||!validCurrentWorld(saved.world))throw Error('No saved project is available to reload.');
+   if(!localSaver.canAbandon())return;
+   if(!confirm('Abandon all unsaved edits in this tab and reload the latest saved project? This removes the browser recovery draft. Export first if you want a copy.'))return;
+   localSaver.abandon();
+   abandoning=true;
+   location.reload();
+  }catch(error){
+   if(localSaver.canAbandon())$('local-save-status').textContent='Could not abandon edits. '+error.message;
+  }finally{abandon.disabled=false;}
+ };
+ window.addEventListener('beforeunload',event=>{if(!abandoning&&(localSaver.isDirty()||transformDirty||driveDirty)){event.preventDefault();event.returnValue='';}});
 }
 {
  playerPosition=createPlayerPosition(positionScope+':'+landscape.id,landscape.revision,()=>localStorage,positionSaveError);
@@ -325,12 +356,13 @@ function refreshPatches(changed){
  if(!changed.length)return;
  tileStream.invalidate();
  for(const {t,g} of tiles.values())if(changed.some(bounds=>bounds&&tileTouches(t,bounds)))g.userData.updatePatches(tilePatches(t));
+ vegetationView.refresh();
  lastMinimap=0;
 }
 const waterSurface=await textureReady;
 const groundMaterial=createGroundMaterial(origin,landscape.landUse,terrainEdits);
 function buildTerrain(t,grid){
- return createTerrainTile(t,origin,groundMaterial,roadData.roads,tileGrassAreas(t),landscape,showTileLines,airfield,removedTrees,quays,grid,tilePatches(t));
+ return createTerrainTile(t,origin,groundMaterial,roadData.roads,tileGrassAreas(t),landscape,showTileLines,airfield,quays,grid,tilePatches(t));
 }
 function mountTerrain(t,g){
  at(g,t.x,0,t.z);
@@ -339,6 +371,21 @@ function mountTerrain(t,g){
 }
 const terrainPool=createTerrainPool(starterTown?0:workerCount(navigator),()=>({roads:roadData.roads,edits:terrainEdits,airfield,quays}));
 const tileStream=createTileStream({tiles,pool:terrainPool,build:buildTerrain,mount:mountTerrain,release:dispose,radius:landscape?2:1});
+// Scattered trees are independent of terrain tiles: fixed cells feed one set of
+// instanced meshes with a level of detail per tree.
+function keptTrees(key){
+ const [i,j]=key.split(',').map(Number),centre={x:(i+.5)*VEGETATION_CELL,z:(j+.5)*VEGETATION_CELL};
+ const patches=[...featureCells.query(centre,VEGETATION_CELL/2).values()].filter(feature=>isTerrainPatch(feature.kind));
+ return tree=>!removedTrees.has(tree.id)&&!onAirfield(airfield,tree.x,tree.z,(tree.radius??5)+2)&&
+  !patches.some(patch=>pointInFeatureArea(tree.x,tree.z,patch.points,starterTown&&patch.kind==='patch-parking'?(tree.radius??5):0));
+}
+const vegetationView=createVegetationView(scene,{keep:keptTrees});
+const vegetationStream=createVegetationStream({
+ state:()=>({roads:roadData.roads,edits:terrainEdits,airfield,quays}),
+ local:key=>treeCell(key,landscape,roadData.roads,landscape.terrainSurface?.height??height),
+ spawn:starterTown||!workerCount(navigator)?null:()=>new Worker(new URL('./streaming/vegetation-worker.js',import.meta.url),{type:'module'}),
+ onCell:vegetationView.setCell,onRemove:vegetationView.removeCell
+});
 const grassRefresh=createGrassRefreshQueue(tiles,(t,g)=>g.userData.updateGrass(tileGrassAreas(t)));
 function refreshGrass(changed=[],updated=[],removed=[],defer=false){
  for(const r of removed)if(buildingAreas.get(r.id)){
@@ -372,6 +419,23 @@ function refreshActiveObjectChunks(){
  objectCells.reset(records);featureCells.reset(features);
  if(changed.length)refreshPatches(changed.filter(f=>isTerrainPatch(f.kind)).map(featureBounds));
  refreshGrass(changed.map(grassExclusionArea),added,removed,true);
+}
+const proxyView=createProxyView(scene);
+let proxyCells=null,proxyManifest=null;
+// Proxies mirror published chunks. A fully loaded, editable world shows none,
+// so they can never disagree with unsaved changes.
+function streamProxies(p){
+ const manifest=objectChunkStream?objectChunkManifest:null;
+ if(manifest!==proxyManifest){
+  proxyCells?.dispose();proxyView.clear();proxyManifest=manifest;
+  const folder=sharedMode?'./alderney-world-chunks/':'./api/alderney/chunks/';
+  proxyCells=manifest&&createProxyCells(manifest,async key=>(await loadSharedObjectChunks(manifest,[key],folder)).get(key),{
+   onLoad:(key,chunk)=>proxyView.setCell(key,chunk.records,height),
+   onUnload:key=>proxyView.removeCell(key)
+  });
+ }
+ proxyCells?.update(p);
+ proxyView.update(id=>entities.has(id),origin,performance.now());
 }
 if(objectChunkManifest){
  const folder=sharedMode?'./alderney-world-chunks/':'./api/alderney/chunks/';
@@ -418,6 +482,7 @@ async function resumeLocalStreaming(){
   .finally(()=>{localResume=null;});
  await localResume;
 }
+// Every model passes through here before it enters the scene.
 function enableObjectShadows(group){group.traverse(object=>{if(object.isMesh&&!object.userData.noShadow){object.castShadow=true;object.receiveShadow=true;}});}
 const vehicleKinds=new Set(['car','saloon','hatchback','sports-car','f40','forklift','light-truck','van','4x4-truck','lorry']);
 const slopeMatrix=new T.Matrix4(),slopeX=new T.Vector3(),slopeY=new T.Vector3(),slopeZ=new T.Vector3();
@@ -436,7 +501,7 @@ function positionEntity(e){
  }
  if(e.bounds){e.renderPosition=null;e.group.rotation.set(0,r.yaw,0);}
  if(e.character){
-  e.y=drivingGround(r.x,r.z);e.motion=createPersonState(r);
+  e.y=drivingGround(r.x,r.z);e.motion=personMotion(r);
   positionPerson(e,stepPerson(e.motion,r,0,(x,z)=>personGround(e,x,z)));return;
  }else if(e.boat){
   e.group.rotation.y=r.yaw;
@@ -467,9 +532,15 @@ function positionEntity(e){
  }
  at(e.group,r.x,e.y+(e.bob??0),r.z);
 }
+const footpathRoute=createRouteLookup(()=>roadData);
+function personMotion(r){return createPersonState(r,footpathRoute(r.person?.footpath));}
+const walkerObstacles=createObstacleIndex(()=>entities.values());
+const playerView=createPlayerView(scene);enableObjectShadows(playerView.group);
 function personGround(e,x,z){
- const height=groundAt(x,z,e?.y??drivingGround(x,z));
- return {height,walkable:!blocked(x,z,e,height)};
+ // Placement checks (no entity yet) must see the newest objects; walkers use the grid.
+ const near=e&&walkerObstacles.near(x,z);
+ const height=groundAt(x,z,e?.y??drivingGround(x,z),near??entities.values());
+ return {height,walkable:!blocked(x,z,e,height,near??entities.values())};
 }
 function positionPerson(e,pose,animate=true){
  e.y=pose.position.y;e.renderPosition=pose.position;
@@ -478,7 +549,10 @@ function positionPerson(e,pose,animate=true){
  e.character.status=pose.status;
 }
 function updatePersons(dt){
+ walkerObstacles.update(dt);
  for(const e of entities.values())if(e.character){
+  // An edited footpath restarts its walkers on the new line.
+  if(e.motion.route&&e.motion.route!==footpathRoute(e.r.person.footpath))e.motion=personMotion(e.r);
   const animate=effectWeight(eye,{x:e.motion.root.x,y:e.y,z:e.motion.root.z},PERSON_EFFECT_RADIUS)>0;
   const pose=stepPerson(e.motion,e.r,dt,(x,z)=>personGround(e,x,z),animate);
   positionPerson(e,pose,animate);
@@ -490,7 +564,7 @@ function updatePersons(dt){
 }
 function validPersonPlacement(r){
  if(r.kind!=='person')return true;
- const pose=stepPerson(createPersonState(r),r,0,(x,z)=>personGround(null,x,z));
+ const pose=stepPerson(personMotion(r),r,0,(x,z)=>personGround(null,x,z));
  if(pose.status){$('message').textContent=pose.status;return false;}
  return true;
 }
@@ -563,22 +637,24 @@ function buildEntity(r){
   :new T.Box3().setFromObject(e.group);
  return e;
 }
-const modelQueue=createModelQueue({
- prepare:worldView.prepareModel?model=>worldView.prepareModel(model.group):null,
- release:model=>dispose(model.group)
-});
+const modelQueue=createModelQueue({release:model=>dispose(model.group)});
+const scheduler=createFrameScheduler([grassRefresh,modelQueue,vegetationStream],{frame:frameTime});
+// Flight and aircraft never build inline. On the ground, anything close enough
+// to collide with must exist in the same frame.
+const COLLISION_RANGE=60;
+const defers=distance=>mode!=='editor'&&(mode==='fly'||!!driving?.entity.aircraft||distance>=COLLISION_RANGE);
 function createEntity(r,e=buildEntity(r)){
  enableObjectShadows(e.group);positionEntity(e);scene.add(e.group);entities.set(r.id,e);
- if(e.serviceSite)activeSites.add(e);
+ if(e.serviceSite||r.kind==='garage')activeSites.add(e);
  return e;
 }
 function streamedEntity(r,p,defer){
  const current=entities.get(r.id);
  if(current)return current;
- if(!defer)return addEntity(r);
+ if(!defer||!defers(Math.hypot(r.x-p.x,r.z-p.z)))return addEntity(r);
  // Load stacks from the bottom up. A support may itself still be queued.
  if(r.supportId!==undefined&&!entities.has(r.supportId))return null;
- const model=modelQueue.request(r,Math.hypot(r.x-p.x,r.z-p.z),()=>buildEntity(r));
+ const model=modelQueue.request(r,buildPriority(r.x,r.z,p,yaw,largeBuildings.has(r.kind)),()=>buildEntity(r));
  return model&&createEntity(r,model);
 }
 function addEntity(r){
@@ -614,7 +690,7 @@ function scanResidents(items){
   if(r.kind==='harbour12'||r.kind==='harbour18'||r.kind==='harbour24'){
    const paint=r.kind==='harbour12'?0:Math.abs(Math.trunc(r.seed))%4;
    warmModels.set(r.kind+':'+paint,r);
-  }else if(['house','car','hatchback','f40','cessna','industrial-hall','iso-container','lamppost'].includes(r.kind)&&!warmModels.has(r.kind)){
+  }else if(['house','car','hatchback','f40','cessna','industrial-hall','iso-container','lamppost','person'].includes(r.kind)&&!warmModels.has(r.kind)){
    warmModels.set(r.kind,r);
   }
  }
@@ -708,7 +784,7 @@ function updateTraffic(dt,p,defer){
   if(distance>=nearest)continue;
   if(defer){
    const {id,seed}=vehicle,kind=vehicle.kind??'car';
-   const model=modelQueue.request('traffic:'+id,distance,()=>generate(kind,seed));
+   const model=modelQueue.request('traffic:'+id,buildPriority(vehicle.x,vehicle.z,p,yaw),()=>generate(kind,seed));
    if(model){
     enableObjectShadows(model.group);
     trafficModels.set(id,{group:model.group,r:{kind,seed}});
@@ -795,7 +871,7 @@ function inspectAt(event){
  for(const [id,entity] of trafficEntities)roots.set(entity.group,{type:'traffic',id});
  for(const [id,entity] of entities)if(entity.group.visible)roots.set(entity.group,{type:'object',id});
  for(const [id,entity] of featureEntities)roots.set(entity.group,{type:'feature',id});
- const trees=[...tiles.values()].flatMap(({g})=>g.userData.treeMeshes??[]);
+ const trees=vegetationView.meshes.filter(mesh=>mesh.visible);
  const surfaces=[...tiles.values()].flatMap(({g})=>[g.children[0],...g.children.filter(child=>child.userData.terrainBlock)]);
  const ray=new T.Raycaster();
  ray.setFromCamera(new T.Vector2(event.clientX/innerWidth*2-1,1-event.clientY/innerHeight*2),camera);
@@ -870,14 +946,17 @@ function streamFeatures(p,defer=false){
  for(const feature of nearby.values())if(!featureEntities.has(feature.id)){
   if(isTerrainPatch(feature.kind))continue;
   const first=feature.points[0];
-  const e=defer?modelQueue.request(feature,Math.hypot(first.x-p.x,first.z-p.z),()=>createFeature(feature,height)):createFeature(feature,height);
+  const e=defer&&defers(distanceToBounds(featureBounds(feature),p))
+   ?modelQueue.request(feature,buildPriority(first.x,first.z,p,yaw),()=>createFeature(feature,height)):createFeature(feature,height);
   if(!e)continue;
   e.group.userData.featureId=feature.id;
   featureEntities.set(feature.id,e);
   at(e.group,e.x,e.y,e.z);scene.add(e.group);
  }
+ const range=mode==='editor'?Infinity:lod.hedgeRange;
+ for(const e of featureEntities.values())e.updateDetail?.(p,range);
 }
-const largeBuildings=new Set(['garden-shed','greenhouse','house','office','warehouse','factory','retail','cafe','industrial-hall']);
+const largeBuildings=new Set(['garage','garden-shed','greenhouse','house','office','warehouse','factory','retail','cafe','industrial-hall']);
 function streamGlazedInterior(e,distance,dt,defer){
  const flying=mode==='fly'||driving?.entity.aircraft;
  // Glass roofs expose the crops from above. Use normal viewing distance
@@ -886,13 +965,13 @@ function streamGlazedInterior(e,distance,dt,defer){
  const state=buildingInteriorState(distance,e.w,e.d,e.interiorOpacity??0,dt,e.inside?.userData.interiorReady!==false,aboveRoof);
  if(!e.inside&&!state.load)return;
  if(!e.inside){
-  const inside=defer?modelQueue.request(e,distance,()=>({group:e.interior()}))?.group:e.interior();
+  const inside=defer&&defers(distance)?modelQueue.request(e,buildPriority(e.r.x,e.r.z,mode==='walk'?player:eye,yaw),()=>({group:e.interior()}))?.group:e.interior();
   if(!inside)return;
   e.inside=inside;enableObjectShadows(inside);e.group.add(inside);
   e.fadeInterior=createInteriorFade(e.inside);
  }
  e.interiorOpacity=e.inside.userData.interiorReady===false?0:state.visibility;
- e.fadeInterior(e.interiorOpacity);e.setInteriorVisible(e.interiorOpacity);
+ e.fadeInterior(e.interiorOpacity);e.setInteriorVisible?.(e.interiorOpacity);
  if(!state.retain){
   e.group.remove(e.inside);dispose(e.inside);e.inside=null;e.fadeInterior=null;
  }
@@ -929,7 +1008,9 @@ function stream(force=false,dt=0,defer=false){
  // addEntity would recreate an unloaded pallet for every box on top of it.
  for(const r of nearby.values())if(largeBuildings.has(r.kind)){
   const e=streamedEntity(r,p,defer);
-  if(e)streamGlazedInterior(e,Math.hypot(r.x-p.x,r.z-p.z),dt,defer);
+  if(!e)continue;
+  e.updateDoors?.(dt);
+  streamGlazedInterior(e,Math.hypot(r.x-p.x,r.z-p.z),dt,defer);
  }
  for(const r of nearby.values()){
   if(r===driving?.parked||largeBuildings.has(r.kind))continue;
@@ -941,12 +1022,13 @@ function stream(force=false,dt=0,defer=false){
   }
   const e=streamedEntity(r,p,defer);
   if(!e)continue;
+  e.updateDoors?.(dt);
   if(e.interior){
    const distance=Math.hypot(r.x-p.x,r.z-p.z);
    if(e.setInteriorVisible){streamGlazedInterior(e,distance,dt,defer);continue;}
-   const inside=distance<Math.max(17,Math.hypot(e.w,e.d)/2+4)&&(r.kind!=='iso-container'||r.doorsOpen);
+   const inside=distance<Math.max(17,Math.hypot(e.w,e.d)/2+4)&&(r.kind!=='iso-container'||r.doorsOpen||e.showContainerInterior());
    if(inside&&!e.inside){
-    e.inside=defer?modelQueue.request(e,distance,()=>({group:e.interior()}))?.group:e.interior();
+    e.inside=defer&&defers(distance)?modelQueue.request(e,buildPriority(r.x,r.z,p,yaw),()=>({group:e.interior()}))?.group:e.interior();
     if(e.inside){enableObjectShadows(e.inside);e.group.add(e.inside);}
    }else if(!inside&&e.inside){
     e.group.remove(e.inside);dispose(e.inside);e.inside=null;
@@ -983,7 +1065,7 @@ function groundAt(x,z,standingHeight=player.y,objects=entities.values()){
    }
   }
   if(!e.foundation)continue;
-  if(e.serviceSite){ground=siteGround(e,x,z,ground);continue;}
+  if(e.serviceSite||e.r.kind==='garage'){ground=siteGround(e,x,z,ground);continue;}
   if(!e.plan){if(onFoundation(x,z,e.r,e.w,e.d))ground=Math.max(ground,e.y);continue;}
   const dx=x-e.r.x,dz=z-e.r.z,c=Math.cos(e.r.yaw),s=Math.sin(e.r.yaw);
   const u=c*dx-s*dz,v=s*dx+c*dz;
@@ -995,9 +1077,9 @@ function groundAt(x,z,standingHeight=player.y,objects=entities.values()){
  }
  return ground;
 }
-function blocked(x,z,ignore=null,standingHeight=player.y){
- if(landscape&&!landscape.walkable(x,z))return true;
- for(const e of entities.values()){
+function blocked(x,z,ignore=null,standingHeight=player.y,objects=entities.values(),terrain=true){
+ if(terrain&&landscape&&!landscape.walkable(x,z))return true;
+ for(const e of objects){
   if(e===ignore)continue;
   const local=e.bounds?e.group.worldToLocal(new T.Vector3(x-origin.x,standingHeight-origin.y,z-origin.z)):null;
   if(local&&(local.y>=e.bounds.max.y-.01||local.y+1.65<=e.bounds.min.y))continue;
@@ -1119,7 +1201,7 @@ function canDriveTo(next,previous){
  }
  for(const e of entities.values()){
   if(e===entity)continue;
-  if(entity.r.kind==='forklift'&&e.plan?.industrial){
+  if(e.r.kind==='garage'||entity.r.kind==='forklift'&&e.plan?.industrial){
    if(Math.hypot(e.r.x-next.x,e.r.z-next.z)>Math.hypot(e.w,e.d)/2+Math.hypot(bounds.w,bounds.d)+1)continue;
    const level=Math.max(0,Math.min(e.plan.levels-1,Math.round((entity.y-e.y)/e.plan.rise)));
    if(vehicleBuildingBlocked(next,bounds,e,level))return false;
@@ -1364,20 +1446,56 @@ const doorName=r=>r.kind==='garden-shed'?'shed':'container';
 const doorsOpen=r=>r.kind==='garden-shed'?shedDoorsOpen(r):r.doorsOpen===true;
 function* interactiveDoors(){
  for(const e of entities.values())if(e.setDoorsOpen){
+  if(e.boat?aboard?.e!==e:aboard)continue;
+  if(Math.hypot(e.r.x-eye.x,e.r.z-eye.z)>Math.hypot(e.w,e.d)/2+4)continue;
+  if(e.doors||e.r.kind==='garage'){
+   const dx=player.x-e.r.x,dz=player.z-e.r.z,c=Math.cos(e.r.yaw),s=Math.sin(e.r.yaw);
+   for(const portal of e.doors??e.plan.connections){
+    if(!e.boat&&!canReachDoor(c*dx-s*dz,s*dx+c*dz,portal,e.plan,e.colliders))continue;
+    const base=portal.y??0;
+    if(Math.abs(player.y-e.y-base)>1.2)continue;
+    doorPosition.set(portal.x,base+1,portal.z);
+    yield {record:{record:e.r,portal},door:e.group.localToWorld(doorPosition)};
+   }
+   continue;
+  }
   const shed=e.r.kind==='garden-shed';
   doorPosition.set(0,shed?1:e.shelterHeight/2,e.d/2+(shed?shedDoorOffset:0));
-  yield {record:e.r,door:e.group.localToWorld(doorPosition)};
+  yield {record:{record:e.r},door:e.group.localToWorld(doorPosition)};
  }
 }
 function nearbyDoor(){
- if(mode!=='walk'||driving||aboard)return null;
- return nearestContainerDoor(interactiveDoors(),{x:eye.x-origin.x,y:eye.y-origin.y,z:eye.z-origin.z});
+ if(mode!=='walk'||driving)return null;
+ return nearestContainerDoor(interactiveDoors(),{x:eye.x-origin.x,y:eye.y-origin.y,z:eye.z-origin.z},3.2,yaw);
 }
 async function toggleDoors(target){
  if(!sharedMode&&!(await ensureEditableWorld()))return;
- const record=nearbyDoor();
- if(record?.id!==target.id)return;
- const e=entities.get(record.id),open=doorsOpen(record);
+ const current=nearbyDoor();
+ if(current?.record.id!==target.record.id||current.portal?.bit!==target.portal?.bit||current.portal?.index!==target.portal?.index)return;
+ const {record,portal}=current,e=entities.get(record.id);
+ if(portal){
+  const mask=record.garageDoors??0;
+  if(portal.open??(mask&portal.bit)){
+   const door={...vehiclePoint(record,portal.x,portal.z),yaw:record.yaw+(portal.axis==='z'?Math.PI/2:0),w:portal.width,d:.18};
+   const occupied=vehicleDistance(player,door,door)<.3||[...entities.values()].some(other=>
+    vehicleKinds.has(other.r.kind)&&Math.abs(other.y-e.y-(portal.y??0))<1.5&&rectanglesOverlap(door,{...other.colliders[0],...other.r}));
+   if(occupied){
+    $('container-status').textContent='Clear the doorway before closing it.';
+    $('container-status').hidden=false;return;
+   }
+  }
+  if(e.doors){
+   e.setDoorsOpen(portal.index,!portal.open);
+   record.openDoors=e.doors.filter(d=>d.open).map(d=>d.index);
+  }else{
+   record.garageDoors=mask^portal.bit;
+   e.setDoorsOpen(record.garageDoors);
+  }
+  $('container-status').hidden=true;
+  if(!sharedMode)persist();
+  return;
+ }
+ const open=doorsOpen(record);
  if(open){
   const local=e.group.worldToLocal(new T.Vector3(player.x-origin.x,player.y-origin.y,player.z-origin.z));
   const shed=record.kind==='garden-shed';
@@ -1399,16 +1517,17 @@ async function toggleDoors(target){
  if(!sharedMode)persist();
 }
 function updateDoorAction(){
- const record=$('loading').hidden?nearbyDoor():null,button=$('container-action');
- button.hidden=!record;
- if(record){
-  const label=(doorsOpen(record)?'Close ':'Open ')+doorName(record)+' [E]';
+ const target=$('loading').hidden?nearbyDoor():null,button=$('container-action');
+ button.hidden=!target;
+ if(target){
+  const {record,portal}=target,open=portal?.open??(portal?record.garageDoors&portal.bit:doorsOpen(record));
+  const label=(open?'Close ':'Open ')+(portal?.label??doorName(record))+' [E]';
   if(button.textContent!==label)button.textContent=label;
  }else $('container-status').hidden=true;
 }
 $('container-action').onclick=()=>{
- const record=nearbyDoor();
- if(record)toggleDoors(record);
+ const target=nearbyDoor();
+ if(target)toggleDoors(target);
  $('container-action').blur();
 };
 const lockedLook=createLockedLook(canvas);
@@ -1448,6 +1567,9 @@ addEventListener('keydown',e=>{
   if(door){e.preventDefault();toggleDoors(door);return;}
   toggleMode();
  }
+ if(mode!=='editor'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['Digit1','Digit3'].includes(e.code)){
+  e.preventDefault();playerView.setThirdPerson(e.code==='Digit3');return;
+ }
  if(e.code==='KeyF'&&!e.repeat&&$('loading').hidden){
   if(mode==='fly')toggleFlight();
   else if(!driving||driving.entity.boat)useVehicle();
@@ -1482,7 +1604,7 @@ function startPointDrag(ray,kind,id){
  else $('message').textContent='Cannot drag here: terrain is not available beneath the pointer.';
 }
 function pickEditableObject(ray){
- const trees=[...tiles.values()].flatMap(({g})=>g.userData.treeMeshes??[]);
+ const trees=vegetationView.meshes.filter(mesh=>mesh.visible);
  const ground=[...tiles.values()].map(({g})=>g.children[0]);
  const hit=ray.intersectObjects([...entities.values()].filter(e=>e.group.visible).map(e=>e.group).concat(trees,ground),true)[0];
  if(hit?.object.userData.defaultTrees)return {tree:hit.object.userData.defaultTrees[hit.instanceId],mesh:hit.object,index:hit.instanceId};
@@ -1921,69 +2043,7 @@ $('road-delete').onclick=()=>{
  transformDirty=true;flushTransform();
 };
 const showBuildingPreview=setupBuildingPreview($);
-for(const option of $('kind').options){
- if(option.value.startsWith('tree:'))$('tree-species').add(new Option(option.text,option.value.slice(5)));
-}
-const serviceGroup=document.createElement('optgroup');
-serviceGroup.label='Utilities and transport';
-for(const [kind,[label]] of Object.entries(serviceSites))serviceGroup.append(new Option(label,kind));
-$('kind').append(serviceGroup);
-const industrialGroup=$('kind').querySelector('optgroup[label="Commercial and industrial"]');
-industrialGroup.replaceChildren(...Object.entries(industrialItems).map(([kind,[label]])=>new Option(label,kind)),new Option('Pallet','pallet'));
-const interiorGroup=document.createElement('optgroup');
-interiorGroup.label='Interiors';
-interiorGroup.replaceChildren(...Object.entries(interiorItems).map(([kind,[label]])=>new Option(label,kind)));
-$('kind').append(interiorGroup);
-for(const [size,[length,h]] of Object.entries(containerSizes))$('container-size').add(new Option(`${size} (${length} m, ${h} m high)`,size));
-$('container-size').value='20ft';
-for(const colour of Object.keys(containerColours))$('container-colour').add(new Option(colour[0].toUpperCase()+colour.slice(1),colour));
-function containerFields(r){
- const editing=r?.kind==='iso-container';
- $('container-options').hidden=!editing&&$('kind').value!=='iso-container';
- if(editing){
-  $('container-size').value=r.containerSize??'20ft';
-  $('container-colour').value=r.containerColour??'';
-  $('container-doors-open').checked=r.doorsOpen===true;
- }
-}
-function applyContainerOptions(r){
- r.containerSize=$('container-size').value;
- if($('container-colour').value)r.containerColour=$('container-colour').value;
- else delete r.containerColour;
- r.doorsOpen=$('container-doors-open').checked;
-}
-$('kind').addEventListener('change',()=>containerFields(objectCells.get(selected)));
-function lightTruckFields(r){
- const editing=r?.kind==='light-truck';
- $('light-truck-options').hidden=!editing&&$('kind').value!=='light-truck';
- if(editing)$('light-truck-colour').value=r.lightTruckColour??defaultLightTruckColour;
- previewLightTruckBody();
-}
-function previewLightTruckBody(){
- const seed=$('seed').value;
- $('light-truck-body').textContent=seed!==''&&Number.isFinite(Number(seed))?lightTruckBody(Number(seed)):'choose a seed';
-}
-$('kind').addEventListener('change',()=>lightTruckFields(objectCells.get(selected)));
-$('seed').addEventListener('input',previewLightTruckBody);
-function skipFields(r){
- $('skip-options').hidden=r?.kind!=='skip';
- if($('skip-options').hidden)return;
- $('seed').value=r.seed;
- $('skip-colour-seed').value=r.skipColourSeed??0;
-}
-function readSkipFields(r){
- r.seed=$('seed').valueAsNumber;
- r.skipColourSeed=$('skip-colour-seed').valueAsNumber;
-}
-function stackFields(r){
- $('stack-options').hidden=!stackable(r?.kind)&&!stackable($('kind').value);
- const support=r?.supportId===undefined?null:objectCells.get(r.supportId);
- const floor=r?.floorLevel;
- $('stack-support').textContent=support?'Supported by '+support.kind+' / '+support.id+(floor===undefined?'':' · '+(floor?'Floor '+floor:'Ground floor')):'';
- $('stack-detach').textContent=floor===undefined?'Put on ground':'Detach to terrain';
- $('stack-detach').hidden=!support;
-}
-$('kind').addEventListener('change',()=>stackFields(objectCells.get(selected)));
+const {selectionFields,containerFields,applyContainerOptions,previewLightTruckBody,rugFields,skipFields,readSkipFields,plantFields,readPlantFields,personControls}=createObjectFields({$,selectedRecord:()=>objectCells.get(selected),recordById:id=>objectCells.get(id)});
 $('stack-detach').onclick=()=>{
  const e=entities.get(selected);
  if(!e)return;
@@ -1994,65 +2054,6 @@ $('stack-detach').onclick=()=>{
  else clearSupport(next);
  if(moveEntity(e,next))flushTransform();
 };
-const personInputs={height:'person-height',gender:'person-gender',pose:'person-pose',walkDistance:'person-distance',walkSpeed:'person-speed',seatHeight:'person-seat'};
-const personValueError='Invalid mannequin values: height 0.8-2.4 m, route 2-20 m, speed 0.2-1.8 m/s, seat 0.1 m to 35% of height.';
-let previousPersonHeight=personSettings().height;
-function personControls(){
- return Object.fromEntries(Object.entries(personInputs).map(([key,id])=>[key,['gender','pose'].includes(key)?$(id).value:Number($(id).value)]));
-}
-function personPoseFields(){
- const pose=$('person-pose').value;
- $('person-distance').disabled=pose!=='walk';$('person-speed').disabled=pose!=='walk';$('person-seat').disabled=pose!=='sit';
-}
-function personFields(r){
- $('person-options').hidden=r?.kind!=='person'&&$('kind').value!=='person';
- if($('person-options').hidden)return;
- const p=personSettings(r?.kind==='person'?r.person:undefined);
- for(const [key,id] of Object.entries(personInputs))$(id).value=p[key];
- previousPersonHeight=p.height;$('person-seat').max=p.height*.35;personPoseFields();
- $('person-status').textContent='';
-}
-$('kind').addEventListener('change',()=>personFields(records.find(r=>r.id===selected)));
-$('person-pose').onchange=personPoseFields;
-$('person-height').onchange=()=>{
- const height=Number($('person-height').value);
- if(Number.isFinite(height)&&height>0){
-  $('person-seat').value=Number($('person-seat').value)*height/previousPersonHeight;
-  previousPersonHeight=height;$('person-seat').max=height*.35;
- }
-};
-function previewSeedPaint(){
- if($('seed-paint').hidden)return;
- const {name,paint}=objectCells.get(selected)?.kind==='barrel'?barrelPaint(Number($('seed').value)):f40Paint(Number($('seed').value));
- $('seed-swatch').style.background='#'+paint.toString(16).padStart(6,'0');
- $('seed-colour').textContent=name;
-}
-$('seed').addEventListener('input',previewSeedPaint);
-function plantFields(r){
- $('plant-options').hidden=!isHouseplant(r?.kind);
- if($('plant-options').hidden)return;
- $('seed').value=r.seed;
- $('pot-seed').value=r.potSeed??0;
- $('pot-colour').value=r.potColour??defaultPotColour;
-}
-function readPlantFields(r){
- r.seed=$('seed').valueAsNumber;
- r.potSeed=$('pot-seed').valueAsNumber;
- r.potColour=$('pot-colour').value;
-}
-function selectionFields(r){
- skipFields(r);
- plantFields(r);
- for(const [field,key] of [['px','x'],['pz','z'],['yaw','yaw'],['seed','seed']])$(field).value=r?(key==='yaw'?r[key]*180/Math.PI:r[key]):'';
- $('object-name').value=r?.name??'';
- $('interior-copy').hidden=!r||r.kind!=='interior-custom'&&!isInteriorItem(r.kind);
- $('interior-elevation-row').hidden=$('interior-copy').hidden||r?.floorLevel===undefined;
- $('interior-elevation').value=r?.interiorElevation??0;
- $('interior-restore').hidden=!r?.removedInterior?.length;
- $('seed-paint').hidden=!['f40','barrel'].includes(r?.kind);
- previewSeedPaint();
- personFields(r);containerFields(r);lightTruckFields(r);stackFields(r);
-}
 function showObjectTile(r){
  $('object-tile').textContent=r?'Map tile '+chunkKey(r.x,r.z)+' ('+CHUNK+' m)':'';
 }
@@ -2081,16 +2082,16 @@ function selectDefaultTree({tree,mesh,index}){
 function updateDefaultTreeSelection(){
  if(selectedDefaultTree&&selectionBox)selectionBox.box.copy(selectedDefaultTree.bounds).translate(new T.Vector3(-origin.x,-origin.y,-origin.z));
 }
-function refreshDefaultTreeTiles({x,z}){
- for(const [key,{t,g}] of tiles)if(x>=t.x&&x<t.x+t.size&&z>=t.z&&z<t.z+t.size){dispose(g);tiles.delete(key);}
- stream(true);lastMinimap=0;
+// Hides a cleared or edited tree at once; its replacement object loads now.
+function refreshDefaultTrees(){
+ vegetationView.refresh();stream(true);lastMinimap=0;
 }
 function promoteDefaultTree(changes){
  const tree=selectedDefaultTree;
  let record;
  try{record=addDefaultTreeObject(records,removedTrees,tree,changes);}
  catch(error){$('message').textContent=error.message;return null;}
- objectCells.put(record);select(null);refreshDefaultTreeTiles(tree);select(record.id);transformDirty=true;
+ objectCells.put(record);select(null);refreshDefaultTrees();select(record.id);transformDirty=true;
  return entities.get(record.id);
 }
 // Cursor preview and click use the same ray, including water and stack snaps.
@@ -2114,7 +2115,8 @@ function placementRecord(position,id){
   const {kind,name,seed,interiorPieces,interiorElevation,interiorLight,yaw}=interiorCopy;
   const copy={id,kind,...(name?{name}:{}),...position,yaw:yaw+Number($('placement-angle').value)*Math.PI/180,seed,
    ...(interiorPieces?{interiorPieces}:{}),...(interiorLight?{interiorLight}:{}),
-   ...(interiorElevation!==undefined&&!isHouseplant(kind)?{interiorElevation}:{})};
+   ...(interiorElevation!==undefined&&position.interiorElevation===undefined&&!isHouseplant(kind)?{interiorElevation}:{})};
+  if(isRug(copy))copy.seed=Number($('seed').value);
   if(isHouseplant(kind))readPlantFields(copy);
   return copy;
  }
@@ -2132,6 +2134,13 @@ function placementRecord(position,id){
    else delete r.commercialPlan;
   }
  }
+ if(kind==='tree'&&placing&&!$('tree-options').hidden){
+  if($('seed').value!=='')r.seed=Number($('seed').value);
+  if($('tree-species').value)r.treeSpecies=$('tree-species').value;
+  else delete r.treeSpecies;
+ }
+ if(kind==='interior-rug'&&!$('rug-options').hidden)r.seed=Number($('seed').value);
+ if(kind==='garage'&&!$('house-options').hidden)r.seed=$('seed').valueAsNumber;
  if(kind==='garden-shed')r.doorsOpen=$('shed-doors-open').checked;
  if(kind==='iso-container')applyContainerOptions(r);
  if(kind==='light-truck'){
@@ -2204,8 +2213,8 @@ function updatePlacementPreview(){
 }
 $('place').onclick=()=>{if(placeObject(aim()))cancelPlacement();};
 function cancelPlacement(){
- if(placing&&!selected&&(!$('shed-options').hidden||!$('hall-options').hidden||!$('greenhouse-options').hidden))showBuildingPreview(null);
- if(placing&&!selected)plantFields(null);
+ if(placing&&!selected&&!$('house-options').hidden)showBuildingPreview(null);
+ if(placing&&!selected){plantFields(null);rugFields(null);$('tree-options').hidden=true;}
  placementPreview.clear();lastSnapAngle=null;
  $('placement-angle-row').hidden=true;$('placement-angle').value=0;
  canvas.style.cursor='';
@@ -2222,6 +2231,10 @@ function startPlacement(){
  $('placement-angle').value=0;$('placement-angle-row').hidden=isGroupPlacement();
  canvas.style.cursor='crosshair';
  select(null);placing=true;$('place-on-map').disabled=true;$('cancel-placement').hidden=false;
+ if(kind==='garage'){
+  $('seed').value=serial+1;
+  showBuildingPreview({kind});
+ }
  if(kind==='garden-shed'){
   $('seed').value=serial+1;
   showBuildingPreview({kind,shed:validShed(shed)?shed:defaultShed,doorsOpen:false});
@@ -2234,6 +2247,12 @@ function startPlacement(){
   $('seed').value=serial+1;
   showBuildingPreview({kind,commercialPlan:layout,hall:validHall(previous)?previous:undefined});
  }
+ if(kind==='tree'){
+  $('seed').value=serial+1;
+  $('tree-options').hidden=false;
+  $('tree-species').value=layout??'';
+ }
+ if(kind==='interior-rug')rugFields({kind,seed:serial+1});
  if(isHouseplant(kind))plantFields({kind,seed:serial+1,potSeed:serial});
  if(kind==='skip')skipFields({kind,seed:serial+1,skipColourSeed:0});
  if(kind==='light-truck'){$('seed').value=serial+1;previewLightTruckBody();}
@@ -2263,7 +2282,7 @@ function placeGroup({x,z}){
  const occupied=[];
  for(const {r,colliders,access,d} of entities.values()){
   const c=Math.cos(r.yaw),s=Math.sin(r.yaw);
-  if(access||r.kind==='iso-container'){
+  if(access?.steps||r.kind==='iso-container'){
    const depth=access?access.porchDepth+access.steps.length*access.depth+1:1.6;
    const front=d/2+depth/2;
    occupied.push({x:r.x+s*front,z:r.z+c*front,w:2.6,d:depth,yaw:r.yaw});
@@ -2300,7 +2319,7 @@ $('interior-copy').onclick=()=>{
  const r=objectCells.get(selected);
  if(!r||r.kind!=='interior-custom'&&!isInteriorItem(r.kind))return;
  $('kind').value=isInteriorItem(r.kind)?r.kind:'interior-chair';
- startPlacement();interiorCopy={...r};plantFields(r);
+ startPlacement();interiorCopy={...r};plantFields(r);rugFields(r);
  if(r.kind==='interior-custom')objectPicker.setPlacement(false);
  $('place-status').textContent=`Move to preview a copy of ${r.name||r.kind}. Use [ / ] or R to rotate. Click to place.`;
 };
@@ -2345,6 +2364,8 @@ $('apply').onclick=()=>{
   if($('tree-species').value)a.treeSpecies=$('tree-species').value;
   else delete a.treeSpecies;
  }
+ if(a.openDoors&&(r.seed!==a.seed||r.housePlan!==a.housePlan||r.commercialPlan!==a.commercialPlan||
+  JSON.stringify(r.hall)!==JSON.stringify(a.hall)))delete a.openDoors;
  if(r.kind==='person')a.person=personControls();
  if(r.kind==='iso-container')applyContainerOptions(a);
  if(isHouseplant(r.kind))readPlantFields(a);
@@ -2376,8 +2397,8 @@ $('apply').onclick=()=>{
 $('delete').onclick=()=>{
  if(selectedDefaultTree){
   if(removedTrees.size>=50000){$('message').textContent='The world has reached the 50,000 cleared default trees limit.';return;}
-  const {id,x,z}=selectedDefaultTree;removedTrees.add(id);select(null);
-  refreshDefaultTreeTiles({x,z});
+  const {id}=selectedDefaultTree;removedTrees.add(id);select(null);
+  refreshDefaultTrees();
   if(persist())$('message').textContent='Default tree cleared. It will stay removed when the world reloads.';
   return;
  }
@@ -2440,7 +2461,7 @@ function replaceWorld(a){
   openEditorViews();
   roadView.group.visible=editKind()==='roads';
  }
- for(let tile of tiles.values())dispose(tile.g);tiles.clear();stream(true);persist();
+ for(let tile of tiles.values())dispose(tile.g);tiles.clear();vegetationView.refresh();stream(true);persist();
 }
 $('import').onchange=async e=>{
  let file=e.target.files[0];if(!file)return;
@@ -2457,8 +2478,19 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 bindEnvironmentPreferences({weather:$('weather'),automaticTime:$('auto-time'),time:$('time'),status:$('environment-save-status')},
  environment,new URL('.',location.href).pathname);
 $('tile-lines').onchange=e=>{showTileLines=e.target.checked;for(let {g} of tiles.values())g.userData.setTileLines(showTileLines);};
-// Simple coloured humanoid proxy, visible while editing.
-const avatar=new T.Group();for(let [x,y,z,w,h,d,c] of [[0,1.2,0,.47,.65,.26,0x376575],[0,1.69,0,.28,.3,.27,0xd5ae87],[-.15,.45,0,.19,.85,.22,0x3a4247],[.15,.45,0,.19,.85,.22,0x3a4247],[-.34,1.19,0,.17,.58,.19,0x376575],[.34,1.19,0,.17,.58,.19,0x376575]]){let m=new T.Mesh(sharedBox,material(c));m.position.set(x,y,z);m.scale.set(w,h,d);avatar.add(m);}enableObjectShadows(avatar);scene.add(avatar);
+// Objects near a point can support or obstruct; a boat underfoot never obstructs the camera.
+function updatePlayerBody(dt){
+ const near=(x,z)=>walkerObstacles.near(x,z);
+ const ground=aboard?()=>player.y:(x,z)=>groundAt(x,z,player.y,near(x,z));
+ const airborne=!aboard&&Math.abs(vy)>1;
+ playerView.update(dt,player,yaw,ground,airborne,at);
+}
+function chaseCamera(dt){
+ const near=(x,z)=>walkerObstacles.near(x,z);
+ return playerView.chase(dt,eye,yaw,pitch,
+  (x,y,z)=>blocked(x,z,aboard?.e,y-1.2,near(x,z),false),
+  (x,z)=>aboard?player.y:groundAt(x,z,player.y,near(x,z)));
+}
 stage('Generating '+landscape.name+'…',2);await new Promise(requestAnimationFrame);
 // The initial chunks and eye already use the saved view. Streaming at the
 // walking anchor first would unload those chunks when restoring flight.
@@ -2477,6 +2509,8 @@ if(mode==='walk'&&!aboard&&previousPosition&&blocked(player.x,player.z)){
  $('view-status').textContent='Saved walking position is obstructed; restored the view in flight mode.';
 }
 streamFeatures(eye);
+streamProxies(eye);
+vegetationStream.update(eye);
 at(camera,eye.x,eye.y,eye.z);
 camera.rotation.set(pitch,yaw,0,'YXZ');
 function updateSky(elapsed,weather){
@@ -2511,7 +2545,7 @@ for(const material of surfaces){
   mesh.geometry.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(12).fill(1),3));
  }
  // A render hook routes this sample through the ordinary draw path used
- // by newly streamed tiles while their meshlets are still being prepared.
+ // by newly streamed tiles.
  mesh.onBeforeRender=()=>{};
  mesh.userData.owned=[mesh.geometry];
  warmup.add(mesh);
@@ -2527,6 +2561,23 @@ if(!sharedMode&&!objectChunkStream)resumeLocalStreaming();
 let last=performance.now(),frames=0,lastStats=last,lastPositionSave=last,longestFrame=0;
 const minimap=$('minimap'),minimapContext=minimap.getContext('2d');
 const windIndicator=$('wind-indicator'),windArrow=$('wind-arrow'),windSpeed=$('wind-speed');
+let benchmark=null;
+$('benchmark').hidden=!showTimings||starterTown;
+$('benchmark').onclick=()=>{
+ if(mode!=='walk'&&mode!=='fly')return;
+ if(driving&&!exitVehicle())return;
+ if(mode==='walk')toggleFlight();
+ $('benchmark').blur();
+ benchmark=createFlightBenchmark();
+};
+function flyBenchmark(now){
+ const pending=modelQueue.pending+tileStream.pending+vegetationStream.pending;
+ Object.assign(eye,benchmark.step(now,pending));
+ yaw=benchmark.yaw;pitch=0;
+ const {report}=benchmark;
+ $('message').textContent=report?'Benchmark: '+JSON.stringify(report):'Benchmark: '+benchmark.phase+'…';
+ if(report){window.simmetroBenchmark=report;console.log('Flight benchmark',report);benchmark=null;}
+}
 function timings(){
  if(!showTimings)return '';
  const average=key=>(costs[key]/frames).toFixed(1);
@@ -2544,7 +2595,7 @@ function tick(now){
  const mouseView=lockedLook.frame(yaw,pitch);
  if(mouseView)({yaw,pitch}=mouseView);
  yaw+=(Number(pressed('TurnLeft'))-Number(pressed('TurnRight')))*1.8*dt;
- let f=Number(pressed('KeyW'))-Number(pressed('KeyS')),s=Number(pressed('KeyD'))-Number(pressed('KeyA')),l=Math.hypot(f,s)||1,spd=(mode==='walk'?(keys.has('ShiftLeft')?8:4.3):(keys.has('ShiftLeft')?65:18))*dt;
+ let f=Number(pressed('KeyW'))-Number(pressed('KeyS')),s=Number(pressed('KeyD'))-Number(pressed('KeyA')),l=Math.hypot(f,s)||1,spd=(mode==='walk'?(keys.has('ShiftLeft')?4.8:1.6):(keys.has('ShiftLeft')?65:18))*dt;
  let dx=(s*Math.cos(yaw)-f*Math.sin(yaw))*spd/l,dz=(-s*Math.sin(yaw)-f*Math.cos(yaw))*spd/l;
  if(driving?.entity.aircraft){flyAircraft(dt,-f,s);updateDrivingHud();}
  else if(driving){
@@ -2571,7 +2622,7 @@ function tick(now){
   e.driver.setSteering?.(state.steering,state.speed);updateDriverView();
  }else if(mode==='walk'&&aboard){
   const {e,p}=aboard,angle=yaw-e.r.yaw-Math.PI,step=1.8*dt/l;
-  const next=walkDeck(p,(s*Math.cos(angle)-f*Math.sin(angle))*step,(f*Math.cos(angle)+s*Math.sin(angle))*step,e.boat);
+  const next=walkDeck(p,(s*Math.cos(angle)-f*Math.sin(angle))*step,(f*Math.cos(angle)+s*Math.sin(angle))*step,e.boat,e.doors?.[0]);
   if(atHelm(next,e.boat)!==atHelm(p,e.boat)||atStern(next,e.boat)!==atStern(p,e.boat)){
    driveNotice='';aboard.p=next;updateDrivingHud();
   }
@@ -2615,19 +2666,24 @@ function tick(now){
    }
   }
  }
+ if(benchmark&&mode==='fly')flyBenchmark(now);
  rebase();
  if(showTimings)costs.motion+=performance.now()-start;
- const deferModels=mode==='fly'||!!driving?.entity.aircraft;
+ const deferModels=mode!=='editor';
  modelQueue.begin();
  stream(false,dt,deferModels);
  const featuresStart=showTimings?performance.now():0;
  streamFeatures(mode==='walk'?player:eye,deferModels);
+ streamProxies(mode==='walk'?player:eye);
+ vegetationStream.update(mode==='walk'?player:eye);
  const motionStart=showTimings?performance.now():0;
  if(showTimings)costs.objects+=motionStart-featuresStart;
  updateBoatBobbing(now/1000);updatePersons(dt);updateTraffic(dt,mode==='walk'?player:eye,deferModels);
  modelQueue.finish();
+ if(mode==='walk'||mode==='editor')updatePlayerBody(dt);
+ const chasing=mode==='walk'&&playerView.thirdPerson,view=chasing?chaseCamera(dt):eye;
  if(showTimings)costs.motion+=performance.now()-motionStart;
- at(camera,eye.x,eye.y,eye.z);
+ at(camera,view.x,view.y,view.z);
  if(driving&&!driving.entity.aircraft)camera.quaternion.copy(driving.entity.group.quaternion).multiply(driverLook.setFromEuler(driverEuler.set(pitch,wrappedAngle(yaw-driving.entity.r.yaw),0)));
  else camera.rotation.set(pitch,yaw,mode==='editor'?editorRoll:0,'YXZ');
  camera.updateMatrixWorld();
@@ -2635,9 +2691,9 @@ function tick(now){
  updateInspector(now);
  if(mode==='editor'&&editKind()==='terrain'){camera.updateMatrixWorld();terrainEditor.update(dt);}
  if(placing)updatePlacementPreview();
- // Hide the walking proxy while the camera is inside or beside its head.
- avatar.visible=mode==='editor'&&Math.hypot(eye.x-player.x,eye.y-player.y-1.65,eye.z-player.z)>.55;
- at(avatar,player.x,player.y,player.z);avatar.rotation.y=yaw;
+ // Hide the body while the camera is inside or beside its head.
+ playerView.group.visible=chasing?playerView.visibleToChase:
+  mode==='editor'&&Math.hypot(eye.x-player.x,eye.y-player.y-1.65,eye.z-player.z)>.55;
  if(selectionBox&&entities.has(selected)){
   selectionBox.visible=entities.get(selected).group.visible;
   if(selectionBox.visible)selectionBox.update();
@@ -2657,7 +2713,7 @@ function tick(now){
   return bounds&&x>=bounds.x1&&x<=bounds.x2&&z>=bounds.z1&&z<=bounds.z2;
  });
  const weather=environment.update(dt,eye,origin,mode==='walk'&&!!occupied);
- for(const {g} of tiles.values())g.userData.updateTreeWind?.(weather,now/1000,eye);
+ vegetationView.update(eye,origin,weather,now/1000,now);
  for(const e of entities.values()){
   if(e.r.kind!=='tree'&&!e.spin)continue;
   const point={x:e.r.x,y:e.y,z:e.r.z};
@@ -2671,11 +2727,13 @@ function tick(now){
  const renderStart=showTimings?performance.now():0;
  worldView.render();
  if(showTimings)costs.render+=performance.now()-renderStart;
+ // After submitting the frame, so queued work does not delay it.
+ scheduler.run(elapsed*1000);
  minimap.hidden=!$('loading').hidden;
  windIndicator.hidden=minimap.hidden;
  if(!minimap.hidden&&now-lastMinimap>=250){
-  let trees=[];for(let {g} of tiles.values())if(g.userData.minimapTrees)trees.push(...g.userData.minimapTrees);
   const centre=mode==='walk'?player:eye;
+  const trees=vegetationView.treesNear(centre,minimapRange);
   drawMinimap(minimapContext,{player:centre,yaw,roads:roadData.roads,buildings:buildingAreas.query(centre,minimapRange).values(),features:featureCells.query(centre,minimapRange).values(),records:objectCells.query(centre,minimapRange+5).values(),trees,vehicles:traffic.vehicles,landscape,airfield,quays,range:minimapRange});
   updateWindIndicator(windIndicator,windArrow,windSpeed,weather);
   lastMinimap=now;
@@ -2684,7 +2742,9 @@ function tick(now){
   flushDriving();savePlayerPosition();updateDrivingHud();
   lastPositionSave=now;
  }
- lod.update(now,!document.hidden&&$('loading').hidden&&!tileStream.pending);
+ if(lod.update(now,!document.hidden&&$('loading').hidden,!!tileStream.pending)){
+  worldView.setResolution(lod.resolutionScale);
+ }
  frames++;if(now-lastStats>500){updateMap?.(eye,yaw);$('stats').textContent=`${Math.round(frames*1000/(now-lastStats))} FPS  ·  ${tiles.size} tiles  ·  Terrain ${lod.detail.toFixed(2)}\nX ${eye.x.toFixed(2)}  Y ${eye.y.toFixed(2)}  Z ${eye.z.toFixed(2)}\n${records.length} objects loaded  ·  ${worldView.stats()}`+timings();let hours=Math.floor(weather.time),minutes=Math.floor((weather.time-hours)*60);$('environment-status').textContent=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')} · ${weather.weather} · wind ${Math.round(weather.windDegrees)}° / ${Math.hypot(weather.windX,weather.windZ).toFixed(1)} m/s`;$('time').value=weather.time;frames=0;lastStats=now;}requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);

@@ -32,10 +32,13 @@ export function createInteriorLighting(scene){
    const candidates={lamps:[],windows:[]};
    offset.set(origin.x,origin.y,origin.z);
    for(const entity of entities){
-    if(entity.r.interiorLight){
+    const fixture=entity.r.kind==='interior-ceiling-light';
+    if(entity.r.interiorLight||fixture){
      let sources=cache.get(entity);
      if(!sources){
-      const {ceiling,warm,offsetY}=entity.r.interiorLight;
+      const {ceiling,warm,offsetY}=entity.r.interiorLight??{
+       ceiling:Math.max(1,(entity.r.interiorElevation??2.65)+.08),warm:true,offsetY:-.08
+      };
       sources={fixture:lampSource({x:0,y:offsetY,z:0,ceiling},warm)};
       cache.set(entity,sources);
      }

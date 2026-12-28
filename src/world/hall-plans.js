@@ -53,7 +53,7 @@ export function buildHallPlan(seed,id,hall=defaultHall){
      width:Math.min(2.8,d/bays*.62),height:steel?1.05:1.55,y:steel?rise-1.25:2.16});
    }
   }
-  // Keep the front door and closed delivery shutter clear of glazing.
+  // Keep the front door and delivery shutter clear of glazing.
   const cols=Math.max(2,Math.round(w/4));
   for(const side of ['front','back'])for(let i=0;i<cols;i++){
    if(side==='back'&&rear>-Z)continue;

@@ -251,7 +251,7 @@ function cockpit(group){
 }
 const steeringRing=new T.TorusGeometry(.168,.016,6,24);
 
-// The vehicle palette is finite. Share the meshlet source geometry, keeping
+// The vehicle palette is finite. Share the source geometry, keeping
 // lamps, steering, glass visibility and cockpit ownership per vehicle.
 const shells=new Map();
 let sharedWheel;

@@ -25,8 +25,29 @@ test('distant characters continue their route without calculating a visual pose'
   assert.equal(position.joints,undefined);
  }
  assert.deepEqual(far,near);
- assert.ok(farSamples<nearSamples/2);
+ assert.equal(farSamples,nearSamples);
  assert.deepEqual(stepPerson(far,record,0,flat),stepPerson(near,record,0,flat));
+});
+
+test('ground is sampled per step, not per animation frame',()=>{
+ const samples=rate=>{
+  const state=createPersonState(record);let count=0;
+  for(let i=0;i<rate*8;i++)stepPerson(state,record,1/rate,()=>{count++;return flat();});
+  return count;
+ };
+ const slow=samples(30);
+ assert.ok(samples(240)<=slow*1.05);
+ assert.ok(slow<8*80,`${slow} samples in eight seconds`);
+});
+
+test('a blocked walker waits before looking again',()=>{
+ const state=createPersonState(record),shut={height:3,walkable:false};
+ let count=0;
+ for(let i=0;i<60;i++)stepPerson(state,record,1/60,()=>{count++;return shut;});
+ assert.ok(count<150,`${count} samples while blocked`);
+ assert.match(stepPerson(state,record,0,flat).status,/support|blocked/);
+ for(let i=0;i<150;i++)stepPerson(state,record,1/60,flat);
+ assert.equal(stepPerson(state,record,0,flat).status,'');
 });
 
 test('walking plants feet without sliding and keeps leg lengths through route turns',()=>{
@@ -153,11 +174,13 @@ test('IK bends towards its pole, preserves lengths and explicitly reports unreac
 test('mannequin parameters validate consistently on the client and host',t=>{
  const examples=[record,{...record,person:{}},{...record,person:{height:.8,gender:'female',pose:'sit'}},
   { ...record,person:{height:2.4,gender:'male',walkDistance:20,walkSpeed:1.8,seatHeight:.8}},
+  {...record,person:{skinColour:'#8D5a3b',headSeed:0,bodySeed:1,legsSeed:999999,shoesSeed:4294967295,footpath:'user-road-1'}},
   ...[null,[],{height:null},{height:.79},{height:2.41},{gender:'unknown'},{pose:'unknown'},
-   {walkSpeed:0},{walkDistance:21},{seatHeight:1}].map(person=>({...record,person})),
+   {walkSpeed:0},{walkDistance:21},{seatHeight:1},{skinColour:'tan'},{skinColour:'#fff'},{skinColour:7},
+   {headSeed:-1},{bodySeed:1.5},{legsSeed:'3'},{shoesSeed:4294967296},{headSeed:null},{footpath:''},{footpath:'a b'},{footpath:7}].map(person=>({...record,person})),
   {...record,kind:'tree',person:{height:1.75}}];
  const worlds=examples.map(r=>({version:3,records:[r],points:{},ways:[]}));
- const expected=[true,true,true,true,...Array(examples.length-4).fill(false)];
+ const expected=[true,true,true,true,true,...Array(examples.length-5).fill(false)];
  assert.deepEqual(worlds.map(validWorld),expected);
  const result=spawnSync('php',['-r',"require 'editor/validate.php'; echo json_encode(array_map('valid_world',json_decode(stream_get_contents(STDIN))));"],{input:JSON.stringify(worlds),encoding:'utf8'});
  if(result.error?.code==='ENOENT'){t.skip('PHP CLI unavailable');return;}

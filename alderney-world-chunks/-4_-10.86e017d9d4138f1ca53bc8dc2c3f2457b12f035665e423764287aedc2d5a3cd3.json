@@ -1,0 +1,1250 @@
+{
+  "records": [
+    {
+      "id": "osm-building-672252696",
+      "kind": "house",
+      "x": -243.031,
+      "z": -584.924,
+      "yaw": 2.742,
+      "seed": 672252696,
+      "housePlan": "terrace",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "osm-building-672252699",
+      "kind": "house",
+      "x": -225.452,
+      "z": -584.62,
+      "yaw": 1.373,
+      "seed": 672252699,
+      "housePlan": "garden",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "osm-building-672252701",
+      "kind": "house",
+      "x": -208.449,
+      "z": -580.15,
+      "yaw": 1.379,
+      "seed": 672252701,
+      "housePlan": "terrace",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "osm-building-672252706",
+      "kind": "house",
+      "x": -209.555,
+      "z": -610.521,
+      "yaw": 0,
+      "seed": 672252706,
+      "housePlan": "detached",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "edited-tree:-26:-76",
+      "kind": "tree",
+      "x": -201.532,
+      "z": -601.719,
+      "yaw": 2.24,
+      "seed": 361893236,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "edited-tree:-31:-74",
+      "kind": "tree",
+      "x": -236.75,
+      "z": -604.448,
+      "yaw": 3.844,
+      "seed": 1755825089,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "edited-tree:-31:-75",
+      "kind": "tree",
+      "x": -248.695,
+      "z": -610.8,
+      "yaw": 2.351,
+      "seed": 2812738665,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1797461898141-4",
+      "kind": "car",
+      "x": -215.312,
+      "z": -597.402,
+      "yaw": 0,
+      "seed": 5,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1797461920347-9",
+      "kind": "car",
+      "x": -208.56,
+      "z": -580.168,
+      "yaw": 0,
+      "seed": 10,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-55",
+      "kind": "saloon",
+      "x": -204.3,
+      "z": -598.83,
+      "yaw": 6.283,
+      "seed": 73129,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-72",
+      "kind": "lamppost",
+      "x": -218.1,
+      "z": -610.5,
+      "yaw": 0,
+      "seed": 15407,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-73",
+      "kind": "greenhouse",
+      "x": -210.7,
+      "z": -622.6,
+      "yaw": 0.052,
+      "seed": 53650,
+      "commercialPlan": "glass",
+      "greenhouse": {
+        "width": 3.5,
+        "length": 5.1,
+        "height": 2.65
+      },
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-79",
+      "kind": "bench",
+      "x": -195.4,
+      "z": -612,
+      "yaw": 1.571,
+      "seed": 80502,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-80",
+      "kind": "bench",
+      "x": -202.4,
+      "z": -620,
+      "yaw": -1.571,
+      "seed": 52787,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-84",
+      "kind": "shrub",
+      "x": -193,
+      "z": -616,
+      "yaw": 0,
+      "seed": 65732,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-85",
+      "kind": "shrub",
+      "x": -194.4,
+      "z": -616.1,
+      "yaw": 0,
+      "seed": 20416,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-86",
+      "kind": "shrub",
+      "x": -216,
+      "z": -604.4,
+      "yaw": 0,
+      "seed": 27588,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-87",
+      "kind": "shrub",
+      "x": -216,
+      "z": -606.1,
+      "yaw": 0,
+      "seed": 71023,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-88",
+      "kind": "shrub",
+      "x": -215.9,
+      "z": -608.1,
+      "yaw": 0,
+      "seed": 33192,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-91",
+      "kind": "tree",
+      "x": -205,
+      "z": -625.1,
+      "yaw": 0,
+      "seed": 66797,
+      "treeSpecies": "conifer",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-92",
+      "kind": "bench",
+      "x": -197,
+      "z": -633,
+      "yaw": 0.209,
+      "seed": 43110,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-95",
+      "kind": "litter-bin",
+      "x": -195.3,
+      "z": -632.7,
+      "yaw": 0,
+      "seed": 18223,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-99",
+      "kind": "tree",
+      "x": -215,
+      "z": -630,
+      "yaw": 0,
+      "seed": 33538,
+      "treeSpecies": "oak",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-100",
+      "kind": "tree",
+      "x": -199,
+      "z": -635.8,
+      "yaw": 0,
+      "seed": 95004,
+      "treeSpecies": "birch",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-105",
+      "kind": "shrub",
+      "x": -207,
+      "z": -629.4,
+      "yaw": 0,
+      "seed": 71324,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-106",
+      "kind": "shrub",
+      "x": -208.7,
+      "z": -629.9,
+      "yaw": 0,
+      "seed": 80196,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-107",
+      "kind": "shrub",
+      "x": -210.5,
+      "z": -630.1,
+      "yaw": 0,
+      "seed": 91708,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-108",
+      "kind": "lamppost",
+      "x": -213,
+      "z": -635.6,
+      "yaw": 0,
+      "seed": 59282,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-163",
+      "kind": "gazebo",
+      "x": -249.6,
+      "z": -579.9,
+      "yaw": -0.157,
+      "seed": 1,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-164",
+      "kind": "picnic-table",
+      "x": -249.6,
+      "z": -579.9,
+      "yaw": -0.157,
+      "seed": 40845,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-165",
+      "kind": "interior-plant-table",
+      "x": -249.057,
+      "z": -579.814,
+      "yaw": -0.157,
+      "seed": 37565,
+      "supportId": "beaumont-gardens-164",
+      "potColour": "#47746e",
+      "potSeed": 8,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-171",
+      "kind": "tree",
+      "x": -251,
+      "z": -587,
+      "yaw": 0,
+      "seed": 4912,
+      "treeSpecies": "oak",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-172",
+      "kind": "lamppost",
+      "x": -230,
+      "z": -590.4,
+      "yaw": 0,
+      "seed": 65454,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-173",
+      "kind": "lamppost",
+      "x": -202.2,
+      "z": -584.3,
+      "yaw": 0,
+      "seed": 75323,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-264",
+      "kind": "shrub",
+      "x": -193.519,
+      "z": -610.989,
+      "yaw": 6.531,
+      "seed": 30372,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-268",
+      "kind": "planter",
+      "x": -195.155,
+      "z": -580.421,
+      "yaw": 4.538,
+      "seed": 71187,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-272",
+      "kind": "wheelie-bin",
+      "x": -204.915,
+      "z": -607.461,
+      "yaw": 1.571,
+      "seed": 8754,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-273",
+      "kind": "planter",
+      "x": -206.635,
+      "z": -605.301,
+      "yaw": 0,
+      "seed": 71179,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-274",
+      "kind": "shrub",
+      "x": -215.155,
+      "z": -602.471,
+      "yaw": 1.573,
+      "seed": 16912,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-275",
+      "kind": "shrub",
+      "x": -203.955,
+      "z": -616.821,
+      "yaw": 1.222,
+      "seed": 10304,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-280",
+      "kind": "planter",
+      "x": -203.335,
+      "z": -581.726,
+      "yaw": 1.379,
+      "seed": 48169,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-287",
+      "kind": "wheelie-bin",
+      "x": -221.673,
+      "z": -588.595,
+      "yaw": 2.944,
+      "seed": 17315,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-288",
+      "kind": "planter",
+      "x": -219.956,
+      "z": -586.497,
+      "yaw": 1.373,
+      "seed": 14893,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-289",
+      "kind": "shrub",
+      "x": -232.534,
+      "z": -580.328,
+      "yaw": 2.423,
+      "seed": 45390,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-300",
+      "kind": "planter",
+      "x": -238.874,
+      "z": -588.292,
+      "yaw": 2.742,
+      "seed": 88580,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-301",
+      "kind": "planter",
+      "x": -243.518,
+      "z": -590.252,
+      "yaw": 2.742,
+      "seed": 15795,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-302",
+      "kind": "shrub",
+      "x": -245.567,
+      "z": -592.289,
+      "yaw": 5.27,
+      "seed": 89912,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-350",
+      "kind": "interior-plant-table",
+      "x": -192.974,
+      "z": -579.914,
+      "yaw": 5.707,
+      "seed": 80759,
+      "supportId": "osm-building-672252703",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 11,
+      "potColour": "#40546f",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-352",
+      "kind": "interior-plant-table",
+      "x": -212.155,
+      "z": -607.787,
+      "yaw": 0.436,
+      "seed": 91916,
+      "supportId": "osm-building-672252706",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 1,
+      "potColour": "#486e69",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-353",
+      "kind": "interior-plant-sill",
+      "x": -212.155,
+      "z": -606.216,
+      "yaw": 0.367,
+      "seed": 52122,
+      "supportId": "osm-building-672252706",
+      "floorLevel": 0,
+      "interiorElevation": 0.8135,
+      "potSeed": 2,
+      "potColour": "#ece2ce",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-356",
+      "kind": "interior-plant-sill",
+      "x": -207.752,
+      "z": -581.839,
+      "yaw": 2.025,
+      "seed": 55421,
+      "supportId": "osm-building-672252701",
+      "floorLevel": 0,
+      "interiorElevation": 0.456,
+      "potSeed": 11,
+      "potColour": "#b56041",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-357",
+      "kind": "interior-plant-sill",
+      "x": -212.641,
+      "z": -578.519,
+      "yaw": 2.251,
+      "seed": 49292,
+      "supportId": "osm-building-672252701",
+      "floorLevel": 0,
+      "interiorElevation": 0.8135,
+      "potSeed": 10,
+      "potColour": "#956743",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-359",
+      "kind": "interior-plant-sill",
+      "x": -225.527,
+      "z": -582.402,
+      "yaw": 2.321,
+      "seed": 28615,
+      "supportId": "osm-building-672252699",
+      "floorLevel": 0,
+      "interiorElevation": 0.456,
+      "potSeed": 9,
+      "potColour": "#486e69",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-360",
+      "kind": "interior-plant-table",
+      "x": -222.359,
+      "z": -586.652,
+      "yaw": 2.548,
+      "seed": 17815,
+      "supportId": "osm-building-672252699",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 9,
+      "potColour": "#486e69",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-361",
+      "kind": "interior-plant-sill",
+      "x": -222.596,
+      "z": -587.928,
+      "yaw": 1.937,
+      "seed": 12187,
+      "supportId": "osm-building-672252699",
+      "floorLevel": 0,
+      "interiorElevation": 0.8135,
+      "potSeed": 1,
+      "potColour": "#40546f",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-367",
+      "kind": "interior-plant-table",
+      "x": -239.854,
+      "z": -586.279,
+      "yaw": 3.491,
+      "seed": 79940,
+      "supportId": "osm-building-672252696",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 4,
+      "potColour": "#b56041",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-368",
+      "kind": "interior-plant-table",
+      "x": -245.997,
+      "z": -583.683,
+      "yaw": 3.77,
+      "seed": 5327,
+      "supportId": "osm-building-672252696",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 0,
+      "potColour": "#ece2ce",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-west-685-93",
+      "kind": "garden-shed",
+      "x": -253.584,
+      "z": -631.605,
+      "yaw": -2.036,
+      "seed": 30768,
+      "commercialPlan": "offset-apex",
+      "shed": {
+        "width": 3.2,
+        "length": 2.25,
+        "material": "grey-metal"
+      },
+      "doorsOpen": false,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-west-685-102",
+      "kind": "shrub",
+      "x": -254.418,
+      "z": -626.485,
+      "yaw": -0.465,
+      "seed": 78054,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-west-685-103",
+      "kind": "shrub",
+      "x": -255.569,
+      "z": -635.342,
+      "yaw": -0.465,
+      "seed": 94754,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1798490376522-6",
+      "kind": "tree",
+      "treeSpecies": "scots-pine",
+      "x": -250.189,
+      "z": -637.636,
+      "yaw": 6.021,
+      "seed": 9,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1798490394402-12",
+      "kind": "tree",
+      "treeSpecies": "oak",
+      "x": -245.703,
+      "z": -634.992,
+      "yaw": 0,
+      "seed": 13,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1798490405730-16",
+      "kind": "tree",
+      "x": -246.847,
+      "z": -620.466,
+      "yaw": 0,
+      "seed": 17,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1798490407166-17",
+      "kind": "tree",
+      "x": -242.788,
+      "z": -619.818,
+      "yaw": 0,
+      "seed": 18,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1798490408586-18",
+      "kind": "tree",
+      "x": -246.95,
+      "z": -624.98,
+      "yaw": 0,
+      "seed": 19,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1798490410002-19",
+      "kind": "tree",
+      "x": -241.307,
+      "z": -626.089,
+      "yaw": 0,
+      "seed": 20,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1798490411341-20",
+      "kind": "tree",
+      "x": -243.864,
+      "z": -630.749,
+      "yaw": 0,
+      "seed": 21,
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "user-1798490413139-21",
+      "kind": "tree",
+      "x": -237.163,
+      "z": -632.077,
+      "yaw": 0,
+      "seed": 22,
+      "tileKey": "-4,-10"
+    }
+  ],
+  "features": [
+    {
+      "id": "beaumont-gardens-f11",
+      "kind": "patch-concrete",
+      "points": [
+        {
+          "x": -210.275,
+          "z": -602.941
+        },
+        {
+          "x": -208.835,
+          "z": -602.941
+        },
+        {
+          "x": -208.835,
+          "z": -592.221
+        },
+        {
+          "x": -210.275,
+          "z": -592.221
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f12",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -239.615,
+          "z": -591.167
+        },
+        {
+          "x": -240.942,
+          "z": -591.726
+        },
+        {
+          "x": -239.386,
+          "z": -595.412
+        },
+        {
+          "x": -238.06,
+          "z": -594.852
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f65",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -193.075,
+          "z": -589.19
+        },
+        {
+          "x": -196.725,
+          "z": -589.67
+        },
+        {
+          "x": -196.725,
+          "z": -598.45
+        },
+        {
+          "x": -193.075,
+          "z": -598.45
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f66",
+      "kind": "patch-parking",
+      "points": [
+        {
+          "x": -193.61,
+          "z": -593.03
+        },
+        {
+          "x": -196.19,
+          "z": -593.03
+        },
+        {
+          "x": -196.19,
+          "z": -598.13
+        },
+        {
+          "x": -193.61,
+          "z": -598.13
+        }
+      ],
+      "buildingId": "osm-building-1114880036",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f67",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -202.475,
+          "z": -590.52
+        },
+        {
+          "x": -206.125,
+          "z": -591.12
+        },
+        {
+          "x": -206.125,
+          "z": -601.7
+        },
+        {
+          "x": -202.475,
+          "z": -601.7
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f68",
+      "kind": "patch-parking",
+      "points": [
+        {
+          "x": -203.01,
+          "z": -596.28
+        },
+        {
+          "x": -205.59,
+          "z": -596.28
+        },
+        {
+          "x": -205.59,
+          "z": -601.38
+        },
+        {
+          "x": -203.01,
+          "z": -601.38
+        }
+      ],
+      "buildingId": "osm-building-672252706",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f77",
+      "kind": "short-hedge",
+      "points": [
+        {
+          "x": -200,
+          "z": -604.5
+        },
+        {
+          "x": -200,
+          "z": -626.4
+        },
+        {
+          "x": -216.8,
+          "z": -627.2
+        },
+        {
+          "x": -217.4,
+          "z": -602
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f80",
+      "kind": "flower-bed",
+      "points": [
+        {
+          "x": -215.4,
+          "z": -624
+        },
+        {
+          "x": -214,
+          "z": -624
+        },
+        {
+          "x": -214,
+          "z": -616
+        },
+        {
+          "x": -215.4,
+          "z": -616
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f81",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -218.688,
+          "z": -634.119
+        },
+        {
+          "x": -218.391,
+          "z": -635.894
+        },
+        {
+          "x": -202.812,
+          "z": -633.281
+        },
+        {
+          "x": -203.109,
+          "z": -631.506
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f82",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -203.232,
+          "z": -631.529
+        },
+        {
+          "x": -202.846,
+          "z": -633.288
+        },
+        {
+          "x": -181.768,
+          "z": -628.671
+        },
+        {
+          "x": -182.154,
+          "z": -626.912
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f90",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -197.754,
+          "z": -579.048
+        },
+        {
+          "x": -198.082,
+          "z": -577.646
+        },
+        {
+          "x": -199.203,
+          "z": -577.908
+        },
+        {
+          "x": -198.875,
+          "z": -579.31
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f91",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -198.286,
+          "z": -578.502
+        },
+        {
+          "x": -199.721,
+          "z": -578.618
+        },
+        {
+          "x": -199.214,
+          "z": -584.898
+        },
+        {
+          "x": -197.779,
+          "z": -584.782
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f92",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -201.555,
+          "z": -578.081
+        },
+        {
+          "x": -201.441,
+          "z": -579.516
+        },
+        {
+          "x": -198.903,
+          "z": -579.315
+        },
+        {
+          "x": -199.017,
+          "z": -577.879
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f93",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -217.46,
+          "z": -583.079
+        },
+        {
+          "x": -218.898,
+          "z": -583.165
+        },
+        {
+          "x": -218.516,
+          "z": -589.483
+        },
+        {
+          "x": -217.079,
+          "z": -589.396
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f116",
+      "kind": "patch-tarmac",
+      "points": [
+        {
+          "x": -218.526,
+          "z": -589.584
+        },
+        {
+          "x": -214.619,
+          "z": -588.446
+        },
+        {
+          "x": -213.23,
+          "z": -580.567
+        },
+        {
+          "x": -216.824,
+          "z": -579.933
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f117",
+      "kind": "patch-parking",
+      "points": [
+        {
+          "x": -217.238,
+          "z": -585.364
+        },
+        {
+          "x": -214.698,
+          "z": -585.812
+        },
+        {
+          "x": -213.812,
+          "z": -580.789
+        },
+        {
+          "x": -216.353,
+          "z": -580.341
+        }
+      ],
+      "buildingId": "osm-building-672252701",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f118",
+      "kind": "patch-tarmac",
+      "points": [
+        {
+          "x": -238.14,
+          "z": -595.072
+        },
+        {
+          "x": -234.019,
+          "z": -593.944
+        },
+        {
+          "x": -231.643,
+          "z": -585.658
+        },
+        {
+          "x": -235.152,
+          "z": -584.652
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f119",
+      "kind": "patch-parking",
+      "points": [
+        {
+          "x": -236.131,
+          "z": -590.009
+        },
+        {
+          "x": -233.651,
+          "z": -590.721
+        },
+        {
+          "x": -232.246,
+          "z": -585.818
+        },
+        {
+          "x": -234.726,
+          "z": -585.107
+        }
+      ],
+      "buildingId": "osm-building-672252699",
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f143",
+      "kind": "picket-fence",
+      "points": [
+        {
+          "x": -220.8,
+          "z": -579
+        },
+        {
+          "x": -226,
+          "z": -564.9
+        },
+        {
+          "x": -240.3,
+          "z": -569
+        },
+        {
+          "x": -237.2,
+          "z": -586.8
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f144",
+      "kind": "short-hedge",
+      "points": [
+        {
+          "x": -247,
+          "z": -591.3
+        },
+        {
+          "x": -252,
+          "z": -592
+        },
+        {
+          "x": -253.2,
+          "z": -574
+        },
+        {
+          "x": -243,
+          "z": -572
+        },
+        {
+          "x": -240.6,
+          "z": -579
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-gardens-f147",
+      "kind": "flower-bed",
+      "points": [
+        {
+          "x": -237.545,
+          "z": -582.147
+        },
+        {
+          "x": -232.594,
+          "z": -582.843
+        },
+        {
+          "x": -232.455,
+          "z": -581.853
+        },
+        {
+          "x": -237.406,
+          "z": -581.157
+        }
+      ],
+      "tileKey": "-4,-10"
+    },
+    {
+      "id": "beaumont-west-685-f63",
+      "kind": "patch-gravel",
+      "points": [
+        {
+          "x": -255.015,
+          "z": -633.134
+        },
+        {
+          "x": -255.665,
+          "z": -631.838
+        },
+        {
+          "x": -256.774,
+          "z": -632.394
+        },
+        {
+          "x": -256.123,
+          "z": -633.69
+        }
+      ],
+      "tileKey": "-4,-10"
+    }
+  ]
+}

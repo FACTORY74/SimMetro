@@ -16,6 +16,8 @@ Choose **Alderney** or **Starter town** on the loading screen. Starter town is a
 
 Weather, automatic day/night and the selected time are saved in this browser and restored after reloading. These settings are shared between the two worlds, not saved in the world file.
 
+On foot you control one of the procedural characters. Press **1** for first person or **3** for third person; **W A S D** walks, **Shift** runs and the mouse turns the view. The third-person camera moves closer when a wall or object is behind you. Both keys apply only on foot, not while driving, flying or editing.
+
 Your position and view are saved in this browser per world and server address, including after world edits. Flying, driving and editor viewpoints resume in flight mode; leaving the editor also keeps its current view in flight mode. If a saved walking position is obstructed, the view is restored in flight mode instead of returning to the start. If a location is unsuitable for landing, flight mode remains active. The HUD reports browser-storage failures.
 
 In the local editor, choose **Vehicles → Forklift truck** to place a drivable forklift outdoors or on an industrial building floor. It uses rear-wheel steering and a lower speed than road cars; walk up and press **F** to drive. Its forks are fixed and do not yet lift loads. Forklifts are not spawned as ambient traffic.
@@ -25,6 +27,12 @@ Choose **Vehicles → Light truck** to place a drivable light truck. Set its col
 For **Commercial and industrial → Open skip**, even **Seed** values leave it empty and odd values fill it with junk. **Skip colour seed** independently cycles the paint colours. Use **Apply changes** to update an existing skip.
 
 Under **Gardens**, choose **Gazebo** for a solid roof or **Pergola** for open rafters. Change **Seed** to vary the size and finish. Gazebos come in square, octagonal and hexagonal designs. Odd pergola seeds add flowering vines. The posts fit the ground individually, leaving the lawn clear for furniture.
+
+Under **Gardens**, choose **Tree (varied)** or a named tree. Change **Species** and **Seed** to preview it before placement. **From seed** chooses from ten species. Landscape trees share a world tree seed for species and shape. Cleared tree locations and trees edited individually retain their saved identities.
+
+Choose **Interiors > Rug** to place a rug. Edit **Seed** or click **New pattern** to preview different borders, checks, stripes and woven patterns. Each design uses two close shades of one muted colour. Select an existing living-room rug to edit it, then click **Apply changes**. Copying a rug keeps its seed.
+
+In walking mode, face a nearby door and press **E** or use the on-screen button. Press again to reverse the movement. Wait for the opening to clear before walking or driving through. House and room doors swing, glazed entrances slide, and loading shutters roll up. Open each industrial shutter on foot before driving a forklift through it. Workshop bays start open. Local saves remember the chosen door positions.
 
 In **Gardens ? Garden shed**, choose a size in feet or enter a custom width (1.5?6 m) and length (1.2?10 m). Select light, mid or dark wood or grey metal. Seed varies the window side and roof. To keep one roof style, choose **Apex**, **Pent** or **Offset apex** under **Layout**. Press **E** near the double doors or tap the on-screen button to open or close them. Step outside before closing. New sheds start closed unless you tick **Doors open**. Furniture and stored items can be placed on the floor. Select a shed and use **Apply changes** to update it.
 
@@ -62,15 +70,19 @@ The hosted app fetches nearby object chunks as you move. If you edit object data
 
 Publish `index.html` and `src/vendor/three-0.188.0/` together. Both worlds load Three.js and its add-ons from the same origin as the game so startup works when browsers block third-party scripts.
 
-Both worlds use the standard Three.js r188 WebGPU pipeline with a WebGL fallback. Open the game over HTTPS or localhost. The HUD reports the backend and triangle count. Desktop WebGPU warms the colour and shadow passes for nearby objects in every direction during loading. Play and local editing share the renderer's in-memory pipeline cache. New material combinations can still require compilation. Reloading starts a fresh renderer.
+Both worlds use the Three.js r188 WebGPU renderer with a WebGL fallback. Open the game over HTTPS or localhost. The HUD reports the backend and triangle count. Desktop WebGPU warms the colour and shadow passes for nearby objects in every direction during loading. Play and local editing share the renderer's in-memory pipeline cache. New material combinations can still require compilation. Reloading starts a fresh renderer.
 
-For comparisons, add `?meshlets` or `?perf&meshlets` to enable experimental WebGPU meshlet rendering. New batches can introduce compilation stalls during travel. In this mode the GPU chooses detail within compatible models using projected error (1 pixel on desktop, 2 pixels with a coarse pointer). Trees, vehicles and buildings use a single source model per variant. The terrain quadtree still controls ground resolution. Object chunks and nearby interiors stream independently. Windows become transparent as the interior appears and write depth as opaque surfaces once it disappears.
+Vehicles and buildings use a single source model per variant. Scattered landscape trees are independent of terrain tiles: a worker generates them in 64 m cells, nearest first, out to 900 m. Each tree picks its own level by distance: the full model with wind sway to 180 m, a simplified model to 400 m, then a plain crown. Without workers, cells are generated on the main thread within the frame budget. The terrain quadtree controls ground resolution. Object chunks and nearby interiors stream independently. Windows become transparent as the interior appears and write depth as opaque surfaces once it disappears.
 
-During free flight and aircraft operation, nearby models are built in idle time, nearest first, at most one per frame. In meshlet mode they appear when meshlet preparation finishes. Flying out of range cancels pending work. Terrain streaming builds at most one tile per frame outside forced refreshes. Startup prepares representative shaders for the loaded world, including harbour surfaces and vessels.
+During free flight and aircraft operation, nearby models are built nearest and ahead first, within a per-frame time budget that shrinks when frames run long. Flying out of range cancels pending work. Until a model is ready, buildings, trees, containers, tanks and towers show as instanced low-detail massing. Their chunks are prefetched out to 900 m, nearest first. Proxies cast no shadows and are not shown while the full world is loaded for editing. Terrain streaming builds at most one tile per frame outside forced refreshes. Startup prepares representative shaders for the loaded world, including harbour surfaces and vessels.
 
-When object chunks change, affected grass tiles refresh one at a time during idle work; grass around newly loaded or removed objects can briefly be out of date. Editor changes still update grass immediately.
+When object chunks change, affected grass tiles refresh one at a time within the same budget; grass around newly loaded or removed objects can briefly be out of date. Editor changes still update grass immediately.
 
-Open [the local performance display](http://127.0.0.1:8001/?perf) for the longest frame in the reporting interval, queued models, CPU timings, and GPU time when supported. Meshlet mode also reports the budget bias. Triangle slots count 64 per visible meshlet including padding. They exclude regular draws such as translucent glass and terrain. Compare steady views after streaming and shader compilation settle.
+Open [the local performance display](http://127.0.0.1:8001/?perf) for the longest frame in the reporting interval, queued models, CPU timings, and GPU time when supported. Compare steady views after streaming and shader compilation settle. Its **Flight benchmark** button flies a fixed route west across Alderney and reports load times and frame times, also as `window.simmetroBenchmark`.
+
+## People
+
+A placed person is assembled from swappable head, torso, legs and shoes parts in [src/assets/people](src/assets/people), skinned to one walking skeleton. Choose height, gender and skin colour, plus a seed for each part; blank appearance fields follow the object's seed. The choice of styles and colours is plain data in [src/world/person-appearance.js](src/world/person-appearance.js), so adding a hairstyle or garment means adding its name there and its shape in the matching part file. A walking person either paces a short straight line or, given a footpath or road ID, walks its whole length and back, keeping left and starting at the point nearest where they were placed. Each person is one draw call with three levels of detail. Changing the style lists changes which look a saved seed produces.
 
 ## Generate town data
 

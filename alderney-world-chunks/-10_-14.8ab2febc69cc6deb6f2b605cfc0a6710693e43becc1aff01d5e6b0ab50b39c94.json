@@ -1,0 +1,42 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-73:-108",
+      "kind": "tree",
+      "x": -633.846,
+      "z": -848.938,
+      "yaw": 3.8,
+      "seed": 1343870209,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-10,-14"
+    },
+    {
+      "id": "edited-tree:-83:-114",
+      "kind": "tree",
+      "x": -636.581,
+      "z": -886.856,
+      "yaw": 1.763,
+      "seed": 2055167327,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-10,-14"
+    },
+    {
+      "id": "user-1798374635374-35",
+      "kind": "greenhouse",
+      "x": -638.554,
+      "z": -893.045,
+      "yaw": -1.205,
+      "seed": 36,
+      "greenhouse": {
+        "width": 3,
+        "length": 3,
+        "height": 2.8
+      },
+      "tileKey": "-10,-14",
+      "openDoors": []
+    }
+  ],
+  "features": []
+}

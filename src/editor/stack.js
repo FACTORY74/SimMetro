@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {isHouseplant} from '../world/interior-items.js';
+import {roomCeiling} from '../world/interior-lighting.js';
 import {stackable,floorPlaceable,floorRoom} from '../world/stacks.js';
 
 const decks=new Set(['pallet','iso-container','crate']);
@@ -44,6 +45,8 @@ export function restOn(e,base){
 }
 export function dropTarget(ray,ground,entities,kind,exclude){
  if(!stackable(kind)&&kind!=='forklift')return;
+ const tabletop=isHouseplant(kind)&&kind!=='interior-plant-floor'||kind==='interior-monitor'||kind==='interior-table-lamp';
+ const ceiling=kind==='interior-ceiling-light';
  let nearest=ground?.distance??Infinity,base,point,floor;
  for(const e of entities.values()){
   if(exclude?.has(e.r.id))continue;
@@ -54,7 +57,7 @@ export function dropTarget(ray,ground,entities,kind,exclude){
    const {origin,direction}=ray.ray,{plan,r}=e;
    // Built-in tables and sills are part of the building, so save the
    // surface height relative to its storey instead of a mesh instance ID.
-   if(isHouseplant(kind)&&kind!=='interior-plant-floor'&&group.visible&&
+   if(tabletop&&group.visible&&
     ray.ray.distanceToPoint(group.position)<Math.hypot(e.w,e.d,plan.rise*plan.levels)){
     group.updateWorldMatrix(true,true);
     for(const hit of ray.intersectObject(group,true)){
@@ -76,12 +79,17 @@ export function dropTarget(ray,ground,entities,kind,exclude){
     const dx=origin.x+direction.x*t-group.position.x,dz=origin.z+direction.z*t-group.position.z;
     if(Math.abs(dx)>e.w+e.d||Math.abs(dz)>e.w+e.d)continue;
     const x=r.x+dx,z=r.z+dz;
-    if(!supportPoint(e,x,z,level))continue;
-    nearest=t;floor={x,z,supportId:r.id,floorLevel:level,...(isHouseplant(kind)?{interiorElevation:0}:{})};base=null;
+    const local=supportPoint(e,x,z,level);
+    if(!local)continue;
+    nearest=t;floor={x,z,supportId:r.id,floorLevel:level};base=null;
+    if(ceiling){
+     const room=floorRoom(plan,level,local.x,local.z);
+     floor.interiorElevation=roomCeiling(plan,room)-.08-(level?0:.004);
+    }else if(tabletop||isHouseplant(kind))floor.interiorElevation=0;
     break;
    }
   }
-  if(!stackable(kind)||!e.bounds||!group.visible)continue;
+  if(ceiling||!stackable(kind)||!e.bounds||!group.visible)continue;
   group.updateWorldMatrix(true,false);
   const localRay=ray.ray.clone().applyMatrix4(group.matrixWorld.clone().invert());
   const local=localRay.intersectBox(e.bounds,new T.Vector3());

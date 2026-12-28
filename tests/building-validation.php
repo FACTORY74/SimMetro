@@ -14,19 +14,29 @@ foreach (['office' => ['studio','suites','hub'], 'cafe' => ['coffee','bistro','s
         $world->records[] = (object)['id' => $layout, 'kind' => $kind, 'commercialPlan' => $layout, 'x' => 4, 'z' => 2, 'yaw' => 0, 'seed' => 5];
     }
 }
-foreach (['oak','willow','conifer','birch'] as $species) {
+$treeSpecies = ['oak','willow','conifer','birch','maple','beech','poplar','cherry','scots-pine','cypress'];
+foreach ($treeSpecies as $species) {
     $world->records[] = (object)['id' => $species, 'kind' => 'tree', 'treeSpecies' => $species, 'x' => 4, 'z' => 2, 'yaw' => 0, 'seed' => 8];
 }
 $tree = end($world->records);
 $tree->treeSpecies = 'unknown';
 if (valid_world($world)) throw new RuntimeException('Invalid species was accepted.');
-$tree->treeSpecies = 'birch';
+$tree->treeSpecies = $tree->id;
 $world->records[0]->treeSpecies = 'oak';
 if (valid_world($world)) throw new RuntimeException('Non-tree accepted a tree species.');
 unset($world->records[0]->treeSpecies);
 foreach (['bungalow','terrace','family','garden','detached','villa'] as $plan) {
     $world->records[] = (object)['id' => $plan, 'kind' => 'house', 'housePlan' => $plan, 'x' => 1, 'z' => 1, 'yaw' => 0, 'seed' => 42];
 }
+$world->records[0]->openDoors = [0, 0];
+if (valid_world($world)) throw new RuntimeException('Duplicate door index accepted.');
+$world->records[0]->openDoors = [0, 3];
+if (!valid_world($world)) throw new RuntimeException('Open office doors rejected.');
+$garage = (object)['id'=>'garage','kind'=>'garage','x'=>1,'z'=>4,'yaw'=>0,'seed'=>3,'garageDoors'=>8];
+$world->records[] = $garage;
+if (valid_world($world)) throw new RuntimeException('Invalid garage door state accepted.');
+$garage->garageDoors = 5;
+if (!valid_world($world)) throw new RuntimeException('Garage rejected.');
 $shed = (object)['id'=>'shed','kind'=>'garden-shed','x'=>4,'z'=>3,'yaw'=>0,'seed'=>2,
     'shed'=>(object)['width'=>2.44,'length'=>1.83,'material'=>'pine']];
 $world->records[] = $shed;
@@ -73,12 +83,14 @@ $json = json_encode($world, JSON_THROW_ON_ERROR);
 world_insert($database, $world, $json, hash('sha256', $json), 'test');
 $stored = json_decode(world_current($database)['snapshot_json']);
 if (array_column($stored->records, 'shed') != [$shed->shed]) throw new RuntimeException('Shed settings did not round trip.');
+if ($stored->records[0]->openDoors !== [0, 3]) throw new RuntimeException('Office doors did not round trip.');
+if (array_column($stored->records, 'garageDoors') !== [5]) throw new RuntimeException('Garage doors did not round trip.');
 if (array_column($stored->records, 'doorsOpen') !== [false]) throw new RuntimeException('Shed doors did not round trip.');
 if ($stored->landUseEdits !== $world->landUseEdits) throw new RuntimeException('Land use did not round trip.');
 if ($stored->terrainEdits !== $world->terrainEdits) throw new RuntimeException('Terrain edits did not round trip.');
 if (array_column($stored->records, 'commercialPlan') !== ['studio','suites','hub','coffee','bistro','social','assembly','machining','packing','market','boutique','homewares','pallet-store','fulfilment','cross-dock','steel']) throw new RuntimeException('Commercial layouts did not round trip.');
 if (end($stored->records)->hall != $hall->hall) throw new RuntimeException('Industrial dimensions did not round trip.');
-if (array_column($stored->records, 'treeSpecies') !== ['oak','willow','conifer','birch']) throw new RuntimeException('Tree species did not round trip.');
+if (array_column($stored->records, 'treeSpecies') !== $treeSpecies) throw new RuntimeException('Tree species did not round trip.');
 if (array_column($stored->records, 'housePlan') !== ['bungalow','terrace','family','garden','detached','villa']) throw new RuntimeException('House layout did not round trip.');
 if (!valid_world($stored) || (int)$database->query('SELECT COUNT(*) FROM world_objects')->fetchColumn() !== count($world->records)) throw new RuntimeException('Object storage round trip failed.');
 $world->records[0]->kind = 'unknown';

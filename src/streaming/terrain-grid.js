@@ -1,5 +1,4 @@
 ﻿import {smoothTileEdgeNormals} from '../rendering/terrain-normals.js';
-import {treesForTile} from '../world/trees.js';
 
 export const subdivisions=32;
 export const kinds=['grass','sand','gravel','rock','sea','freshwater','concrete'];
@@ -19,8 +18,3 @@ export function terrainGrid(tile,surface){
  return {positions,water,kind,edges};
 }
 
-export function terrainJob(tile,landscape){
- const grid=terrainGrid(tile,landscape.terrainSurface);
- if(tile.size<=128)grid.trees=treesForTile(tile,[],landscape);
- return grid;
-}

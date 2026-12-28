@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {rugMesh} from './rug.js';
 import {parts} from '../buildings/building-parts.js';
 import {interiorItemKey} from '../../world/interior-items.js';
 
@@ -15,6 +16,13 @@ export function addInteriorItems(group,items,removed=[]){
   if(descriptors.has(id))throw Error('Duplicate generated interior item: '+id);
   descriptors.set(id,item);
   if(hidden.has(id))continue;
+  if(item.type==='rug'){
+   const mesh=rugMesh(item.seed,item.boxes[0]);
+   mesh.userData.interiorItems=[id];
+   mesh.userData.interiorDescriptors=descriptors;
+   group.add(mesh);
+   continue;
+  }
   const batch=batches[item.light?1:0];
   for(const box of item.boxes){
    batch.add(...box);

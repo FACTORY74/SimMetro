@@ -1,8 +1,10 @@
 import {hash,noise,rng} from './world.js';
 import {roadSurface} from './roads.js';
+import {treeTypes} from './tree-types.js';
 
-export const treeSpecies=['oak','willow','conifer','birch'];
-const crownRadius={oak:4.2,willow:4.1,conifer:2.35,birch:2.1};
+export const treeSpecies=Object.keys(treeTypes);
+// Reseed appearance independently of cell IDs, land cover and placement.
+export const worldTreeSeed=20261228;
 const defaultTreeId=/^tree:(0|-?[1-9]\d{0,14}):(0|-?[1-9]\d{0,14})$/;
 
 export function validRemovedTrees(ids){
@@ -16,28 +18,33 @@ export function treeForm(seed,species,garden=false){
  const size=garden ? .59+.15*random():.72+.43*random();
  const width=size*(.86+.24*random());
  return {species,variant:Math.floor(random()*2),width,height:size*(.94+.15*random()),
-  radius:width*crownRadius[species],yaw:random()*Math.PI*2,tint:.86+.28*random()};
+  radius:width*treeTypes[species].radius,yaw:random()*Math.PI*2,tint:.86+.28*random()};
 }
 
-// Match the two triangles used by the renderer, even where the continuous
-// height function curves away from the coarser mesh on a hillside.
-export function meshHeight(vertices,n,step,x,z){
- const u=x/step,v=z/step,i=Math.min(n-1,Math.floor(u)),j=Math.min(n-1,Math.floor(v));
- const a=u-i,b=v-j,k=3*(j*(n+1)+i)+1;
- const nw=vertices[k],ne=vertices[k+3],sw=vertices[k+3*(n+1)],se=vertices[k+3*(n+2)];
- return a+b<=1?nw+(ne-nw)*a+(sw-nw)*b:se+(sw-se)*(1-a)+(ne-se)*(1-b);
+function speciesAt(x,z,p,roll,mix,seed){
+ if(p&&p.water>0&&p.depth>=-5)return roll<.76?'willow':roll<.92?'poplar':'birch';
+ // Evergreen stands dominate higher ground, with occasional birch.
+ if(p?.height>115)return roll<.53?'conifer':roll<.86?'scots-pine':'birch';
+ if(roll<.08+.48*noise(x,z,110,seed+1)){
+  return mix<.55?'conifer':mix<.9?'scots-pine':'cypress';
+ }
+ // Neighbouring cells share a tendency towards beech or oak.
+ if(mix<.035)return 'cherry';
+ if(mix<.12)return 'poplar';
+ if(mix<.29)return 'birch';
+ if(mix<.48)return 'maple';
+ return mix<.54+.35*noise(x,z,78,seed+2)?'beech':'oak';
 }
 
-function speciesAt(x,z,p,roll){
- if(p&&p.water>0&&p.depth>=-5&&roll<.82)return 'willow';
- const upland=p&&p.height>115;
- const pine=roll<(upland ? .85:.08+.48*noise(x,z,110,79));
- return pine?'conifer':roll>.79?'birch':'oak';
+// The massing of a distant tree, shared by scattered and placed trees.
+export function treeCrown(form){
+ const type=treeTypes[form.species],top=type.top*form.height,bottom=Math.min(type.fork*form.height*.7,top*.4);
+ return {bottom,width:form.radius*1.7,height:top-bottom,colour:type.leaves[1]};
 }
 
 // Global 8 m cells keep neighbouring trees apart and preserve their identity
 // when a tile splits into four higher detail children.
-export function treesForTile(tile,roads,landscape,removedTrees){
+export function treesForTile(tile,roads,landscape,removedTrees,worldSeed=worldTreeSeed){
  const trees=[];
  for(let x0=tile.x;x0<tile.x+tile.size;x0+=8)for(let z0=tile.z;z0<tile.z+tile.size;z0+=8){
   const i=x0/8,j=z0/8,id=`tree:${i}:${j}`,x=x0+2+4*hash(i,j,92),z=z0+2+4*hash(i,j,93);
@@ -50,8 +57,8 @@ export function treesForTile(tile,roads,landscape,removedTrees){
    const density=bank ? .82:Math.min(.58,.018+Math.max(0,cover-.48)*1.6);
    if(hash(i,j,94)>=density)continue;
   }else if(Math.abs(x)<=500&&Math.abs(z)<=500||hash(i,j,94)>=.375||roadSurface(roads,x,z))continue;
-  const species=speciesAt(x,z,p,hash(i,j,95));
-  const seed=Math.floor(hash(i,j,96)*2**32),form=treeForm(seed,species);
+  const species=speciesAt(x,z,p,hash(i,j,worldSeed),hash(i,j,worldSeed+3),worldSeed);
+  const seed=Math.floor(hash(i,j,worldSeed+4)*2**32),form=treeForm(seed,species);
   if(landscape?.places?.some(point=>Math.hypot(x-point.x,z-point.z)<form.radius+1))continue;
   trees.push({id,x,z,seed,...form});
  }

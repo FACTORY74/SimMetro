@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {doorMotion} from '../../world/doors.js';
 import {buildShedPlan,shedDoorsOpen,shedHingeOffset,shedDoorOffset,setShedDoorCollision} from '../../world/garden-shed.js';
 import {exteriorWallPanels,windowOpening} from '../../world/building-windows.js';
 import {roomLights,ceilingLightItem} from '../../world/interior-lighting.js';
@@ -78,11 +79,9 @@ export function gardenShed(seed,id,options={}){
   for(const y of [.22,1,1.78])add(s*door,y,Z+.135,.035,.1,.075,iron);
   batch.finish();group.add(leaf);leaves.push(leaf);
  }
- function setDoorsOpen(open){
-  for(const leaf of leaves)leaf.rotation.y=open?Math.sign(leaf.position.x)*Math.PI:0;
-  setShedDoorCollision(plan,open);
- }
- setDoorsOpen(shedDoorsOpen(options));
+ const motion=doorMotion(shedDoorsOpen(options),1.1,fraction=>{
+  for(const leaf of leaves)leaf.rotation.y=Math.sign(leaf.position.x)*Math.PI*fraction;
+ },clear=>setShedDoorCollision(plan,clear));
  if(plan.id==='pent'){
   const h=plan.rise-eaves;
   add(-X,eaves+h/2,0,.15,h,d,shade);
@@ -130,5 +129,5 @@ export function gardenShed(seed,id,options={}){
   return inside;
  }
  return {group,plan,w,d,foundation,clearance:.14,foundationInset:.07,fitAccess,
-  colliders:plan.walls,shelterHeight:plan.rise,interior,setDoorsOpen,setInteriorVisible:glass.setInteriorVisible};
+  colliders:plan.walls,shelterHeight:plan.rise,interior,...motion,setInteriorVisible:glass.setInteriorVisible};
 }

@@ -1,0 +1,64 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-59:-115",
+      "kind": "tree",
+      "x": -432.732,
+      "z": -925.057,
+      "yaw": 0.606,
+      "seed": 3459809658,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-7,-15"
+    },
+    {
+      "id": "user-1798498356553-walker-1",
+      "kind": "person",
+      "x": -422.141,
+      "z": -947.43,
+      "yaw": 2.936,
+      "seed": 1683141396,
+      "person": {
+        "gender": "female",
+        "height": 1.67,
+        "pose": "walk",
+        "walkSpeed": 0.96,
+        "footpath": "user-road-1798498048487"
+      },
+      "tileKey": "-7,-15"
+    },
+    {
+      "id": "user-1798498356553-walker-2",
+      "kind": "person",
+      "x": -422.824,
+      "z": -922.251,
+      "yaw": -2.99,
+      "seed": 499757979,
+      "person": {
+        "gender": "male",
+        "height": 1.79,
+        "pose": "walk",
+        "walkSpeed": 1.21,
+        "footpath": "user-road-1798498048487"
+      },
+      "tileKey": "-7,-15"
+    },
+    {
+      "id": "user-1798498356553-walker-3",
+      "kind": "person",
+      "x": -415.59,
+      "z": -897.917,
+      "yaw": -2.73,
+      "seed": 1226600610,
+      "person": {
+        "gender": "female",
+        "height": 1.65,
+        "pose": "walk",
+        "walkSpeed": 1.02,
+        "footpath": "user-road-1798498048487"
+      },
+      "tileKey": "-7,-15"
+    }
+  ],
+  "features": []
+}

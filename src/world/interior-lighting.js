@@ -2,6 +2,7 @@ import {windowOpening} from './building-windows.js';
 import {interiorItemKey} from './interior-items.js';
 
 export function roomCeiling(plan,room){
+ if(plan.kind==='garage')return plan.eaves-.07;
  if(plan.kind==='garden-shed')return plan.eaves;
  if(!plan.kind)return plan.rise-(!room.level&&plan.flights.length?.15:.13);
  return plan.industrial&&['office','lobby','wc','lockers','break'].includes(room.type)?3:plan.rise-.16;
@@ -9,7 +10,7 @@ export function roomCeiling(plan,room){
 
 export function roomLights(plan,room){
  if(plan.kind==='greenhouse')return [];
- const rows=plan.kind?Math.ceil(room.d/4):1,cols=plan.industrial||plan.kind==='retail'?Math.ceil(room.w/5):1,positions=[];
+ const rows=plan.kind?Math.ceil(room.d/4):1,cols=plan.kind==='garage'?plan.bays:plan.industrial||plan.kind==='retail'?Math.ceil(room.w/5):1,positions=[];
  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++)
   positions.push({x:room.x1+(j+.5)*room.w/cols,y:room.level*plan.rise+roomCeiling(plan,room)-.16,z:room.z1+(i+.5)*room.d/rows});
  return positions;

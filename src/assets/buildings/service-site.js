@@ -8,7 +8,7 @@ const finish=new T.MeshLambertMaterial();
 const pavement=new T.MeshLambertMaterial({color:0x797d7c});
 
 export function serviceSite(kind,seed,buildingSign){
- const {w,d,parts,colliders,signs,roofs}=sitePlan(kind,seed);
+ const {w,d,parts,colliders,signs,roofs,doors}=sitePlan(kind,seed);
  const group=new T.Group(),pose=new T.Object3D(),colour=new T.Color();
  const foundation=new T.Mesh(cube,pavement);
  foundation.scale.set(w,.23,d);
@@ -51,6 +51,6 @@ export function serviceSite(kind,seed,buildingSign){
   group.add(mesh);
  }
  for(const {text,x,y,z,width} of signs)buildingSign(group,text,width,y,z,x);
- return {group,w,d,foundation,colliders,serviceSite:true,fitAccess,clearance:fitAccess?padClearance:undefined,
+ return {group,w,d,foundation,colliders,doors,serviceSite:true,fitAccess,clearance:fitAccess?padClearance:undefined,
   sheltered:(record,eye,base)=>underSiteRoof(roofs,record,eye,base)};
 }

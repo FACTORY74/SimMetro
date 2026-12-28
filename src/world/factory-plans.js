@@ -1,7 +1,6 @@
 import {partitionFloor} from './plan-geometry.js';
 
-// A shared staff entrance separates the two loading bays. Shutters stay
-// closed, with wide internal openings for the route from goods in to dispatch.
+// A shared staff entrance separates the two loading bays.
 export function factoryFloor(g,id){
  const {rooms,windows}=g;
  const {bay,door,finish}=partitionFloor(g);

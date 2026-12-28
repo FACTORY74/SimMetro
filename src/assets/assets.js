@@ -10,6 +10,8 @@ import {lightTruck} from './vehicles/light-truck.js';
 import * as T from 'three';import {rng} from '../world/world.js';
 import {plannedCommercial} from './buildings/commercial.js';
 import {gardenStructure} from './outdoor/garden-structures.js';
+import {fitDoors} from './buildings/doors.js';
+import {garage} from './buildings/garage.js';
 import {gardenShed} from './buildings/garden-shed.js';
 import {greenhouse} from './buildings/greenhouse.js';
 import {isCommercialPlan} from '../world/commercial-plans.js';
@@ -22,7 +24,7 @@ import {tree} from './outdoor/trees.js';
 import {person} from './people/person.js';
 import {industrial} from './outdoor/industrial.js';
 import {isIndustrial} from '../world/industrial.js';
-import {isInteriorItem} from '../world/interior-items.js';
+import {isInteriorItem,isRug} from '../world/interior-items.js';
 import {interiorItem,customInteriorItem} from './indoor/interior-items.js';
 export {house,tree};
 const mats=new Map();export function material(c){if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c}));return mats.get(c);}
@@ -361,15 +363,52 @@ function vehicle(kind,seed){
  return g;
 }
 export function car(seed){let styles=['saloon','hatchback','sports-car','4x4-truck'],r=rng(seed);return vehicle(styles[Math.floor(r()*styles.length)],seed);}
-export function bench(){let g=new T.Group();box(g,0,.5,0,1.7,.12,.55,0xa18357);box(g,0,.83,-.23,1.7,.42,.10,0xa18357);for(let x of [-.65,.65])box(g,x,.23,0,.12,.46,.4,0x4a5151);return g;}
+// One draw per prop, with independent transforms for picking and editing.
+// Only three fixed designs and 27 shrub colour combinations are cached.
+const gardenMeshes=new Map(),gardenFinish=tinted(new T.MeshLambertNodeMaterial());
+function gardenProp(key,build){
+ if(!gardenMeshes.has(key)){
+  const parts=batch();
+  build(parts);
+  gardenMeshes.set(key,parts.mesh(gardenFinish));
+ }
+ return new T.Group().add(gardenMeshes.get(key).clone());
+}
+export function bench(){
+ return gardenProp('bench',b=>{
+  b.box(0,.5,0,1.7,.12,.55,0xa18357);
+  b.box(0,.83,-.23,1.7,.42,.10,0xa18357);
+  for(const x of [-.65,.65])b.box(x,.23,0,.12,.46,.4,0x4a5151);
+ });
+}
 export function crate(){return industrial({kind:'crate'}).group;}
 function lamppost(){let g=new T.Group(),solid=new T.Group();g.add(solid);box(solid,0,2.1,0,.12,4.2,.12,0x60696a);box(solid,.32,4.1,0,.75,.1,.12,0x60696a);box(solid,.62,4.02,0,.3,.12,.25,0xffe6a4).material=lampHead;let beam=new T.Mesh(beamGeometry,beamMaterial);beam.position.set(.62,2.015,0);beam.visible=false;beam.userData.noShadow=true;beam.raycast=()=>{};g.add(beam);g.userData.beam=beam;g.userData.selection=solid;return g;}
 function litterBin(){let g=new T.Group();box(g,0,.52,0,.5,1.04,.5,0x4d6359);box(g,0,1.07,0,.6,.1,.6,0x35443d);return g;}
 function postbox(){let g=new T.Group();box(g,0,.6,0,.55,1.2,.48,0xb72d27);box(g,0,1.23,0,.63,.1,.56,0x8e231f);box(g,0,.95,.25,.3,.04,.02,0x242b2c);return g;}
 function roadSign(){let g=new T.Group();box(g,0,1.5,0,.09,3,.09,0x777e7a);box(g,0,2.65,0,.85,.55,.08,0xe4e4dc);box(g,0,2.65,.05,.62,.32,.02,0x466c90);return g;}
-function shrub(seed){let g=new T.Group(),r=rng(seed);for(let i=0;i<3;i++){let m=mesh(g,leaf,[0x557848,0x65894c,0x486c48][Math.floor(r()*3)],(i-1)*.35,.55,0);m.scale.set(.55,.65,.55);}return g;}
-function planter(){let g=new T.Group();box(g,0,.22,0,1.25,.44,.55,0x9a7958);box(g,0,.5,0,1.1,.2,.4,0x527947);for(let x of [-.35,0,.35])box(g,x,.68,0,.15,.17,.15,0xe8c5a5);return g;}
-function picnicTable(){let g=new T.Group();box(g,0,.78,0,1.7,.1,.8,0x997855);for(let z of [-.65,.65]){box(g,0,.46,z,1.7,.1,.3,0x997855);for(let x of [-.6,.6])box(g,x,.23,z,.09,.46,.09,0x6b5945);}return g;}
+function shrub(seed){
+ const r=rng(seed),palette=[0x557848,0x65894c,0x486c48];
+ const colours=Array.from({length:3},()=>palette[Math.floor(r()*3)]);
+ return gardenProp(colours.join(','),b=>{
+  colours.forEach((c,i)=>b.part(leaf,[(i-1)*.35,.55,0],[.55,.65,.55],c));
+ });
+}
+function planter(){
+ return gardenProp('planter',b=>{
+  b.box(0,.22,0,1.25,.44,.55,0x9a7958);
+  b.box(0,.5,0,1.1,.2,.4,0x527947);
+  for(const x of [-.35,0,.35])b.box(x,.68,0,.15,.17,.15,0xe8c5a5);
+ });
+}
+function picnicTable(){
+ return gardenProp('picnic-table',b=>{
+  b.box(0,.78,0,1.7,.1,.8,0x997855);
+  for(const z of [-.65,.65]){
+   b.box(0,.46,z,1.7,.1,.3,0x997855);
+   for(const x of [-.6,.6])b.box(x,.23,z,.09,.46,.09,0x6b5945);
+  }
+ });
+}
 function bicycle(){let g=new T.Group();for(let x of [-.65,.65]){let m=mesh(g,wheel,0x303636,x,.36,0);m.rotation.x=Math.PI/2;m.scale.set(1,1,.35);}box(g,0,.65,0,1.25,.08,.08,0x537989);box(g,0,.95,0,.08,.65,.08,0x537989);return g;}
 function pallet(){let g=new T.Group();for(let z of [-.35,0,.35])box(g,0,.15,z,1.2,.15,.2,0xa48660);for(let x of [-.45,.45])box(g,x,.06,0,.15,.12,1,0x806848);return g;}
 function buildingSign(group,label,width,y,z,x=0){
@@ -396,23 +435,25 @@ export function commercialBuilding(kind,seed,layout,hall,options){
  return building;
 }
 export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
- if(isServiceSite(kind))return serviceSite(kind,seed,buildingSign);
+ if(isServiceSite(kind))return fitDoors(serviceSite(kind,seed,buildingSign),options);
  if(isInteriorItem(kind))return interiorItem(kind,seed,options);
+ if(kind==='interior-custom'&&isRug(options))return interiorItem('interior-rug',seed);
  if(kind==='interior-custom')return customInteriorItem(options.interiorPieces,options.interiorLight);
  if(isIndustrial(kind))return industrial({kind,seed,containerSize:options.containerSize,containerColour:options.containerColour,doorsOpen:options.doorsOpen,skipColourSeed:options.skipColourSeed});
  if(kind==='f40')return f40(seed);
  if(kind==='forklift')return forklift();
  if(kind==='light-truck')return lightTruck(seed,options.lightTruckColour);
- if(kind==='person')return person(personOptions);
- if(kind==='harbour12')return harbour12();
- if(kind==='harbour18'||kind==='harbour24')return cruiser(kind,seed);
+ if(kind==='person')return person(personOptions,seed);
+ if(kind==='harbour12')return fitDoors(harbour12(),options);
+ if(kind==='harbour18'||kind==='harbour24')return fitDoors(cruiser(kind,seed),options);
  if(kind==='a320')return airbus(seed);
  if(kind==='cessna')return cessna(seed);
- if(kind==='house')return house(seed,layout,options);
+ if(kind==='house')return fitDoors(house(seed,layout,options),options);
  if(kind==='gazebo'||kind==='pergola')return gardenStructure(kind,seed);
+ if(kind==='garage')return garage(seed,options);
  if(kind==='garden-shed')return gardenShed(seed,layout,options);
- if(kind==='greenhouse')return greenhouse(seed,layout,options);
- if(isCommercialPlan(kind))return commercialBuilding(kind,seed,layout,options.hall,options);
+ if(kind==='greenhouse')return fitDoors(greenhouse(seed,layout,options),options);
+ if(isCommercialPlan(kind))return fitDoors(commercialBuilding(kind,seed,layout,options.hall,options),options);
  let generators={tree:s=>tree(s,layout,treeStyle),car,saloon:s=>vehicle('saloon',s),hatchback:s=>vehicle('hatchback',s),'sports-car':s=>vehicle('sports-car',s),van:s=>vehicle('van',s),'4x4-truck':s=>vehicle('4x4-truck',s),lorry:s=>vehicle('lorry',s),bench,lamppost,'litter-bin':litterBin,postbox,'road-sign':roadSign,shrub,planter,'picnic-table':picnicTable,bicycle,pallet},f=generators[kind];
  if(!f)throw Error(`Unknown object type: ${kind}`);
  let bounds={car:[2.1,4.45],saloon:[2.1,4.45],hatchback:[2.1,4.1],'sports-car':[2.2,4.25],van:[2.2,5.25],'4x4-truck':[2.6,4.85],lorry:[2.5,6.7],tree:[.45,.45],lamppost:[.16,.16],postbox:[.55,.48],dumpster:[1.6,.85]},size=bounds[kind];

@@ -1,6 +1,5 @@
 import * as T from 'three';
 import {addLandscapeRoads} from './landscape-roads.js';
-import {addTrees} from '../assets/outdoor/trees.js';
 import {waterBuffers} from './water-buffers.js';
 import {addWater} from './landscape.js';
 import {height as defaultHeight,localPosition} from '../world/world.js';
@@ -17,7 +16,7 @@ import {addQuays} from './quays.js';
 import {addTerrainPatches} from './terrain-patches.js';
 
 
-export function createTerrainTile(t,origin,terrainMat,roads,grassAreas=[],landscape,showTileLines=true,airfield,removedTrees,structures=[],grid,patches=[]){
+export function createTerrainTile(t,origin,terrainMat,roads,grassAreas=[],landscape,showTileLines=true,airfield,structures=[],grid,patches=[]){
  const {quays,blocks}=polygonLayers(structures),surface=landscape?.terrainSurface??landscape;
  const height=surface?.height??((x,z)=>airfieldHeight(airfield,x,z,defaultHeight(x,z)));
  const g=new T.Group(),n=subdivisions,step=t.size/n;
@@ -37,7 +36,7 @@ export function createTerrainTile(t,origin,terrainMat,roads,grassAreas=[],landsc
  };
  let ground=new T.Mesh(geo,terrainMat);ground.receiveShadow=true;ground.userData.surfaceFaces=surfaceIndices.length/3;
  // During a stroke only deform the ground mesh. Rebuild the complete
- // affected tiles (water, roads, grass and trees) once on release.
+ // affected tiles (water, roads and grass) once on release.
  g.userData.previewTerrain=bounds=>{
   const p=geo.attributes.position;
   for(let i=0;i<p.count;i++){
@@ -54,19 +53,11 @@ export function createTerrainTile(t,origin,terrainMat,roads,grassAreas=[],landsc
  g.userData.updatePatches=next=>{
   if(patchMesh){g.remove(patchMesh);for(const resource of patchMesh.userData.owned)resource.dispose();}
   patchMesh=addTerrainPatches(g,t,next,overlayPositions,surfaceIndices);
-  g.userData.updatePatchTrees?.(next);
  };
  g.userData.updatePatches(patches);
  if(landscape)addWater(g,grid?.water===undefined?waterBuffers(t,data):grid.water);
  if(landscape?.roadNetwork)addLandscapeRoads(g,t,n,data,landscape.roadNetwork,grid?.roads);
  if(t.size===64)addGrass(g,t,landscape,roads,airfield,height,grassAreas);
- if(t.size<=128){
-  g.userData.updatePatchTrees=next=>{
-   for(const mesh of g.userData.treeMeshes??[]){g.remove(mesh);mesh.dispose();}
-   addTrees(g,t,roads,landscape,verts,n,airfield,removedTrees,grid?.trees,next);
-  };
-  g.userData.updatePatchTrees(patches);
- }
  let region={minX:t.x,minZ:t.z,maxX:t.x+t.size,maxZ:t.z+t.size};
  if(!landscape)g.add(createRoadMesh(roads,height,region,Math.max(1,t.size/64)));
  addAirfield(g,t,airfield,overlayPositions,surfaceIndices);

@@ -7,7 +7,7 @@ import {validObjectRecords,addWorldObject} from '../src/world/objects.js';
 import {validFeature,validFeatures,featurePath,grassExclusionArea,pointInFeatureArea} from '../src/world/features.js';
 import {spawnSync} from 'node:child_process';
 import {mappedStyle} from '../src/world/osm-roads.js';
-import {createTrafficGraph} from '../src/world/traffic.js';
+import {createTrafficGraph} from '../src/world/traffic-graph.js';
 import {validWorld} from '../src/world/world-validation.js';
 import {islandFile,initialIslandWorld,validIslandWorld} from '../src/world/alderney-world.js';
 import {parkingBuildingChoices,updateParkingBuildingSelector} from '../src/editor/parking-buildings.js';

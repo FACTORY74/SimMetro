@@ -9,21 +9,20 @@ import {createGrassRefreshQueue} from '../src/streaming/grass-refresh.js';
 
 test('streamed grass updates are spread out, coalesced and skip replaced tiles',()=>{
  const a={key:'a'},b={key:'b'},old={},replacement={},other={};
- const tiles=new Map([['a',{g:old}],['b',{g:other}]]),callbacks=[],updated=[];
- const queue=createGrassRefreshQueue(tiles,(t,g)=>updated.push([t.key,g]),work=>callbacks.push(work));
+ const tiles=new Map([['a',{g:old}],['b',{g:other}]]),updated=[];
+ const queue=createGrassRefreshQueue(tiles,(t,g)=>updated.push([t.key,g]));
  queue.request(a,old);queue.request(a,old);queue.request(b,other);
- assert.equal(callbacks.length,1);
  tiles.set('a',{g:replacement});
- callbacks.shift()();
+ assert.equal(queue.step(),true);
  assert.deepEqual(updated,[]);
- assert.equal(callbacks.length,1);
- callbacks.shift()();
+ assert.equal(queue.step(),true);
  assert.deepEqual(updated,[['b',other]]);
+ assert.equal(queue.step(),false);
  queue.request(a,replacement);queue.request(a,replacement);
- callbacks.shift()();
+ queue.step();
  assert.deepEqual(updated,[['b',other],['a',replacement]]);
  queue.request(a,replacement);queue.cancel('a');
- callbacks.shift()();
+ assert.equal(queue.step(),false);
  assert.equal(updated.length,2);
 });
 

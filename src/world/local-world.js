@@ -47,7 +47,7 @@ export function createLocalDraft(key,getStorage=()=>localStorage){
 }
 
 export function createLocalSaver(revision,onStatus,onRevision,endpoint='./api/alderney',draft){
- let pending=null,running=false,blocked=false,conflict=false,backupError=null;
+ let pending=null,running=false,blocked=false,conflict=false,backupError=null,abandoned=false;
  function checkpoint(){
   try{
    if(pending===null)draft?.clear();
@@ -88,15 +88,25 @@ export function createLocalSaver(revision,onStatus,onRevision,endpoint='./api/al
  }
  return {
   enqueue(world){
+   if(abandoned)return;
    pending=JSON.stringify(world);checkpoint();
    if(!conflict)blocked=false;
    if(blocked)onStatus(`Save blocked: the project changed elsewhere. ${backupError?'Browser recovery unavailable. Export now.':'Export your edits before resolving the conflict.'}`,true);
    save();
   },
   retry(){
+   if(abandoned)return;
    blocked=false;checkpoint();
    if(pending===null)onStatus(backupError?`Browser recovery unavailable: ${backupError}`:'Saved to project world file.',!!backupError);
    else save();
+  },
+  canAbandon(){return blocked&&pending!==null;},
+  abandon(){
+   if(running||!blocked||pending===null)throw Error('The save status changed. Check the project before continuing.');
+   draft?.clear();
+   // Unload handlers can flush transforms and vehicle positions during reload.
+   abandoned=true;
+   pending=null;
   },
   isDirty(){return running||pending!==null;}
  };

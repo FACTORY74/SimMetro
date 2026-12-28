@@ -257,6 +257,14 @@ function world_person_valid($person) {
     $distance = property_exists($person, 'walkDistance') ? $person->walkDistance : 6;
     $speed = property_exists($person, 'walkSpeed') ? $person->walkSpeed : 1.05;
     $seat = property_exists($person, 'seatHeight') ? $person->seatHeight : $height * .25;
+    if (property_exists($person, 'skinColour') && (!is_string($person->skinColour) ||
+        !preg_match('/^#[0-9a-f]{6}$/iD', $person->skinColour))) return false;
+    if (property_exists($person, 'footpath') && (!is_string($person->footpath) ||
+        !preg_match('/^[A-Za-z0-9_-]{1,100}$/D', $person->footpath))) return false;
+    foreach (['headSeed', 'bodySeed', 'legsSeed', 'shoesSeed'] as $key) {
+        if (property_exists($person, $key) && (!world_number($person->$key) || $person->$key < 0 ||
+            $person->$key > 4294967295 || floor($person->$key) != $person->$key)) return false;
+    }
     return in_array($gender, ['neutral', 'female', 'male'], true) && in_array($pose, ['stand', 'walk', 'sit'], true) &&
         world_number($distance) && $distance >= 2 && $distance <= 20 &&
         world_number($speed) && $speed >= .2 && $speed <= 1.8 &&
@@ -264,7 +272,7 @@ function world_person_valid($person) {
 }
 
 function world_interior_kind($kind) {
-    return in_array($kind, ['interior-custom', 'interior-plant-floor', 'interior-plant-table', 'interior-plant-sill', 'interior-chair', 'interior-desk', 'interior-table', 'interior-sofa', 'interior-shelf', 'interior-toilet', 'interior-sink', 'interior-prep', 'interior-counter', 'interior-reception', 'interior-rack', 'interior-conveyor', 'interior-machine', 'interior-workbench', 'interior-locker', 'interior-gondola', 'interior-chiller', 'interior-checkout', 'interior-display', 'interior-rail', 'interior-mirror', 'interior-lamp', 'interior-bed', 'interior-wardrobe', 'interior-bath', 'interior-fridge'], true);
+    return in_array($kind, ['interior-custom', 'interior-rug', 'interior-bedside-table', 'interior-table-lamp', 'interior-drawers', 'interior-coffee-table', 'interior-tv-stand', 'interior-cooker', 'interior-monitor', 'interior-screen', 'interior-ceiling-light', 'interior-growing-bench', 'interior-supply', 'interior-pallet', 'interior-plant-floor', 'interior-plant-table', 'interior-plant-sill', 'interior-chair', 'interior-desk', 'interior-table', 'interior-sofa', 'interior-shelf', 'interior-toilet', 'interior-sink', 'interior-prep', 'interior-counter', 'interior-reception', 'interior-rack', 'interior-conveyor', 'interior-machine', 'interior-workbench', 'interior-locker', 'interior-gondola', 'interior-chiller', 'interior-checkout', 'interior-display', 'interior-rail', 'interior-mirror', 'interior-lamp', 'interior-bed', 'interior-wardrobe', 'interior-bath', 'interior-fridge'], true);
 }
 
 function world_interior_options_valid($record) {
@@ -279,7 +287,7 @@ function world_interior_options_valid($record) {
             !preg_match('/^#[0-9a-f]{6}$/iD', $record->potColour))) return false;
     }
     if (property_exists($record, 'removedInterior')) {
-        if (!in_array($record->kind, ['house','office','warehouse','factory','garden-shed','greenhouse','industrial-hall','retail','cafe'], true) ||
+        if (!in_array($record->kind, ['house','office','warehouse','factory','garden-shed','garage','greenhouse','industrial-hall','retail','cafe'], true) ||
             !is_array($record->removedInterior) || count($record->removedInterior) > 10000) return false;
         foreach ($record->removedInterior as $id) if (!is_string($id) || !preg_match('/^[a-zA-Z0-9 .|+\-]{1,160}$/D', $id)) return false;
         if (count(array_unique($record->removedInterior)) !== count($record->removedInterior)) return false;
@@ -305,6 +313,18 @@ function world_interior_options_valid($record) {
         world_number($record->interiorElevation) && abs($record->interiorElevation) <= 200;
 }
 
+function world_open_doors_valid($record) {
+    if (!property_exists($record, 'openDoors')) return true;
+    $doors = $record->openDoors;
+    if (!in_array($record->kind, ['house','office','warehouse','factory','greenhouse','industrial-hall','retail','cafe',
+        'harbour12','harbour18','harbour24','car-workshop','petrol-station','sewage-treatment','water-pumping-station','waste-disposal'], true) ||
+        !is_array($doors) || count($doors) > 256) return false;
+    foreach ($doors as $index) {
+        if (!is_int($index) || $index < 0 || $index >= 256) return false;
+    }
+    return count($doors) === count(array_unique($doors));
+}
+
 function valid_world($world) {
     if (!is_object($world) || ($world->version ?? null) !== 3 ||
         (property_exists($world, 'roadSimplification') && $world->roadSimplification !== 1) ||
@@ -317,14 +337,20 @@ function valid_world($world) {
     foreach ($world->records as $record) {
         if (!is_object($record) || !isset($record->id, $record->kind, $record->x, $record->z, $record->yaw, $record->seed) ||
             !is_string($record->id) || isset($ids[$record->id]) ||
-            (!in_array($record->kind, ['person', 'house', 'office', 'warehouse', 'factory', 'garden-shed', 'greenhouse', 'industrial-hall', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', 'forklift', 'light-truck', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'gazebo', 'pergola', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel', 'skip'], true) &&
+            (!in_array($record->kind, ['iso-container','car-workshop','petrol-station','sewage-treatment','water-pumping-station','waste-disposal', 'person', 'house', 'office', 'warehouse', 'factory', 'garden-shed', 'garage', 'greenhouse', 'industrial-hall', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', 'forklift', 'light-truck', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'gazebo', 'pergola', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel', 'skip'], true) &&
                 !world_interior_kind($record->kind)) ||
-            !world_interior_options_valid($record) ||
+            !world_interior_options_valid($record) || !world_open_doors_valid($record) ||
+            (property_exists($record, 'containerSize') && ($record->kind !== 'iso-container' ||
+                !in_array($record->containerSize, ['10ft','20ft','40ft','40ft-high'], true))) ||
+            (property_exists($record, 'containerColour') && ($record->kind !== 'iso-container' ||
+                !in_array($record->containerColour, ['blue','red','green','orange','white','grey','yellow'], true))) ||
             (property_exists($record, 'lightTruckColour') && ($record->kind !== 'light-truck' ||
                 !is_string($record->lightTruckColour) || !preg_match('/^#[0-9a-f]{6}$/iD', $record->lightTruckColour))) ||
             (property_exists($record, 'name') && (!is_string($record->name) ||
                 ($nameLength = preg_match_all('/[\s\S]/u', $record->name)) === false || $nameLength > 80)) ||
-            (property_exists($record, 'doorsOpen') && ($record->kind !== 'garden-shed' || !is_bool($record->doorsOpen))) ||
+            (property_exists($record, 'garageDoors') && ($record->kind !== 'garage' || !is_int($record->garageDoors) ||
+                $record->garageDoors < 0 || $record->garageDoors > 7)) ||
+            (property_exists($record, 'doorsOpen') && (!in_array($record->kind, ['garden-shed','iso-container'], true) || !is_bool($record->doorsOpen))) ||
             (property_exists($record, 'shed') && ($record->kind !== 'garden-shed' || !is_object($record->shed) ||
                 !world_number($record->shed->width ?? null) || $record->shed->width < 1.5 || $record->shed->width > 6 ||
                 !world_number($record->shed->length ?? null) || $record->shed->length < 1.2 || $record->shed->length > 10 ||
@@ -340,7 +366,7 @@ function valid_world($world) {
             !world_number($record->x) || !world_number($record->z) || !world_number($record->yaw) || !world_number($record->seed) ||
             (property_exists($record, 'person') && ($record->kind !== 'person' || !world_person_valid($record->person))) ||
             (property_exists($record, 'treeSpecies') && ($record->kind !== 'tree' ||
-                !in_array($record->treeSpecies, ['oak', 'willow', 'conifer', 'birch'], true))) ||
+                !in_array($record->treeSpecies, ['oak', 'willow', 'conifer', 'birch', 'maple', 'beech', 'poplar', 'cherry', 'scots-pine', 'cypress'], true))) ||
             (property_exists($record, 'treeStyle') && ($record->kind !== 'tree' || $record->treeStyle !== 'landscape')) ||
             (property_exists($record, 'housePlan') && ($record->kind !== 'house' ||
                 !in_array($record->housePlan, ['bungalow', 'terrace', 'family', 'garden', 'detached', 'villa'], true))) ||

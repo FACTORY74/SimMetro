@@ -31,6 +31,7 @@ export function planGeometry(){
  return {rooms,walls,connections,windows,room,wall};
 }
 
+export const garageApron=1.25,rearLanding=.65;
 const shedEntrance={porchWidth:1.28,stepWidth:1.16,porchDepth:.35,run:.6};
 const commercialEntrance={...entrance,porchDepth:1.05};
 const accessSize=r=>r.kind==='garden-shed'?shedEntrance:r.kind&&r.kind!=='house'?commercialEntrance:entrance;
@@ -39,6 +40,11 @@ export function buildingFootprint(record,w,d){
  const {x,z,yaw}=record,c=Math.cos(yaw),s=Math.sin(yaw);
  const {porchWidth,stepWidth,porchDepth,run}=accessSize(record);
  const a=w/2+.09,b=d/2+.09,p=porchWidth/2,t=stepWidth/2;
+ if(record.kind==='garage'){
+  const rear=-d/2-rearLanding,front=d/2+garageApron;
+  return [[-a,-b],[-.625,-b],[-.625,rear],[.625,rear],[.625,-b],[a,-b],[a,front],[-a,front]]
+   .map(([u,v])=>({x:x+c*u+s*v,z:z-s*u+c*v}));
+ }
  const front=d/2+porchDepth,end=front+run;
  return [[-a,-b],[a,-b],[a,b],[p,b],[p,front],[t,front],[t,end],
   [-t,end],[-t,front],[-p,front],[-p,b],[-a,b]]
@@ -79,7 +85,8 @@ export function buildingBlocked(plan,x,z,feet){
   const closed=level===s.level?s.end:s.start;
   if(Math.abs(x-s.x)<s.w/2+.29&&Math.abs(z-closed)<.34)return true;
  }
- return plan.walls.some(b=>b.level===level && Math.abs(x-b.x)<b.w/2+.29 && Math.abs(z-b.z)<b.d/2+.29);
+ const blocks=b=>b.level===level&&Math.abs(x-b.x)<b.w/2+.29&&Math.abs(z-b.z)<b.d/2+.29;
+ return plan.walls.some(blocks)||!!plan.doorWalls?.some(blocks);
 }
 
 // Keep the same outside footprint as the porch and steps change height.

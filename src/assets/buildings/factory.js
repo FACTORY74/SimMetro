@@ -1,7 +1,7 @@
 import {rng} from '../../world/world.js';
 const steel=0x354952,alloy=0x9bafaf,orange=0xd98a38,timber=0xad8058,card=0xc7a475;
 
-// The two roller shutters are closed. The central personnel door is open.
+// The moving shutters fit between these fixed guides and bollards.
 export function industrialExterior(add,plan,accent){
  const {w,d,rise}=plan,front=d/2,warehouse=plan.kind==='warehouse';
  add(0,2.84,front+.62,3.6,.18,1.48,accent);
@@ -12,8 +12,6 @@ export function industrialExterior(add,plan,accent){
   function shutter(u,y,v,a,b,c,colour){
    add(x+u,y,side*(front+v),a,b,c,colour);
   }
-  shutter(0,2.1,0,4.35,4.2,.22,steel);
-  for(let i=0;i<14;i++)shutter(0,.15+i*.3,0,4.12,.26,.26,alloy);
   shutter(0,4.36,.11,4.65,.32,.48,accent);
   for(const sign of [-1,1]){
    const u=sign*2.26;

@@ -1,5 +1,18 @@
 // Dimensions match the existing commercial furniture generators.
 export const interiorItems={
+ 'interior-rug':['Rug',1.9,2.65,'rug'],
+ 'interior-bedside-table':['Bedside table',0.54,0.49,'bedside table'],
+ 'interior-table-lamp':['Table lamp',0.25,0.25,'lamp'],
+ 'interior-drawers':['Chest of drawers',1.32,0.48,'drawers'],
+ 'interior-coffee-table':['Coffee table',0.67,1.17,'coffee table'],
+ 'interior-tv-stand':['Television stand',0.5,1.5,'television stand'],
+ 'interior-cooker':['Cooker',0.65,0.62,'cooker'],
+ 'interior-monitor':['Monitor',0.91,0.22,'monitor'],
+ 'interior-screen':['Presentation screen',1.65,0.08,'screen'],
+ 'interior-ceiling-light':['Ceiling light',1.25,0.32,'ceiling light'],
+ 'interior-growing-bench':['Growing bench',0.86,2,'Growing bench'],
+ 'interior-supply':['Stock shelving',2,0.54,'supply'],
+ 'interior-pallet':['Loaded pallet',1.35,1.12,'pallet'],
  'interior-plant-floor':['Houseplant - floor',.48,.48,'plant'],
  'interior-plant-table':['Houseplant - table',.19,.19,'plant'],
  'interior-plant-sill':['Houseplant - windowsill',.115,.115,'plant'],
@@ -37,6 +50,14 @@ export function interiorItemKey(item){
  return [item.level,item.type,x,y,z].join('|');
 }
 
+// Older edited living-room rugs were saved as one plain box. Recognise the
+// original geometry even if the owner has renamed the object.
+export function isRug(record){
+ if(record?.kind==='interior-rug')return true;
+ if(record?.kind!=='interior-custom'||record.interiorPieces?.length!==1)return false;
+ const [,,,w,h,d,colour]=record.interiorPieces[0];
+ return w===1.9&&h===.035&&d===2.65&&colour===0xb57a5d;
+}
 export const isHouseplant=kind=>interiorItems[kind]?.[3]==='plant';
 export const defaultPotColour='#b76241';
 
@@ -45,7 +66,7 @@ export function validInteriorOptions(record){
  if(record.potColour!==undefined&&(!isHouseplant(record.kind)||typeof record.potColour!=='string'||
   !/^#[0-9a-f]{6}$/i.test(record.potColour)))return false;
  if(record.removedInterior!==undefined&&(
-  !['house','office','warehouse','factory','garden-shed','greenhouse','industrial-hall','retail','cafe'].includes(record.kind)||
+  !['house','office','warehouse','factory','garden-shed','garage','greenhouse','industrial-hall','retail','cafe'].includes(record.kind)||
   !Array.isArray(record.removedInterior)||record.removedInterior.length>10000||
   new Set(record.removedInterior).size!==record.removedInterior.length||
   !record.removedInterior.every(id=>typeof id==='string'&&id.length>0&&id.length<=160&&
@@ -80,6 +101,8 @@ export function interiorRecords(building,rise,item,id){
  }
  if(item.plant)return [plantRecord(item,id)];
  const captured=captureInteriorItem(item.boxes,item.level,rise);
+ if(item.type==='rug')return [{id,kind:'interior-rug',seed:item.seed??building.seed,...floor,
+  ...position(captured.x,captured.z),interiorElevation:captured.interiorElevation}];
  const record={id,kind:'interior-custom',name:item.type,...position(captured.x,captured.z),seed:0,
   ...floor,interiorPieces:captured.interiorPieces,interiorElevation:captured.interiorElevation,
   ...(item.light?{interiorLight:item.light}:{})};

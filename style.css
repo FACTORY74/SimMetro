@@ -68,6 +68,8 @@ body.controller-active #help{display:none}
 #drive-status{margin-top:8px;max-width:320px;font-size:13px;color:#b5ddcb}
 #local-save{max-width:300px;margin:6px 0;font-size:12px;color:#b5ddcb}
 #local-save[data-failed=true]{padding:8px;border-left:3px solid #ff9a83;background:#492b28;color:#ffe0d6}
+#local-save button{margin-top:5px}
+#abandon-edits{color:#ffe0d6;border-color:#ff9a83}
 
 #terrain-edit #terrain-enabled{width:19px;height:19px;accent-color:#52f6ee;cursor:pointer}
 #terrain-history{display:flex;gap:6px}
@@ -118,6 +120,9 @@ body.terrain-active #help{display:none}
  #terrain-toolbar label,#terrain-toolbar label[for=terrain-strength]{grid-template-columns:1fr;flex:1 1 40%;border:0}
 }
 
+#rug-options:not([hidden]){display:flex;align-items:center;gap:12px;margin:9px 0;font-size:13px;line-height:1.5}
+#rug-preview{width:76px;height:106px;border-radius:2px}
+#rug-reroll{margin-top:6px}
 #seed-paint{margin:7px 0;font-size:13px}
 #seed-swatch{display:inline-block;width:24px;height:15px;border:1px solid #abb8bb;border-radius:3px;vertical-align:middle;margin-right:5px}
 

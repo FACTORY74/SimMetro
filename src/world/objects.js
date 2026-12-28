@@ -11,12 +11,21 @@ import {validStacks} from './stacks.js';
 import {validLightTruckOptions} from './light-truck.js';
 import {isInteriorItem,validInteriorOptions} from './interior-items.js';
 
+const doorKinds=new Set(['house','office','warehouse','factory','greenhouse','industrial-hall','retail','cafe',
+ 'harbour12','harbour18','harbour24','car-workshop','petrol-station','sewage-treatment','water-pumping-station','waste-disposal']);
+function validOpenDoors({kind,openDoors}){
+ return doorKinds.has(kind)&&Array.isArray(openDoors)&&openDoors.length<=256&&
+  openDoors.every(i=>Number.isInteger(i)&&i>=0&&i<256)&&new Set(openDoors).size===openDoors.length;
+}
+
 export function validObjectRecords(records,limit=1_000_000){
  if(!Array.isArray(records)||records.length>limit)return false;
  let ids=new Set();
  for(let record of records){
   if(!record||typeof record.id!=='string'||ids.has(record.id)||!validContainerOptions(record)||!validSkipOptions(record)||!validLightTruckOptions(record)||!validInteriorOptions(record)||!isServiceSite(record.kind)&&!isCommercialPlan(record.kind)&&!isIndustrial(record.kind)&&!isInteriorItem(record.kind)&&!['interior-custom','person','house','tree','car','saloon','hatchback','sports-car','f40','forklift','light-truck','4x4-truck','cessna','a320','harbour12','harbour18','harbour24','bench','lamppost','litter-bin','postbox','road-sign','shrub','planter','picnic-table','gazebo','pergola','van','lorry','bicycle','pallet'].includes(record.kind)||
    record.name!==undefined&&(typeof record.name!=='string'||[...record.name].length>80)||
+   record.openDoors!==undefined&&!validOpenDoors(record)||
+   record.garageDoors!==undefined&&(record.kind!=='garage'||!Number.isInteger(record.garageDoors)||record.garageDoors<0||record.garageDoors>7)||
    record.shed!==undefined&&(record.kind!=='garden-shed'||!validShed(record.shed))||
    record.greenhouse!==undefined&&(record.kind!=='greenhouse'||!validGreenhouse(record.greenhouse))||
    record.hall!==undefined&&(record.kind!=='industrial-hall'||!validHall(record.hall))||

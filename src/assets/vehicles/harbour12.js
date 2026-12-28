@@ -85,7 +85,7 @@ export function surfaceDetails(geometry,part,ids){
  return materials(part);
 }
 
-// Reuse the decoded geometry and its GPU meshlets across chunk lifetimes.
+// Reuse the decoded geometry across chunk lifetimes.
 // Each boat still owns its glazing opacity and cabin visibility.
 const parts=new Map();
 function mesh(part){

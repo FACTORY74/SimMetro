@@ -4,6 +4,11 @@ import {featurePath,pointInFeatureArea,isLinearFeature} from '../world/features.
 import {hash} from '../world/world.js';
 
 const hedgeFoliage=new T.IcosahedronGeometry(1,1);
+// Shared so that every drive and flower bed is drawn by one batch each.
+const groundMaterials={
+ tarmac:new T.MeshLambertMaterial({color:0x3f4240,side:T.DoubleSide,depthWrite:false}),
+ soil:new T.MeshLambertMaterial({color:0x493423,side:T.DoubleSide})
+};
 
 function boxInstances(group,color,boxes){
  if(!boxes.length)return;
@@ -14,12 +19,14 @@ function boxInstances(group,color,boxes){
  mesh.instanceMatrix.needsUpdate=true;group.add(mesh);
 }
 export function createFeature(feature,height){
- let group=new T.Group(),anchor=feature.points[0],base=height(anchor.x,anchor.z),owned=[];
+ let group=new T.Group(),anchor=feature.points[0],base=height(anchor.x,anchor.z),owned=[],updateDetail;
  const pos=p=>({x:p.x-anchor.x,z:p.z-anchor.z,y:height(p.x,p.z)-base});
  if(feature.kind.endsWith('hedge')){
   const path=featurePath(feature),tall=feature.kind==='tall-hedge',h=tall?1.8:.9,width=tall?1.05:.8,boxes=[],crowns=[];
+  const distant=[],bounds=new T.Box3();
   function plant(point,yaw,length){
    const p=pos(point);
+   bounds.expandByPoint({x:point.x,y:p.y+base,z:point.z});
    boxes.push({x:p.x,y:p.y+h*.35,z:p.z,w:width*.7,h:h*.7,d:length+.25,yaw});
    crowns.push({p,yaw,tint:.9+.2*hash(Math.round(point.x*10),Math.round(point.z*10),71)});
   }
@@ -27,6 +34,13 @@ export function createFeature(feature,height){
    const a=path[i-1],b=path[i],length=Math.hypot(b.x-a.x,b.z-a.z),count=Math.max(1,Math.ceil(length/.4)),step=length/count,yaw=Math.atan2(b.x-a.x,b.z-a.z);
    for(let j=0;j<count;j++){
     const t=j/count;plant({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t},yaw,step);
+    // Reuse the terrain samples for short runs of distant foliage.
+    const n=j%4+1;
+    if(n===4||j===count-1){
+     const first=boxes[boxes.length-n],last=boxes.at(-1);
+     distant.push({x:(first.x+last.x+step*Math.sin(yaw))/2,z:(first.z+last.z+step*Math.cos(yaw))/2,
+      y:(first.y+last.y)/2+h*.13,w:width*.92,h:h*.96,d:n*step+.24,yaw});
+    }
    }
    if(i===path.length-1)plant(b,yaw,step);
   }
@@ -37,6 +51,19 @@ export function createFeature(feature,height){
    mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,colour.setHex(0x527b3d).multiplyScalar(tint));
   }
   mesh.instanceMatrix.needsUpdate=true;group.add(mesh);
+  const far=new T.Group();
+  boxInstances(far,0x4b7138,distant);
+  for(const part of far.children)part.raycast=()=>{};
+  far.visible=false;
+  const near=group.children.slice();
+  group.add(far);
+  // Use the entire path so flying near either end keeps full foliage.
+  updateDetail=(eye,range)=>{
+   const coarse=bounds.distanceToPoint(eye)>range+(far.visible?0:12);
+   if(coarse===far.visible)return;
+   far.visible=coarse;
+   for(const part of near)part.visible=!coarse;
+  };
  }else if(feature.kind.endsWith('fence')){
   let path=featurePath(feature),boxes=[],tall=feature.kind==='tall-fence',h=tall?1.8:1.05;
   for(let i=1;i<path.length;i++){
@@ -64,10 +91,10 @@ export function createFeature(feature,height){
   }
   for(let [a,b,c] of triangles)triangle(points[a],points[b],points[c],0);
   let geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geometry.computeVertexNormals();owned.push(geometry);
-  let surfaceMaterial=new T.MeshLambertMaterial({color:feature.kind==='tarmac-drive'?0x3f4240:0x493423,side:T.DoubleSide});owned.push(surfaceMaterial);
+  const surfaceMaterial=groundMaterials[feature.kind==='tarmac-drive'?'tarmac':'soil'];
   let mesh=new T.Mesh(geometry,surfaceMaterial);
   // Roads draw next; the driveway must not leave depth that would hide them.
-  if(feature.kind==='tarmac-drive'){surfaceMaterial.depthWrite=false;mesh.renderOrder=1;}
+  if(feature.kind==='tarmac-drive')mesh.renderOrder=1;
   group.add(mesh);
   if(feature.kind==='flower-bed'){
    let xs=points.map(p=>p.x),zs=points.map(p=>p.z),flowers=[[],[],[]],colors=[0xe8b6a7,0xf2d779,0xc4a2d8];
@@ -81,7 +108,7 @@ export function createFeature(feature,height){
  }
  group.traverse(object=>{if(object.isMesh){object.receiveShadow=true;object.castShadow=isLinearFeature(feature.kind);}});
  group.userData.owned=owned;
- return {group,x:anchor.x,y:base,z:anchor.z};
+ return {group,x:anchor.x,y:base,z:anchor.z,updateDetail};
 }
 
 export function createFeatureHandles(height){

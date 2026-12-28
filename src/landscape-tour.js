@@ -15,7 +15,7 @@ export function setupTour(landscape,visit,editable=true){
  $('mode').textContent='Enter editor [E]';
  $('island-flight').hidden=false;
  $('reset').textContent='Start point';
- $('help').textContent=(editable?'E editor · Right-drag in editor to look · ':'')+'F board boat, pilot at helm or enter nearby vehicle or aircraft, otherwise fly / land · WASD move · Shift faster · Space up · Q down · Esc get out / release mouse';
+ $('help').textContent=(editable?'E editor · Right-drag in editor to look · ':'')+'F board boat, pilot at helm or enter nearby vehicle or aircraft, otherwise fly / land · WASD move · Shift run / faster · 1 first person · 3 third person · Space up · Q down · Esc get out / release mouse';
  $('tour').hidden=false;
  $('terrain-credit').hidden=landscape.id!=='alderney';
  $('roads-credit').hidden=landscape.id!=='alderney';

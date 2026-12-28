@@ -1,0 +1,58 @@
+{
+  "records": [
+    {
+      "id": "user-1798372178859-18",
+      "kind": "interior-plant-table",
+      "x": -513.326,
+      "z": -1089.698,
+      "supportId": "osm-building-318796519",
+      "floorLevel": 0,
+      "interiorElevation": 0.4559999859929085,
+      "yaw": 0,
+      "seed": 19,
+      "potSeed": 18,
+      "potColour": "#b76241",
+      "tileKey": "-9,-18"
+    },
+    {
+      "id": "osm-building-318796519",
+      "kind": "house",
+      "x": -514.539,
+      "z": -1088.375,
+      "yaw": 0.933,
+      "seed": 318796519,
+      "housePlan": "terrace",
+      "tileKey": "-9,-18"
+    },
+    {
+      "id": "user-1797550056817-3",
+      "kind": "dumpster",
+      "x": -573.639,
+      "z": -1108.965,
+      "yaw": 1.494,
+      "seed": 4,
+      "tileKey": "-9,-18"
+    },
+    {
+      "id": "user-1797550092550-4",
+      "kind": "bench",
+      "x": -573.712,
+      "z": -1092.583,
+      "yaw": 4.717,
+      "seed": 5,
+      "tileKey": "-9,-18"
+    },
+    {
+      "id": "edited-tree:-66:-141",
+      "kind": "tree",
+      "x": -526.318,
+      "z": -1124.112,
+      "yaw": 1.454,
+      "seed": 3177331598,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-18"
+    }
+  ],
+  "features": []
+}

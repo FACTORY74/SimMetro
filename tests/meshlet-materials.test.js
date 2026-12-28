@@ -35,7 +35,7 @@ test('glazing leaves the opaque pipeline only while a real interior is visible',
  }
 });
 
-test('interiors restore meshlet eligibility after fading and keep transparent materials separate',()=>{
+test('interiors restore their shared materials after fading and keep transparent materials separate',()=>{
  const opaque={opacity:1,transparent:false,alphaHash:false,clone(){return {...this};},dispose(){this.disposed=true;}};
  const glass={...opaque,transparent:true,opacity:.4};
  const originals=[opaque,glass,opaque];

@@ -30,6 +30,7 @@ export function vehicleSamples(bounds){
 export function vehicleBuildingBlocked(pose,bounds,building,level=0){
  const {plan,r}=building,rect={...pose,w:bounds.w,d:bounds.d};
  const obstacles=[...plan.walls.filter(part=>part.level===level),
+  ...(plan.doorWalls??[]).filter(part=>part.level===level),
   ...(plan.kind==='industrial-hall'||plan.kind==='greenhouse'?(plan.activeBenches??plan.furniture).filter(part=>part.level===level):[]),
   ...plan.flights.filter(stair=>stair.level===level||stair.level+1===level).map(stair=>({
    x:stair.x,z:(stair.start+stair.end)/2,w:stair.w+.2,d:Math.abs(stair.start-stair.end)+.2

@@ -12,7 +12,6 @@ test('renderer imports stay on the game origin and work under /world/',async t=>
  assert.equal(imports.three,imports['three/webgpu']);
  const hosted=new URL('world/',base);
  for(const path of [imports.three,imports['three/tsl'],
-  imports['three/addons/']+'pipelines/MeshletDrawingPipeline.js',
   imports['three/addons/']+'tsl/display/GTAONode.js']){
   assert.ok(new URL(path,hosted).href.startsWith(hosted.href),path);
   const response=await fetch(new URL(path,base),{method:'HEAD'});

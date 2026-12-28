@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTrafficStream,trafficFrames,createJourneySelector} from '../src/streaming/traffic-stream.js';
-import {createTrafficSimulation,trafficDebugTrace} from '../src/world/traffic.js';
+import {createTrafficSimulation} from '../src/world/traffic.js';
+import {trafficDebugTrace} from '../src/world/traffic-trace.js';
 
 const points={a:{x:0,z:0},b:{x:0,z:100}};
 const ways=[{id:'road',roadType:'residential',nodes:['a','b'],segments:[{kind:'line'}]}];

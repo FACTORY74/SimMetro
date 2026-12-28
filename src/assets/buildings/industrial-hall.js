@@ -121,12 +121,8 @@ export function hallExterior(group,add,surface,plan){
   add(side*1.22,2.72,front+.57,.065,.07,1.14,iron);
  }
  add(0,2.85,front+.6,2.85,.16,1.34,a.accent);
- // Closed roller door is part of the front wall. Keep the central walking
- // entrance open and let the existing generator fit its steps to the terrain.
  const x=a.shutterX,width=a.shutterWidth;
- add(x,1.75,front+.12,width,3.5,.09,a.accent);
- for(let i=1;i<23;i++)add(x,i*.15,front+.17,width,.022,.035,iron);
  for(const side of sides)add(x+side*(width/2+.05),1.78,front+.16,.13,3.56,.2,trim);
  add(x,3.58,front+.24,width+.34,.32,.48,iron);
- add(x,.1,front+.2,width,.2,.09,iron);
+
 }

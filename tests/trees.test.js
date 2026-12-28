@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {treeSpecies,treeForm,meshHeight,treesForTile,validRemovedTrees} from '../src/world/trees.js';
+import {worldTreeSeed,treeSpecies,treeForm,treesForTile,validRemovedTrees} from '../src/world/trees.js';
 import {treeMesh} from '../src/world/tree-mesh.js';
 import {alderney} from '../src/world/alderney.js';
 import {createRoadNetwork} from '../src/world/roads.js';
@@ -49,13 +49,20 @@ test('tree trunks cross the soil and extend into the crown',()=>{
  }
 });
 
-test('anchors use the terrain mesh diagonal, including both faces of an uneven cell',()=>{
- const vertices=[0,2,0, 2,4,0, 0,8,2, 2,20,2];
- assert.equal(meshHeight(vertices,1,2,0,0),2);
- assert.equal(meshHeight(vertices,1,2,.5,.5),4);
- assert.equal(meshHeight(vertices,1,2,1,1),6);
- assert.equal(meshHeight(vertices,1,2,1.5,1.5),13);
- assert.equal(meshHeight(vertices,1,2,2,2),20);
+test('middle distance trees are far cheaper and keep their silhouette',()=>{
+ for(const species of treeSpecies){
+  const full=treeMesh(species),simple=treeMesh(species,0,true);
+  assert.ok(simple.colors.length<full.colors.length*.6,species);
+  assert.ok(simple.colors.length<=320,species);
+  for(const axis of [0,1,2]){
+   const extent=mesh=>{
+    const values=mesh.positions.filter((_,i)=>i%3===axis);
+    return Math.max(...values)-Math.min(...values);
+   };
+   // Dropping the surface roots narrows only the soil line.
+   assert.ok(Math.abs(extent(simple)-extent(full))<extent(full)*.2,species+' axis '+axis);
+  }
+ }
 });
 
 test('landscape trees keep the same positions, species and sizes across tile splits',()=>{
@@ -152,4 +159,27 @@ test('editor trees retain seeded variation and can specify a species',()=>{
  }
  assert.ok(!validObjectRecords([{...record,kind:'bench',treeSpecies:'oak'}]));
  assert.ok(!validObjectRecords([{...record,treeSpecies:'unknown'}]));
+});
+
+test('world tree seed refreshes the mix while preserving cell locations and clearings',()=>{
+ const tile={x:1024,z:1024,size:512};
+ const first=treesForTile(tile,[]),removed=new Set(first.slice(0,15).map(t=>t.id));
+ const current=treesForTile(tile,[],undefined,removed);
+ const alternate=treesForTile(tile,[],undefined,removed,worldTreeSeed+1);
+ const locations=trees=>trees.map(({id,x,z})=>({id,x,z}));
+ assert.deepEqual(current,first.slice(15));
+ assert.deepEqual(locations(current),locations(alternate));
+ assert.ok(current.every((tree,i)=>tree.seed!==alternate[i].seed));
+ assert.ok(current.some((tree,i)=>tree.species!==alternate[i].species));
+ assert.deepEqual(new Set(current.map(t=>t.species)),new Set(treeSpecies.filter(s=>s!=='willow')));
+ assert.deepEqual(new Set(Array.from({length:500},(_,i)=>treeForm(i,undefined,true).species)),new Set(treeSpecies));
+});
+
+test('bank and upland trees have different species mixes',()=>{
+ const tile={x:1024,z:1024,size:512};
+ const mix=properties=>new Set(treesForTile(tile,[],{
+  sample:()=>({kind:'grass',slope:.1,...properties})
+ }).map(t=>t.species));
+ assert.deepEqual(mix({water:4,depth:-1}),new Set(['willow','poplar','birch']));
+ assert.deepEqual(mix({height:150}),new Set(['conifer','scots-pine','birch']));
 });

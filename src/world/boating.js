@@ -59,9 +59,10 @@ export function deckHeight({u,v,h},plan){
  return 1.19;
 }
 
-export function walkDeck(p,du,dv,plan){
+export function walkDeck(p,du,dv,plan,door){
  const steps=Math.max(1,Math.ceil(Math.hypot(du,dv)/.055));
  function move(u,v){
+  if(door&&!door.clear&&p.h<2&&Math.abs(v-door.z)<.2&&Math.abs(u)<door.width/2+.13)return;
   const h=deckHeight({u,v,h:p.h},plan);
   if(h!==null&&Math.abs(h-p.h)<.16)p={u,v,h};
  }

@@ -1,34 +1,23 @@
 import * as T from 'three/webgpu';
 import {pass,mix,vec4} from 'three/tsl';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
-import {MeshletDrawingPipeline} from 'three/addons/pipelines/MeshletDrawingPipeline.js';
-
-// Three's meshlet path normally submits every clustered object for GPU
-// culling. Reject whole meshes first, using each pass's own camera. The
-// GPU still handles occlusion and LOD within the surviving meshes.
-class WorldDrawingPipeline extends MeshletDrawingPipeline{
- isCulled(object,camera){
-  if(this._shadowPass&&!object.castShadow)return true;
-  return T.StandardDrawingPipeline.prototype.isCulled.call(this,object,camera);
- }
-}
 
 export async function createWorldView(scene,camera,showTimings){
  const mobile=matchMedia('(pointer: coarse)').matches;
  const renderer=new T.WebGPURenderer({antialias:true});
  await renderer.init();
  const webgpu=renderer.backend.isWebGPUBackend;
- // New meshlet batches compile compute and draw pipelines mid-frame. Keep
- // that path available for comparison without interrupting ordinary travel.
- const pipeline=webgpu&&new URLSearchParams(location.search).has('meshlets')?new WorldDrawingPipeline({
-  dag:true,occlusionCulling:true,lodThreshold:mobile?2:1,shadowLodThreshold:2
- }):null;
- if(pipeline)renderer.drawingPipeline=pipeline;
  renderer.shadowMap.enabled=true;
  renderer.shadowMap.type=T.PCFShadowMap;
  renderer.toneMapping=T.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.05;
- renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.5));
+ let scale=1;
+ function setResolution(next){
+  scale=next;
+  const ratio=Math.min(devicePixelRatio,mobile?1:1.5)*scale;
+  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+ }
+ setResolution(scale);
  renderer.setSize(innerWidth,innerHeight);
  // Reconstruct normals from the same depth used for opaque geometry.
  // No separate traversal or substitute material pass for ambient occlusion.
@@ -48,8 +37,7 @@ export async function createWorldView(scene,camera,showTimings){
   if(post)post.render();else renderer.render(scene,camera);
  }
  return {
-  renderer,
-  prepareModel:pipeline?group=>pipeline.prepareAsync(group,camera):null,
+  renderer,mobile,setResolution,
   async prepare(){
    await renderer.compileAsync(scene,camera);
    // Warm the renderer's session cache with the real shadow and colour passes.
@@ -68,7 +56,7 @@ export async function createWorldView(scene,camera,showTimings){
    draw();
    if(webgpu)await renderer.backend.device.queue.onSubmittedWorkDone();
   },
-  resize:(w,h)=>renderer.setSize(w,h),
+  resize(w,h){setResolution(scale);renderer.setSize(w,h);},
   render(){
    const measure=supported&&!pending;
    if(measure)timer.begin();
@@ -82,12 +70,10 @@ export async function createWorldView(scene,camera,showTimings){
    }
   },
   stats(){
-   return pipeline?'WebGPU / '+pipeline.info.clusters.toLocaleString()+' meshlets':
-    (webgpu?'WebGPU / ':'WebGL compatibility / ')+renderer.info.render.triangles.toLocaleString()+' tris';
+   return (webgpu?'WebGPU / ':'WebGL compatibility / ')+renderer.info.render.triangles.toLocaleString()+' tris';
   },
   timings(){
-   const gpu=ms===null?'':'\nGPU '+ms.toFixed(2)+' ms';
-   return gpu+(pipeline?'\n'+pipeline.info.triangles.toLocaleString()+' meshlet triangle slots / bias x'+pipeline.info.lodBias.toFixed(2):'');
+   return ms===null?'':'\nGPU '+ms.toFixed(2)+' ms';
   }
  };
 }

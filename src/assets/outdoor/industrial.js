@@ -1,5 +1,6 @@
 import {tinted} from '../../rendering/tinted.js';
 import * as T from 'three';
+import {doorMotion} from '../../world/doors.js';
 import {containerColliders,industrialSpec} from '../../world/industrial.js';
 import {skipJunk} from './skip-junk.js';
 
@@ -100,12 +101,12 @@ function container({box},{w,d,h,paint},group,record,colliders){
  for(let i=-3;i<=3;i++)box(i*.29,h/2,-d/2+.065,.15,h-.23,.07,paint);
  const doors=sides.map(side=>containerDoor(w,d,h,paint,side));
  for(const door of doors)group.add(door);
- function setDoorsOpen(opened){
-  for(const door of doors)door.rotation.y=opened?door.userData.openAngle:0;
-  colliders.splice(0,colliders.length,...containerColliders(opened,w,d));
- }
- setDoorsOpen(record.doorsOpen===true);
- return {setDoorsOpen,interior:()=>containerInterior({w,d,h,paint}),shelterHeight:h};
+ let visible;
+ const motion=doorMotion(record.doorsOpen===true,1.15,fraction=>{
+  visible=fraction>0;
+  for(const door of doors)door.rotation.y=door.userData.openAngle*fraction;
+ },clear=>colliders.splice(0,colliders.length,...containerColliders(clear,w,d)));
+ return {...motion,showContainerInterior:()=>visible,interior:()=>containerInterior({w,d,h,paint}),shelterHeight:h};
 }
 function rail({box,local,profile}){
  box(0,.09,0,3.66,.18,.61,0x96968c);

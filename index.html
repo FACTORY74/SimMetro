@@ -14,9 +14,11 @@
   <div id="local-save-status" role="status" aria-live="polite"></div>
   <button id="retry-local-save" hidden>Retry saving</button>
   <button id="export-unsaved" hidden>Export unsaved edits</button>
+  <button id="abandon-edits" hidden>Abandon edits</button>
  </div>
  <button id="mode" hidden>Enter editor [E]</button> <button id="reset">Start point</button> <button id="controller-toggle" aria-pressed="false">Controller</button>
  <button id="island-flight" hidden>Fly [F]</button>
+ <button id="benchmark" hidden>Flight benchmark</button>
  <button id="drive-action" hidden>Drive [F]</button>
  <div id="drive-status" role="status" hidden></div>
  <button id="container-action" hidden>Open container [E]</button>
@@ -172,7 +174,7 @@
  <div id="object-edit">
  <p>Drag an object or default landscape tree to move it, or use arrow keys relative to the camera and [ / ] to rotate. Edit its name, X/Z, yaw, seed or tree species and Apply changes, or use Delete selected to clear it.</p>
  <label hidden>Asset <select id="kind">
-<optgroup label="Buildings"><option value="house">House</option><option value="office">Office building</option><option value="warehouse">Warehouse</option><option value="factory">Factory</option><option value="retail">Retail outlet</option><option value="cafe">Cafe</option></optgroup><optgroup label="People"><option value="person">Walking mannequin</option></optgroup><optgroup label="Street furniture"><option value="bench">Bench</option><option value="lamppost">Lamppost</option><option value="litter-bin">Litter bin</option><option value="postbox">Postbox</option><option value="road-sign">Road sign</option></optgroup><optgroup label="Gardens"><option value="garden-shed">Garden shed</option><option value="tree">Tree (varied)</option><option value="tree:oak">Oak</option><option value="tree:willow">Weeping willow</option><option value="tree:conifer">Conifer</option><option value="tree:birch">Silver birch</option><option value="shrub">Shrub</option><option value="planter">Planter</option><option value="picnic-table">Picnic table</option><option value="gazebo">Gazebo</option><option value="pergola">Pergola</option></optgroup><optgroup label="Vehicles"><option value="cessna">Cessna 172</option><option value="a320">Airbus A320</option><option value="harbour12">Harbour 12 cruiser</option><option value="harbour18">Harbour 18 cruiser</option><option value="harbour24">Harbour 24 cruiser</option><option value="car">Car (varied)</option><option value="saloon">Saloon car</option><option value="hatchback">Hatchback</option><option value="sports-car">2-seat sports car</option><option value="f40">Ferrari F40</option><option value="forklift">Forklift truck</option><option value="light-truck">Light truck</option><option value="van">Van</option><option value="4x4-truck">4x4 truck</option><option value="lorry">Lorry</option><option value="bicycle">Bicycle</option></optgroup><optgroup label="Commercial and industrial"><option value="crate">Crate</option><option value="dumpster">Dumpster</option><option value="pallet">Pallet</option><option value="barrel">Barrel</option></optgroup></select></label>
+<optgroup label="Buildings"><option value="house">House</option><option value="garage">Car garage</option><option value="office">Office building</option><option value="warehouse">Warehouse</option><option value="factory">Factory</option><option value="retail">Retail outlet</option><option value="cafe">Cafe</option></optgroup><optgroup label="People"><option value="person">Person</option></optgroup><optgroup label="Street furniture"><option value="bench">Bench</option><option value="lamppost">Lamppost</option><option value="litter-bin">Litter bin</option><option value="postbox">Postbox</option><option value="road-sign">Road sign</option></optgroup><optgroup label="Gardens"><option value="garden-shed">Garden shed</option><option value="tree">Tree (varied)</option><option value="shrub">Shrub</option><option value="planter">Planter</option><option value="picnic-table">Picnic table</option><option value="gazebo">Gazebo</option><option value="pergola">Pergola</option></optgroup><optgroup label="Vehicles"><option value="cessna">Cessna 172</option><option value="a320">Airbus A320</option><option value="harbour12">Harbour 12 cruiser</option><option value="harbour18">Harbour 18 cruiser</option><option value="harbour24">Harbour 24 cruiser</option><option value="car">Car (varied)</option><option value="saloon">Saloon car</option><option value="hatchback">Hatchback</option><option value="sports-car">2-seat sports car</option><option value="f40">Ferrari F40</option><option value="forklift">Forklift truck</option><option value="light-truck">Light truck</option><option value="van">Van</option><option value="4x4-truck">4x4 truck</option><option value="lorry">Lorry</option><option value="bicycle">Bicycle</option></optgroup><optgroup label="Commercial and industrial"><option value="crate">Crate</option><option value="dumpster">Dumpster</option><option value="pallet">Pallet</option><option value="barrel">Barrel</option></optgroup></select></label>
  <fieldset id="shed-options" hidden>
   <legend>Garden shed</legend>
   <label>Size (ft) <select id="shed-size"><option value="">Custom</option></select></label>
@@ -244,11 +246,18 @@
  <div id="person-options" hidden>
   <label>Person height (m) <input id="person-height" type="number" min="0.8" max="2.4" step="0.05" value="1.75"></label>
   <label>Gender / build <select id="person-gender"><option value="neutral">Neutral</option><option value="female">Female</option><option value="male">Male</option></select></label>
+  <label>Skin colour <select id="person-skin"><option value="">Auto (from seed)</option></select></label>
+  <label>Head seed <input id="person-head" type="number" min="0" step="1" placeholder="Auto"></label>
+  <label>Body seed <input id="person-body" type="number" min="0" step="1" placeholder="Auto"></label>
+  <label>Legs seed <input id="person-legs" type="number" min="0" step="1" placeholder="Auto"></label>
+  <label>Shoes seed <input id="person-shoes" type="number" min="0" step="1" placeholder="Auto"></label>
+  <button type="button" id="person-randomise">Randomise look</button>
   <label>Person pose <select id="person-pose"><option value="walk">Walk route</option><option value="stand">Stand</option><option value="sit">Sit</option></select></label>
+  <label>Footpath or road ID <input id="person-footpath" type="text" maxlength="100" placeholder="None: walk straight"></label>
   <label>Walking distance (m) <input id="person-distance" type="number" min="2" max="20" step="0.5" value="6"></label>
   <label>Walking speed (m/s) <input id="person-speed" type="number" min="0.2" max="1.8" step="0.05" value="1.05"></label>
   <label>Seat height above ground (m) <input id="person-seat" type="number" min="0.1" step="0.01" value="0.4375"></label>
-  <p>Place on dry ground. X/Z is the route start; yaw points towards its other end. Select a mannequin and Apply changes to edit it. Sit is a rig pose, not automatic bench attachment.</p>
+  <p>Place on dry ground. X/Z is the route start; yaw points towards its other end. Select a person and Apply changes to edit them. Blank appearance fields follow the object seed. Sit is a rig pose, not automatic bench attachment.</p>
   <div id="person-status" role="status" aria-live="polite"></div>
  </div>
  <label>Yaw ° <input id="yaw" type="number" step="15"></label><label>Seed <input id="seed" type="number" step="1"></label>
@@ -256,6 +265,10 @@
   <label>Pot seed <input id="pot-seed" type="number" step="1" value="0"></label>
   <label>Pot colour <input id="pot-colour" type="color" value="#b76241"></label>
   <p>Seed changes the foliage. Pot seed changes the sides and profile.</p>
+ </div>
+ <div id="rug-options" hidden>
+  <canvas id="rug-preview" width="152" height="212" aria-label="Rug pattern preview"></canvas>
+  <div><div id="rug-design"></div><button type="button" id="rug-reroll">New pattern</button></div>
  </div>
  <div id="seed-paint" hidden><span id="seed-swatch"></span> <span id="seed-colour"></span></div>
  <div id="house-options" hidden>

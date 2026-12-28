@@ -4,10 +4,9 @@ import {createTerrainPool,workerCount} from '../src/streaming/terrain-pool.js';
 import {createTileStream} from '../src/streaming/tiles.js';
 import {waterBuffers} from '../src/rendering/water-buffers.js';
 import {terrainBuffers} from '../src/rendering/terrain-buffers.js';
-import {terrainGrid,terrainJob,kinds} from '../src/streaming/terrain-grid.js';
+import {terrainGrid,kinds} from '../src/streaming/terrain-grid.js';
 import {configureSurface} from '../src/world/terrain-surface.js';
 import {landscape} from '../src/world/landscape.js';
-import {treesForTile} from '../src/world/trees.js';
 
 function setup(count=1){
  const workers=[],state={edits:{revision:0,serialize:()=>[]},roads:[],quays:[]};
@@ -104,17 +103,3 @@ test('transferred terrain matches local geometry, including quay cuts and both n
  }
 });
 
-test('worker-prepared trees match local generation and respect current removals',()=>{
- const map=landscape('test','test',()=>({height:15,water:0}),[]);
- configureSurface(map,()=>undefined,()=>[]);
- let count=0;
- for(let x=-256;x<256;x+=64){
-  const tile={x,z:64,size:64},job=terrainJob(tile,map);
-  const copy=structuredClone(job,{transfer:[job.positions.buffer,job.water.buffer,job.kind.buffer,job.edges.buffer]});
-  const removed=new Set(copy.trees.filter((_,i)=>i%2===0).map(tree=>tree.id));
-  assert.deepEqual(copy.trees.filter(tree=>!removed.has(tree.id)),treesForTile(tile,[],map,removed));
-  count+=copy.trees.length;
- }
- assert.ok(count>0);
- assert.equal(terrainJob({x:0,z:0,size:256},map).trees,undefined);
-});
