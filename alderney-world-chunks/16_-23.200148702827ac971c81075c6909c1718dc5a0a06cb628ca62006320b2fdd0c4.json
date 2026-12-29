@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:139:-179",
+      "kind": "tree",
+      "x": 1086.757,
+      "z": -1457.553,
+      "yaw": 3.109,
+      "seed": 3911727569,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "16,-23"
+    }
+  ],
+  "features": []
+}

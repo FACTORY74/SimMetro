@@ -90,3 +90,16 @@ test('the player gait settles both feet under the body after stopping, and reset
  const moved=stepGait(gait,{x:500,y:0,z:500,yaw:0},dt,flat);
  assert.ok(Math.abs(moved.feet.left.contact.x-500)<.2);
 });
+
+test('walking can resume while a foot is settling after turning in place',()=>{
+ const gait=createGait({height:1.75}),root={x:0,y:0,z:0,yaw:0};
+ stepGait(gait,root,dt,flat);
+ root.yaw=Math.PI;
+ stepGait(gait,root,dt,flat);
+ assert.ok(gait.feet.left.settle);
+ const previous={...gait.feet.left.point};
+ root.z+=.05;
+ const pose=stepGait(gait,root,dt,flat);
+ assert.ok(Number.isFinite(pose.feet.left.contact.x));
+ assert.deepEqual(gait.feet.left.from,{x:previous.x-root.x,z:previous.z-root.z});
+});

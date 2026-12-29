@@ -1,0 +1,27 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:142:-182",
+      "kind": "tree",
+      "x": 1174.416,
+      "z": -1469.196,
+      "yaw": 3.293,
+      "seed": 311365170,
+      "treeSpecies": "maple",
+      "treeStyle": "landscape",
+      "tileKey": "18,-23"
+    },
+    {
+      "id": "edited-tree:144:-183",
+      "kind": "tree",
+      "x": 1172.361,
+      "z": -1470.39,
+      "yaw": 1.427,
+      "seed": 3186427576,
+      "treeSpecies": "maple",
+      "treeStyle": "landscape",
+      "tileKey": "18,-23"
+    }
+  ],
+  "features": []
+}

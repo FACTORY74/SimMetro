@@ -65,6 +65,7 @@ export function stepGait(state,root,dt,ground,airborne=false,vy=0,driver=null,cl
    foot.planted=false;foot.settle=null;lift=h*(.012+tuck*(lead?.165:.105));
   }else if(moving){
    const p=(state.phase+shift)%1,half=duty*cycle/2;
+   const settling=!!foot.settle;
    foot.settle=null;
    if(p<duty){
     if(!foot.planted){
@@ -76,7 +77,7 @@ export function stepGait(state,root,dt,ground,airborne=false,vy=0,driver=null,cl
     const ox=foot.point.x-rest.x,oz=foot.point.z-rest.z,away=Math.hypot(ox,oz),limit=h*.24;
     if(away>limit)foot.point={x:rest.x+ox*limit/away,z:rest.z+oz*limit/away};
    }else{
-    if(foot.planted){foot.from={x:foot.point.x-root.x,z:foot.point.z-root.z};foot.planted=false;}
+    if(foot.planted||settling||!foot.from){foot.from={x:foot.point.x-root.x,z:foot.point.z-root.z};foot.planted=false;}
     const s=(p-duty)/(1-duty),u=smooth(s);
     const to={x:lateral.x+state.dir.x*half,z:lateral.z+state.dir.z*half};
     foot.point={x:root.x+foot.from.x+(to.x-foot.from.x)*u,z:root.z+foot.from.z+(to.z-foot.from.z)*u};

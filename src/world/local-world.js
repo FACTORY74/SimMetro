@@ -23,35 +23,123 @@ export async function loadEditableLocalWorld(revision,validWorld,endpoint='./api
 }
 
 export function createLocalDraft(key,getStorage=()=>localStorage){
- let previous=null;
+ let previous=null,recordBase=null;
+ const baseKey=`${key}:record-base`;
  function storage(){
   const store=getStorage();
   if(store.getItem(key)!==previous)throw Error('Another editor tab changed the recovery draft. Export your edits.');
   return store;
  }
+ function saveSerialized(revision,world){
+  if(typeof world!=='string')throw Error('Serialized world is required.');
+  const raw=`{"revision":${JSON.stringify(revision)},"world":${world}}`;
+  const store=storage();
+  if(recordBase&&previous===null){store.removeItem(baseKey);recordBase=null;}
+  store.setItem(key,raw);previous=raw;
+  if(recordBase){store.removeItem(recordBase.key);recordBase=null;}
+ }
+ function saveRecordSnapshot(revision,base,records){
+  const store=storage();
+  if((recordBase&&recordBase.data!==base||!recordBase)&&previous!==null)return false;
+  const existing=store.getItem(baseKey);
+  if(existing!==base){
+   if(previous!==null)throw Error('The recovery draft base changed in another tab.');
+   store.setItem(baseKey,base);
+  }
+  recordBase={key:baseKey,data:base};
+  const raw=`{"revision":${JSON.stringify(revision)},"recordBase":${JSON.stringify(baseKey)},"records":${records}}`;
+  store.setItem(key,raw);previous=raw;
+  return true;
+ }
  return {
   load(validWorld=()=>true){
-   const raw=getStorage().getItem(key);
-   if(raw===null)return null;
+   const store=getStorage(),raw=store.getItem(key);
+   if(raw===null){store.removeItem(baseKey);previous=null;recordBase=null;return null;}
    const draft=JSON.parse(raw);
-   if(typeof draft.revision!=='string'||!/^[a-f0-9]{64}$/.test(draft.revision)||!draft.world||!validWorld(draft.world))throw Error('Invalid recovery draft.');
+   if(typeof draft.revision!=='string'||!/^[a-f0-9]{64}$/.test(draft.revision))throw Error('Invalid recovery draft.');
+   let world=draft.world,base=null;
+   if(draft.recordBase!==undefined){
+    if(draft.recordBase!==baseKey||!Array.isArray(draft.records))throw Error('Invalid recovery draft.');
+    const data=store.getItem(draft.recordBase);
+    if(data===null)throw Error('Missing recovery draft base.');
+    world={...JSON.parse(data),records:draft.records};base={key:draft.recordBase,data};
+   }
+   if(!world||!validWorld(world))throw Error('Invalid recovery draft.');
    previous=raw;
-   return draft;
+   recordBase=base;
+   return {revision:draft.revision,world};
   },
   save(revision,world){
-   const raw=JSON.stringify({revision,world});
-   storage().setItem(key,raw);previous=raw;
+   saveSerialized(revision,JSON.stringify(world));
   },
-  clear(){storage().removeItem(key);previous=null;}
+  saveSerialized,
+  saveRecordSnapshot,
+  get hasRecordSnapshot(){return !!recordBase;},
+  clear({retainRecordBase=false}={}){
+   const store=storage();
+   store.removeItem(key);previous=null;
+   if(recordBase&&!retainRecordBase){store.removeItem(recordBase.key);recordBase=null;}
+  }
  };
 }
 
-export function createLocalSaver(revision,onStatus,onRevision,endpoint='./api/alderney',draft){
- let pending=null,running=false,blocked=false,conflict=false,backupError=null,abandoned=false;
+// World geometry and terrain stay unchanged while a vehicle is driven.
+export function createRecordWorldSnapshot(world){
+ if(!Array.isArray(world.records))throw Error('World records are required.');
+ const base=JSON.stringify({...world,records:undefined}),prefix=base.slice(0,-1);
+ const fromSerialized=records=>`${prefix}${prefix.length>1?',':''}"records":${records}}`;
+ return {
+  base,fromSerialized,
+  serialize(records){
+   if(!Array.isArray(records))throw Error('World records are required.');
+   return fromSerialized(JSON.stringify(records));
+  }
+ };
+}
+
+export function createLocalSaveTransport(spawn=()=>new Worker(new URL('./local-world-save-worker.js',import.meta.url),{type:'module'}),base=globalThis.location?.href){
+ let worker=null,request=null;
+ function fail(error){
+  worker?.terminate();worker=null;
+  const pending=request;request=null;
+  pending?.reject(error);
+ }
+ return (endpoint,options)=>new Promise((resolve,reject)=>{
+  if(request){reject(Error('A world save is already in progress.'));return;}
+  try{
+   if(!worker){
+    worker=spawn();
+    worker.onerror=event=>{
+     event.preventDefault?.();
+     fail(Error(`World save worker failed: ${event.message||'unknown error'}`));
+    };
+    worker.onmessageerror=()=>fail(Error('World save worker returned an unreadable message.'));
+    worker.onmessage=({data})=>{
+     if(!request)return;
+     const pending=request;request=null;
+     if(typeof data?.error==='string')pending.reject(Error(data.error));
+     else if(typeof data?.ok==='boolean'&&typeof data.status==='number'&&typeof data.body==='string')
+      pending.resolve({ok:data.ok,status:data.status,json:async()=>JSON.parse(data.body)});
+     else{request=pending;fail(Error('World save worker returned an invalid response.'));}
+    };
+   }
+   request={resolve,reject};
+   worker.postMessage({endpoint:new URL(endpoint,base).href,options});
+  }catch(error){
+   if(request)fail(error);else reject(error);
+  }
+ });
+}
+
+export function createLocalSaver(revision,onStatus,onRevision,endpoint='./api/alderney',draft,request=fetch){
+ let pending=null,running=false,blocked=false,conflict=false,backupError=null,abandoned=false,retainRecordBase=false;
  function checkpoint(){
   try{
-   if(pending===null)draft?.clear();
-   else draft?.save(revision,JSON.parse(pending));
+   if(pending===null)draft?.clear({retainRecordBase});
+   else if(!pending.base||!draft?.saveRecordSnapshot?.(revision,pending.base,pending.records)){
+    if(draft?.saveSerialized)draft.saveSerialized(revision,pending.world);
+    else draft?.save(revision,JSON.parse(pending.world));
+   }
    backupError=null;
   }catch(error){backupError=error.message;}
  }
@@ -61,9 +149,9 @@ export function createLocalSaver(revision,onStatus,onRevision,endpoint='./api/al
   let snapshot=pending;
   onStatus(backupError?`Browser recovery unavailable: ${backupError} Saving project world…`:'Saving project world…',!!backupError);
   try{
-   let response=await fetch(endpoint,{
+   let response=await request(endpoint,{
     method:'PUT',headers:{'Content-Type':'application/json','X-SimMetro-Local':'1'},
-    body:JSON.stringify({revision,world:JSON.parse(snapshot)})
+    body:`{"revision":${JSON.stringify(revision)},"world":${snapshot.world}}`
    });
    let result=await response.json();
    if(!response.ok){
@@ -86,13 +174,33 @@ export function createLocalSaver(revision,onStatus,onRevision,endpoint='./api/al
    if(pending!==null&&!blocked)save();
   }
  }
+ function enqueuePending(snapshot){
+  pending=snapshot;checkpoint();
+  if(!conflict)blocked=false;
+  if(blocked)onStatus(`Save blocked: the project changed elsewhere. ${backupError?'Browser recovery unavailable. Export now.':'Export your edits before resolving the conflict.'}`,true);
+  save();
+ }
+ function enqueueSerialized(world){
+  if(abandoned)return;
+  if(typeof world!=='string')throw Error('Serialized world is required.');
+  retainRecordBase=false;
+  enqueuePending({world});
+ }
  return {
-  enqueue(world){
+  enqueue(world){if(!abandoned)enqueueSerialized(JSON.stringify(world));},
+  enqueueRecordSnapshot(snapshot,records){
    if(abandoned)return;
-   pending=JSON.stringify(world);checkpoint();
-   if(!conflict)blocked=false;
-   if(blocked)onStatus(`Save blocked: the project changed elsewhere. ${backupError?'Browser recovery unavailable. Export now.':'Export your edits before resolving the conflict.'}`,true);
-   save();
+   if(typeof snapshot?.base!=='string'||typeof snapshot.fromSerialized!=='function'||!Array.isArray(records))throw Error('Invalid record snapshot.');
+   const serialized=JSON.stringify(records);
+   retainRecordBase=true;
+   enqueuePending({world:snapshot.fromSerialized(serialized),base:snapshot.base,records:serialized});
+  },
+  finishRecordSnapshots(){
+   retainRecordBase=false;
+   if(pending===null&&draft?.hasRecordSnapshot){
+    checkpoint();
+    if(backupError)onStatus(`Browser recovery cleanup failed: ${backupError}`,true);
+   }
   },
   retry(){
    if(abandoned)return;

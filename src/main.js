@@ -44,7 +44,7 @@ import {loadSharedWorld,loadSharedObjectChunks} from './world/shared-world.js';
 import {createObjectChunkStream,objectChunkKey} from './world/object-chunks.js';
 import {createPlayerPosition} from './world/player-position.js';
 import {createLockedLook} from './rendering/locked-look.js';
-import {loadLocalWorld,loadEditableLocalWorld,createLocalSaver,createLocalDraft} from './world/local-world.js';
+import {loadLocalWorld,loadEditableLocalWorld,createLocalSaver,createLocalDraft,createRecordWorldSnapshot,createLocalSaveTransport} from './world/local-world.js';
 import {validObjectRecords,addWorldObject,defaultTreeObject,addDefaultTreeObject} from './world/objects.js';
 import {validFeature,grassExclusionArea,isLinearFeature,isTerrainPatch,pointInFeatureArea} from './world/features.js';
 import {createStreetlights} from './rendering/streetlights.js';
@@ -127,7 +127,7 @@ $('mode').hidden=sharedMode;
 const positionScope=(sharedMode?'shared:':'local:')+new URL('.',location.href).pathname;
 let playerPosition,updateMap,savedPlayerPosition=null;
 const positionSaveError=message=>{$('position-save-status').textContent=message??'';};
-let aboard=null,boardingJump=null,driving=null,driveDirty=false,driveNotice='',sitting=null,climbing=null,jumpStart=null,jumpRecoil=null;
+let aboard=null,boardingJump=null,driving=null,driveDirty=false,driveNotice='',drivingSnapshot=null,sitting=null,climbing=null,jumpStart=null,jumpRecoil=null;
 let minimapRange=150,lastMinimap=0,showTileLines=$('tile-lines').checked;
 let controllerEnabled=false,touchLook=null;
 const touchPointers=new Map(),touchButtons=[...document.querySelectorAll('[data-control]')];let objectChunkManifest=null,objectChunkStream=null,objectChunkRetryAt=0,localStreamRevision=null,localHydration=null,localStreamingReady=false,localResume=null;
@@ -172,7 +172,7 @@ function setupLocalSaver(revision,endpoint,pendingDraft){
    try{if(localStorage.getItem(islandStorage)===pendingDraft)localStorage.removeItem(islandStorage);}catch{}
    pendingDraft=null;
   }
- },endpoint,localDraft);
+ },endpoint,localDraft,createLocalSaveTransport());
  $('retry-local-save').onclick=()=>localSaver.retry();
  abandon.onclick=async()=>{
   abandon.disabled=true;
@@ -229,7 +229,8 @@ function setupLocalSaver(revision,endpoint,pendingDraft){
   localStreamRevision=recovery?.revision??loaded.revision;
   setupLocalSaver(recovery?.revision??loaded.revision,endpoint,draft&&JSON.stringify(draft));
   $('local-save-status').textContent='Alderney edits save to '+filename+'.';
-  if(recovery||draft)localSaver.enqueue(a);
+  if(recovery&&localDraft.hasRecordSnapshot)localSaver.enqueueRecordSnapshot(createRecordWorldSnapshot(a),a.records);
+  else if(recovery||draft)localSaver.enqueue(a);
  }else if(!sharedMode){
   $('local-save').hidden=false;
   $('local-save-status').hidden=false;
@@ -258,6 +259,7 @@ if(savedPlayerPosition){
   {x:player.x,y:player.y+1.65,z:player.z});
 }
 function persist(){
+ drivingSnapshot=null;
  if(sharedMode)throw Error('World editing is only available on the local server.');
  if(objectChunkStream)throw Error('Cannot save a partially loaded world.');
  if(localSaver){localSaver.enqueue(worldFile());return true;}
@@ -1309,7 +1311,17 @@ function drivingExit(){
   return true;
  });
 }
-function flushDriving(){if(driveDirty&&(sharedMode||persist()))driveDirty=false;}
+function flushDriving(){
+ if(!driveDirty)return;
+ if(sharedMode){driveDirty=false;return;}
+ if(!localSaver){if(persist())driveDirty=false;return;}
+ if(objectChunkStream)throw Error('Cannot save a partially loaded world.');
+ if(!drivingSnapshot||drivingSnapshot.revision!==terrainEdits.revision)
+  drivingSnapshot={revision:terrainEdits.revision,snapshot:createRecordWorldSnapshot(worldFile())};
+ const current=worldEditor.serialize({...roadData,records,features:[]});
+ localSaver.enqueueRecordSnapshot(drivingSnapshot.snapshot,current.records);
+ driveDirty=false;
+}
 function stopDriving(){if(driving&&!driving.state.airborne){driving.state.speed=0;driving.state.throttle=0;}flushDriving();}
 const flightRotation=new T.Quaternion();
 const driverSeat=new T.Vector3(),driverLook=new T.Quaternion(),driverEuler=new T.Euler(0,0,0,'YXZ');
@@ -1375,6 +1387,8 @@ async function enterVehicle(e){
  if(mode!=='walk'||!$('loading').hidden)return;
  if(!sharedMode&&!(await ensureEditableWorld()))return;
  if(mode!=='walk'||entities.get(e.r.id)!==e)return;
+ if(!sharedMode&&localSaver)
+  drivingSnapshot={revision:terrainEdits.revision,snapshot:createRecordWorldSnapshot(worldFile())};
  savePlayerPosition();keys.clear();clearController();
  boardingJump=null;
  const bounds=e.colliders[0];
@@ -1392,7 +1406,7 @@ async function enterVehicle(e){
 function exitVehicle(){
  if(!driving)return true;
  if(driving.state.airborne)return false;
- driving.state.speed=0;driving.state.throttle=0;keys.clear();clearController();flushDriving();
+ driving.state.speed=0;driving.state.throttle=0;keys.clear();clearController();flushDriving();localSaver?.finishRecordSnapshots();drivingSnapshot=null;
  if(driving.entity.boat){
   standOnBoat(driving.entity,driving.entity.boat.bridge??bridge);
   driving=null;mode='walk';pitch=-.12;

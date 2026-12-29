@@ -1,0 +1,67 @@
+{
+  "records": [
+    {
+      "id": "user-1798587168130-0",
+      "kind": "f40",
+      "x": 1133.961,
+      "z": -1414.738,
+      "yaw": 0.785,
+      "seed": 1,
+      "tileKey": "17,-23"
+    },
+    {
+      "id": "edited-tree:138:-181",
+      "kind": "tree",
+      "x": 1090.127,
+      "z": -1455.099,
+      "yaw": 3.773,
+      "seed": 3487226248,
+      "treeSpecies": "poplar",
+      "treeStyle": "landscape",
+      "tileKey": "17,-23"
+    },
+    {
+      "id": "edited-tree:136:-180",
+      "kind": "tree",
+      "x": 1088.794,
+      "z": -1449.156,
+      "yaw": 2.789,
+      "seed": 3403989050,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "17,-23"
+    },
+    {
+      "id": "edited-tree:138:-178",
+      "kind": "tree",
+      "x": 1092.241,
+      "z": -1418.45,
+      "yaw": 3.048,
+      "seed": 1196620665,
+      "treeSpecies": "cherry",
+      "treeStyle": "landscape",
+      "tileKey": "17,-23"
+    },
+    {
+      "id": "edited-tree:138:-177",
+      "kind": "tree",
+      "x": 1101.015,
+      "z": -1413.729,
+      "yaw": 2.094,
+      "seed": 4090516192,
+      "treeSpecies": "poplar",
+      "treeStyle": "landscape",
+      "tileKey": "17,-23"
+    },
+    {
+      "id": "user-1798587181300-2",
+      "kind": "f40",
+      "x": 1128.069,
+      "z": -1425.149,
+      "yaw": 0.785,
+      "seed": 3,
+      "tileKey": "17,-23"
+    }
+  ],
+  "features": []
+}

@@ -80,6 +80,8 @@ On macOS or Linux, use `npm start`. Open <http://127.0.0.1:8001/> in your browse
 
 The local server enables editing and saves the world manifest to `alderney-world.json` and object data to `alderney-world-chunks/`. Wait for the saved status before closing the page. Back up or publish the manifest and its chunk folder together. **Export Alderney world** creates a single-file JSON backup.
 
+Vehicle positions continue to autosave while driving; their recovery draft reuses the unchanged world data between saves, and uploads run in a worker to avoid interrupting rendering.
+
 Object chunk saves round positions, polygon vertices and curve controls to the nearest millimetre and yaw to 0.001 radians. The editor keeps full precision while you work. Road coordinates and furniture geometry retain their original precision.
 
 The hosted app fetches nearby object chunks as you move. If you edit object data directly in a full-world JSON export, rebuild the canonical chunk files with `npm run build:world-chunks` before publishing.

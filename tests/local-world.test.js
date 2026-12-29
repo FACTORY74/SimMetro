@@ -4,7 +4,7 @@ import {copyFile,mkdir,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/prom
 import os from 'node:os';
 import path from 'node:path';
 import {createLocalServer} from '../scripts/local-server.js';
-import {createLocalSaver,createLocalDraft,loadEditableLocalWorld,loadLocalWorld} from '../src/world/local-world.js';
+import {createLocalSaver,createLocalDraft,createRecordWorldSnapshot,createLocalSaveTransport,loadEditableLocalWorld,loadLocalWorld} from '../src/world/local-world.js';
 import {objectChunkKey} from '../src/world/object-chunks.js';
 
 test('local server saves validated worlds, protects against conflicts, and reloads from disk',async()=>{
@@ -85,11 +85,20 @@ test('local server saves validated worlds, protects against conflicts, and reloa
   let stale=structuredClone(changed);stale.records.find(r=>r.id===moved.id).x+=1;
   assert.equal((await put(first.revision,stale)).status,409);
   assert.equal((await get()).revision,revision);
+  const driving=await get(),records=structuredClone(driving.world.records);
+  records.find(r=>r.id===ferrari.id).x+=2;
+  const snapshot=createRecordWorldSnapshot(driving.world);
+  const vehicleSave=await fetch(`${base}/api/alderney`,{method:'PUT',headers,
+   body:`{"revision":${JSON.stringify(driving.revision)},"world":${snapshot.serialize(records)}}`});
+  assert.equal(vehicleSave.status,200);
+  const driven=await get();
+  assert.equal(driven.world.records.find(r=>r.id===ferrari.id).x,1072.124);
+  assert.deepEqual(driven.world.terrainEdits,driving.world.terrainEdits);
   assert.equal((await fetch(`${base}/import/car_001.glb`)).status,404);
   assert.equal((await fetch(`${base}/import/%2e%2e%2falderney-world.json`)).status,404);
   await writeFile(file,original);
   for(const [name,contents] of originalChunks)await writeFile(path.join(chunkDir,name),contents);
-  assert.equal((await put(revision,stale)).status,409);
+  assert.equal((await put((await vehicleSave.json()).revision,stale)).status,409);
   assert.equal((await get()).revision,first.revision);
   let denied=await fetch(`${base}/src/%2e%2e%2feditor%2fstorage.php`);
   assert.equal(denied.status,403);
@@ -107,6 +116,29 @@ test('switching from streamed exploration to editing rejects a changed or invali
   await assert.rejects(loadEditableLocalWorld('b'.repeat(64),()=>true),/changed elsewhere/);
   await assert.rejects(loadEditableLocalWorld(revision,()=>false),/invalid/);
  }finally{globalThis.fetch=original;}
+});
+
+test('save worker forwards responses and restarts after a worker failure',async()=>{
+ const workers=[];
+ const transport=createLocalSaveTransport(()=>{
+  const worker={postMessage(message){this.message=message;},terminate(){this.terminated=true;}};
+  workers.push(worker);return worker;
+ },'http://127.0.0.1:8001/editor/');
+ const first=transport('./test',{method:'PUT',body:'world'});
+ assert.deepEqual(workers[0].message,{endpoint:'http://127.0.0.1:8001/editor/test',options:{method:'PUT',body:'world'}});
+ await assert.rejects(transport('/test',{}),/already in progress/);
+ workers[0].onmessage({data:{ok:false,status:409,body:'{"error":"conflict"}'}});
+ const response=await first;
+ assert.equal(response.status,409);
+ assert.deepEqual(await response.json(),{error:'conflict'});
+ const failed=transport('/test',{});
+ workers[0].onerror({message:'worker stopped',preventDefault(){}});
+ await assert.rejects(failed,/worker stopped/);
+ assert.equal(workers[0].terminated,true);
+ const retry=transport('/test',{});
+ assert.equal(workers.length,2);
+ workers[1].onmessage({data:{ok:true,status:200,body:'{"revision":"next"}'}});
+ assert.deepEqual(await (await retry).json(),{revision:'next'});
 });
 
 test('local autosave serializes edits, retains failures, and retries the latest snapshot',async()=>{
@@ -143,6 +175,79 @@ function memoryStorage(){
  const values=new Map();
  return {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
 }
+
+test('record snapshots retain the rest of the world while vehicle positions change',()=>{
+ const world={version:3,terrainEdits:[[2,-4,12]],features:[{id:'one'}],records:[{id:'car',x:1,z:2}]};
+ const snapshot=createRecordWorldSnapshot(world),moved=[{id:'car',x:3,z:-5}];
+ assert.deepEqual(JSON.parse(snapshot.serialize(moved)),{...world,records:moved});
+ assert.deepEqual(JSON.parse(snapshot.serialize([])),{...world,records:[]});
+ assert.throws(()=>createRecordWorldSnapshot({}),/records/);
+});
+
+test('serialized vehicle saves retain the latest recovery draft across an in-flight save',async()=>{
+ const original=globalThis.fetch,requests=[],storage=memoryStorage();
+ globalThis.fetch=(url,options)=>new Promise(resolve=>requests.push({body:JSON.parse(options.body),resolve}));
+ const draft=createLocalDraft('draft',()=>storage),saver=createLocalSaver('a'.repeat(64),()=>{},null,'/test',draft);
+ const snapshot=createRecordWorldSnapshot({terrainEdits:[[0,2,4]],records:[]});
+ const first={id:'car',x:1},second={id:'car',x:2};
+ try{
+  saver.enqueueRecordSnapshot(snapshot,[first]);
+  saver.enqueueRecordSnapshot(snapshot,[second]);
+  assert.deepEqual(requests[0].body.world.records,[first]);
+  assert.deepEqual(draft.load().world.records,[second]);
+  assert.ok(storage.getItem('draft:record-base'));
+  requests[0].resolve(Response.json({revision:'b'.repeat(64)}));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(requests[1].body,{revision:'b'.repeat(64),world:{terrainEdits:[[0,2,4]],records:[second]}});
+  requests[1].resolve(Response.json({error:'offline'},{status:503}));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const recoveredDraft=createLocalDraft('draft',()=>storage),recovered=recoveredDraft.load();
+  assert.deepEqual(recovered,requests[1].body);
+  const resumed=createLocalSaver(recovered.revision,()=>{},null,'/test',recoveredDraft);
+  resumed.enqueueRecordSnapshot(createRecordWorldSnapshot(recovered.world),recovered.world.records);
+  requests[2].resolve(Response.json({revision:'c'.repeat(64)}));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(storage.getItem('draft'),null);
+  assert.ok(storage.getItem('draft:record-base'));
+  resumed.finishRecordSnapshots();
+  assert.equal(storage.getItem('draft:record-base'),null);
+ }finally{globalThis.fetch=original;}
+});
+
+test('successive vehicle saves reuse and then release their recovery base',async()=>{
+ const original=globalThis.fetch,requests=[],storage=memoryStorage(),writes=[];
+ const set=storage.setItem;
+ storage.setItem=(key,value)=>{writes.push(key);set(key,value);};
+ globalThis.fetch=(url,options)=>new Promise(resolve=>requests.push({body:JSON.parse(options.body),resolve}));
+ const draft=createLocalDraft('draft',()=>storage),saver=createLocalSaver('a'.repeat(64),()=>{},null,'/test',draft);
+ const snapshot=createRecordWorldSnapshot({terrainEdits:[[2,4,8]],records:[]});
+ try{
+  saver.enqueueRecordSnapshot(snapshot,[{id:'car',x:1}]);
+  requests[0].resolve(Response.json({revision:'b'.repeat(64)}));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(storage.getItem('draft'),null);
+  assert.ok(storage.getItem('draft:record-base'));
+  saver.enqueueRecordSnapshot(snapshot,[{id:'car',x:2}]);
+  assert.equal(writes.filter(key=>key==='draft:record-base').length,1);
+  saver.finishRecordSnapshots();
+  requests[1].resolve(Response.json({revision:'c'.repeat(64)}));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(storage.getItem('draft'),null);
+  assert.equal(storage.getItem('draft:record-base'),null);
+ }finally{globalThis.fetch=original;}
+});
+
+test('record recovery detects missing bases and conflicting tabs',()=>{
+ const storage=memoryStorage(),first=createLocalDraft('draft',()=>storage);
+ const snapshot=createRecordWorldSnapshot({terrainEdits:[[2,4,8]],records:[]});
+ first.saveRecordSnapshot('a'.repeat(64),snapshot.base,JSON.stringify([{id:'car',x:1}]));
+ const second=createLocalDraft('draft',()=>storage);
+ assert.equal(second.load().world.records[0].x,1);
+ first.saveRecordSnapshot('a'.repeat(64),snapshot.base,JSON.stringify([{id:'car',x:2}]));
+ assert.throws(()=>second.saveRecordSnapshot('a'.repeat(64),snapshot.base,'[]'),/Another editor tab/);
+ storage.removeItem('draft:record-base');
+ assert.throws(()=>createLocalDraft('draft',()=>storage).load(),/Missing recovery draft base/);
+});
 
 test('rapid edits survive a failed save and reload with the last acknowledged revision',async()=>{
  const original=globalThis.fetch,requests=[],storage=memoryStorage();
