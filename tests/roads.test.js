@@ -113,13 +113,13 @@ test('a wider side road does not bulge beyond the far side of a T-junction',()=>
   {id:'branch',roadType:'distributor',nodes:['d','b'],segments:[{kind:'line'}]}
  ];
  let roads=compileRoads(points,ways);
- assert.equal(roadSurface(roads,0,3.5),null);
+ assert.equal(roadSurface(roads,0,3.5),'pavement');
  assert.equal(roadSurface(roads,0,5.2),null);
  assert.ok(roadFields(roads,0,3.5).asphalt>0);
  assert.ok(roadFields(roads,0,5.2).pavement>0);
  assert.notEqual(roadSurface(roads,0,-22),null,'unconnected ends retain their rounded caps');
  let reversed=compileRoads(points,[ways[0],{...ways[1],nodes:['b','d']}]);
- assert.equal(roadSurface(reversed,0,3.5),null,'junction clipping also works at a road start');
+ assert.equal(roadSurface(reversed,0,3.5),'pavement','the through pavement remains at a road start');
  let crossing=compileRoads({...points,e:{x:0,z:20}},[
   ...ways,{id:'opposite',roadType:'distributor',nodes:['b','e'],segments:[{kind:'line'}]}
  ]);

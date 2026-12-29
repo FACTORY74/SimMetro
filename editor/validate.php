@@ -346,6 +346,8 @@ function valid_world($world) {
                 !in_array($record->containerColour, ['blue','red','green','orange','white','grey','yellow'], true))) ||
             (property_exists($record, 'lightTruckColour') && ($record->kind !== 'light-truck' ||
                 !is_string($record->lightTruckColour) || !preg_match('/^#[0-9a-f]{6}$/iD', $record->lightTruckColour))) ||
+            (property_exists($record, 'vanColour') && ($record->kind !== 'van' ||
+                !is_string($record->vanColour) || !preg_match('/^#[0-9a-f]{6}$/iD', $record->vanColour))) ||
             (property_exists($record, 'name') && (!is_string($record->name) ||
                 ($nameLength = preg_match_all('/[\s\S]/u', $record->name)) === false || $nameLength > 80)) ||
             (property_exists($record, 'garageDoors') && ($record->kind !== 'garage' || !is_int($record->garageDoors) ||
@@ -410,7 +412,7 @@ function valid_world($world) {
         }
         foreach ($way->segments as $segment) {
             if (!is_object($segment) || !isset($segment->kind) ||
-                !in_array($segment->roadType ?? ($way->roadType ?? null), ['residential', 'distributor', 'unclassified', 'service', 'track', 'pedestrian', 'footway', 'path', 'steps'], true) ||
+                !in_array($segment->roadType ?? ($way->roadType ?? null), ['residential', 'distributor', 'unclassified', 'service', 'track', 'pedestrian', 'footway', 'path', 'steps', 'racetrack', 'race-pit'], true) ||
                 !in_array($segment->kind, ['line', 'quadratic'], true) ||
                 (($segment->kind === 'quadratic' || property_exists($segment, 'control')) &&
                 (!isset($segment->control) || !is_string($segment->control) || !property_exists($world->points, $segment->control)))) return false;

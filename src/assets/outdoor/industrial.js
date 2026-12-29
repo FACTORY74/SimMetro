@@ -48,7 +48,7 @@ function assembly(){
   geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));geo.computeVertexNormals();
   const m=new T.Mesh(geo,finish);m.userData.owned=[geo];return m;
  }
- return {box,cylinder,beam,local,mesh,profile};
+ return {part,box,cylinder,beam,local,mesh,profile};
 }
 function containerDoor(w,d,h,paint,side){
  const door=assembly(),center=-side*w/4,trim=new T.Color(paint).multiplyScalar(.64).getHex();
@@ -76,29 +76,33 @@ function containerInterior({w,d,h,paint}){
   const z=-d/2+i*.32;
   interior.box(side*(w/2-.19),h/2,z,.05,h-.25,.045,trim);
  }
- interior.box(0,h/2,-d/2+.16,w-.2,h-.2,.05,paint);
- interior.box(0,h-.12,0,w-.2,.04,d-.2,trim);
+ interior.box(0,h/2,-d/2+.16,w-.21,h-.18,.05,paint);
+ interior.box(0,h-.12,0,w-.2,.05,d-.2,trim);
  const group=new T.Group(),mesh=interior.mesh();
  mesh.receiveShadow=true;group.add(mesh);
  return group;
 }
 function container({box},{w,d,h,paint},group,record,colliders){
  const trim=new T.Color(paint).multiplyScalar(.64).getHex();
- for(const side of sides)box(side*(w/2-.05),h/2,0,.1,h-.1,d-.14,paint);
- box(0,.05,0,w-.1,.1,d-.14,paint);
- box(0,h-.05,0,w-.1,.1,d-.14,paint);
- box(0,h/2,-d/2+.06,w-.1,h-.1,.12,paint);
+ // Only the corner castings reach the full outside footprint. Recess the
+ // posts, ribs and sheet in turn so they never share an exposed plane.
+ const corner=.17,post=.14;
+ for(const side of sides)box(side*(w/2-.085),h/2,0,.07,h-.16,d-.26,paint);
+ const deckWidth=w-2*(corner+.01);
+ box(0,.05,0,deckWidth,.1,d-.18,paint);
+ box(0,h-.05,0,deckWidth,.1,d-.18,paint);
+ box(0,h/2,-d/2+.095,w-.22,h-.15,.09,paint);
  const count=Math.round(d/.29);
  for(const s of sides){
-  for(let i=1;i<count;i++)box(s*(w/2-.053),h/2,d*(i/count-.5),.062,h-.24,.13,paint);
-  for(const y of [.07,h-.07])box(s*(w/2-.052),y,0,.104,.14,d,trim);
+  for(let i=1;i<count;i++)box(s*(w/2-.045),h/2,d*(i/count-.5),.04,h-.26,.13,paint);
+  for(const y of [.085,h-.085])box(s*(w/2-.11),y,0,.18,.15,d-.16,trim);
   for(const t of sides){
-   box(s*(w/2-.075),h/2,t*(d/2-.075),.15,h,.15,trim);
-   for(const y of [.07,h-.07])box(s*(w/2-.076),y,t*(d/2-.076),.154,.145,.154,dark);
+   const x=s*(w-corner)/2,z=t*(d-corner)/2;
+   box(x,h/2,z,post,h-.27,post,trim);
+   for(const y of [.075,h-.075])box(x,y,z,corner,.15,corner,dark);
   }
  }
- for(let i=1;i<count;i++)box(0,h-.044,d*(i/count-.5),w-.3,.05,.14,paint);
- for(let i=-3;i<=3;i++)box(i*.29,h/2,-d/2+.065,.15,h-.23,.07,paint);
+ for(let i=-3;i<=3;i++)box(i*.29,h/2,-d/2+.045,.15,h-.23,.04,paint);
  const doors=sides.map(side=>containerDoor(w,d,h,paint,side));
  for(const door of doors)group.add(door);
  let visible;
@@ -259,14 +263,28 @@ function turbine({box,cylinder},group){
  nacelle.box(0,20.08,-.39,1.67,.19,3.48,0x34768e);
  nacelle.cylinder(0,20.87,-1.41,.105,.25,red);
  nacelle.local(0,20,1.6,Math.PI/2,0,0,()=>nacelle.cylinder(0,0,0,.55,.92,metal));
+ const blades=turbineRotor();
+ blades.position.set(0,20,2.04);head.add(nacelle.mesh(),blades);group.add(head);
+ return {head,blades};
+}
+function turbineRotor(distant=false){
  const rotor=assembly();
- rotor.local(0,0,.22,Math.PI/2,0,0,()=>rotor.cylinder(0,0,0,.88,1.34,light,.19));
+ if(distant)rotor.box(0,0,.22,1.2,1.2,1.3,light);
+ else rotor.local(0,0,.22,Math.PI/2,0,0,()=>rotor.cylinder(0,0,0,.88,1.34,light,.19));
  for(let i=0;i<3;i++)rotor.local(0,0,0,0,0,i*Math.PI*2/3,()=>{
   rotor.profile([[-.18,.45],[-.54,2.2],[.24,9.42],[.45,9.42],[.32,2],[.18,.45]],.16,0,light);
   rotor.beam([.345,9.4,0],[.38,9.75,0],.2,red,.16);
  });
- const blades=rotor.mesh();blades.position.set(0,20,2.04);head.add(nacelle.mesh(),blades);group.add(head);
- return {head,blades};
+ return rotor.mesh();
+}
+
+// At range the tower and nacelle can turn as one. Keep the blade profile
+// and hub position identical to the close model.
+export function turbineProxyGeometry(){
+ const body=assembly();
+ body.box(0,20,-.36,1.65,1.48,3.5,light);
+ body.part(new T.CylinderGeometry(.44,.87,19.8,6),0,9.9,0,1,1,1,light);
+ return {tower:body.mesh().geometry,blades:turbineRotor(true).geometry};
 }
 // Each prop uses one batched mesh. Local +Z is the public or working face.
 const yard={
@@ -370,17 +388,13 @@ export function industrial(record){
  const spec=industrialSpec(record),{w,d,pad}=spec,group=new T.Group(),body=assembly();
  const result={group,w,d,colliders:[{x:0,z:0,w,d}]};
  if(record.kind==='wind-turbine'){
-  const {head,blades}=turbine(body,group),direction=new T.Vector3(),rotation=new T.Quaternion();
+  const {head,blades}=turbine(body,group);
   result.rotor={head,blades};
   blades.rotation.z=record.seed%6;
-  result.spin=(dt,wind)=>{
-   const speed=Math.hypot(wind.windX,wind.windZ);
-   if(speed>0){
-    group.getWorldQuaternion(rotation).invert();
-    direction.set(-wind.windX,0,-wind.windZ).applyQuaternion(rotation);
-    head.rotation.y=Math.atan2(direction.x,direction.z);
-   }
-   blades.rotation.z=(blades.rotation.z+dt*Math.min(2,speed*.21))%(2*Math.PI);
+  result.spin=(yaw,phase)=>{
+   // Wind direction is in world space. The tower can also rotate in the editor.
+   head.rotation.y=yaw==null?0:yaw-group.rotation.y;
+   blades.rotation.z=record.seed%6+phase;
   };
  }else if(record.kind==='iso-container')Object.assign(result,container(body,spec,group,record,result.colliders));
  else builders[record.kind](body,spec);

@@ -1,35 +1,58 @@
 // The player's body and the first/third person camera. Game logic keeps using the head
 // position; only the rendered camera moves back in third person.
 import {person} from '../assets/people/person.js';
-import {createGait,stepGait} from '../world/player-gait.js';
+import {createGait,stepGait,reachForward} from '../world/player-gait.js';
 import {wrapAngle} from '../world/person.js';
+import {driverPose} from '../world/driver-pose.js';
 
-const look=Object.freeze({height:1.75,gender:'neutral'}),seed=7;
+const look=Object.freeze({
+ height:1.75,gender:'male',skinColour:'#eeb98f',
+ headSeed:14,bodySeed:26,legsSeed:21,shoesSeed:31
+});
 // Over the right shoulder, so the character sits left of the view ahead.
 const boomLength=2,shoulderSide=.65,shoulderRise=.1,sample=.2,hideWithin=.6;
 
 export function createPlayerView(scene){
- const {group,character}=person(look,seed),gait=createGait(look);
+ const {group,character}=person(look),gait=createGait(look);
  scene.add(group);
  let thirdPerson=false,bodyYaw=null,previous=null,boom=boomLength;
+ let inCar=false;
  return {
   group,
   get thirdPerson(){return thirdPerson;},
   setThirdPerson(enabled){thirdPerson=enabled;boom=boomLength;},
+  reach(){reachForward(gait);},
+  drive(dt,vehicle){
+   if(!inCar){
+    gait.last=null;inCar=true;
+   }
+   previous=null;bodyYaw=vehicle.r.yaw;
+   const {root,pose,dip}=driverPose(gait,vehicle.driver,dt);
+   group.quaternion.copy(vehicle.group.quaternion);
+   group.position.copy(root).applyQuaternion(group.quaternion).add(vehicle.group.position);
+   character.showHead(thirdPerson);
+   character.applyPose(pose);
+   return dip;
+  },
   // Third person turns the body to face where it walks; first person faces the view.
-  update(dt,position,yaw,ground,airborne,place){
+  update(dt,position,yaw,ground,airborne,place,vy,firstPerson,seat=null,climb=null){
+   if(inCar){inCar=false;gait.last=null;}
+   character.showHead(!firstPerson);
    let heading=bodyYaw??yaw+Math.PI;
-   if(!thirdPerson)heading=yaw+Math.PI;
+   if(seat||climb)heading=(seat??climb).yaw;
+   else if(!thirdPerson||gait.reach>0)heading=yaw+Math.PI;
    else if(previous){
     const dx=position.x-previous.x,dz=position.z-previous.z,moved=Math.hypot(dx,dz);
     if(moved>dt*.2&&moved<2)heading=Math.atan2(dx,dz);
    }
    previous={x:position.x,z:position.z};
    bodyYaw=bodyYaw===null?heading:bodyYaw+wrapAngle(heading-bodyYaw)*(1-Math.exp(-12*dt));
-   const pose=stepGait(gait,{x:position.x,y:position.y,z:position.z,yaw:bodyYaw},dt,ground,airborne);
+   const pose=stepGait(gait,{x:position.x,y:position.y,z:position.z,yaw:bodyYaw},dt,ground,airborne,vy,
+    seat?{floorSeat:true,seatHeight:seat.y-position.y}:null,climb);
    place(group,pose.position.x,pose.position.y,pose.position.z);
-   group.rotation.y=pose.yaw;
+   group.rotation.set(0,pose.yaw,0);
    character.applyPose(pose);
+   return gait.sit>0?pose.joints.head.y+.055:1.65;
   },
   // Shortens the boom at once behind walls and lets it out again gently.
   chase(dt,eye,yaw,pitch,blocked,floor){

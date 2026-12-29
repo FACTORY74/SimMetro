@@ -10,8 +10,8 @@ import {mappedStyle} from '../src/world/osm-roads.js';
 import {createTrafficGraph} from '../src/world/traffic-graph.js';
 import {validWorld} from '../src/world/world-validation.js';
 import {islandFile,initialIslandWorld,validIslandWorld} from '../src/world/alderney-world.js';
+import {splitObjectChunks,mergeObjectChunks,validObjectChunk} from '../src/world/object-chunks.js';
 import {parkingBuildingChoices,updateParkingBuildingSelector} from '../src/editor/parking-buildings.js';
-import {lightTruckBody} from '../src/world/light-truck.js';
 import {interiorItems} from '../src/world/interior-items.js';
 
 test('commercial buildings survive object validation and round trips',()=>{
@@ -83,9 +83,8 @@ test('detailed vehicle variants are valid saved object types',()=>{
  assert.equal(validObjectRecords([{...records[0],kind:'sports-car-unknown'}]),false);
 });
 
-test('light-truck body seed and independently selected colour survive saves and host validation',t=>{
+test('light-truck seed and independently selected colour survive saves and host validation',t=>{
  const truck={id:'truck',kind:'light-truck',x:10,z:-10,yaw:0,seed:0,lightTruckColour:'#aA12ef'};
- assert.deepEqual([0,1,2,3,-1].map(lightTruckBody),['box','van','flatbed','box','flatbed']);
  for(const seed of [0,1,2]){
   const record={...truck,seed},world=islandFile({...initialIslandWorld(),records:[record]});
   const saved=JSON.parse(JSON.stringify(world));
@@ -95,6 +94,25 @@ test('light-truck body seed and independently selected colour survive saves and 
  const samples=[truck,{...truck,lightTruckColour:undefined},{...truck,lightTruckColour:'#123456\n'},
   {...truck,lightTruckColour:'#123'},{...truck,lightTruckColour:42},{...truck,kind:'van'}];
  const expected=[true,true,false,false,false,false];
+ assert.deepEqual(samples.map(record=>validObjectRecords([record])),expected);
+ const result=spawnSync('php',['-r',`require 'editor/validate.php'; $samples=json_decode(stream_get_contents(STDIN)); foreach ($samples as $record) { $world=(object)['version'=>3,'records'=>[$record],'points'=>(object)[],'ways'=>[]]; $results[]=valid_world($world); } echo json_encode($results);`],
+  {input:JSON.stringify(samples),encoding:'utf8'});
+ if(result.error?.code==='ENOENT'){t.diagnostic('PHP CLI unavailable');return;}
+ assert.equal(result.status,0,result.stderr);
+ assert.deepEqual(JSON.parse(result.stdout),expected);
+});
+
+test('van colour survives world saves and is validated by both hosts',t=>{
+ const van={id:'van',kind:'van',x:10,z:-10,yaw:0,seed:0,vanColour:'#aA12ef'};
+ const saved=JSON.parse(JSON.stringify(islandFile({...initialIslandWorld(),records:[van]})));
+ assert.ok(validIslandWorld(saved));
+ assert.equal(saved.records[0].vanColour,van.vanColour);
+ const {manifest,chunks}=splitObjectChunks(saved);
+ for(const [key,chunk] of chunks)assert.ok(validObjectChunk(key,JSON.parse(JSON.stringify(chunk))));
+ assert.equal(mergeObjectChunks(manifest,chunks).records[0].vanColour,van.vanColour);
+ const samples=[van,{...van,vanColour:undefined},{...van,vanColour:'#123456\n'},
+  {...van,vanColour:'#123'},{...van,vanColour:42},{...van,vanColour:null},{...van,kind:'car'}];
+ const expected=[true,true,false,false,false,false,false];
  assert.deepEqual(samples.map(record=>validObjectRecords([record])),expected);
  const result=spawnSync('php',['-r',`require 'editor/validate.php'; $samples=json_decode(stream_get_contents(STDIN)); foreach ($samples as $record) { $world=(object)['version'=>3,'records'=>[$record],'points'=>(object)[],'ways'=>[]]; $results[]=valid_world($world); } echo json_encode($results);`],
   {input:JSON.stringify(samples),encoding:'utf8'});

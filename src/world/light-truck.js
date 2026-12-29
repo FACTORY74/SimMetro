@@ -1,10 +1,5 @@
 export const defaultLightTruckColour='#e7e8e5';
-const bodies=['box','van','flatbed'];
-
-export function lightTruckBody(seed){
- const index=Math.trunc(seed)%bodies.length;
- return bodies[(index+bodies.length)%bodies.length];
-}
+export const lightTruckFootprint=Object.freeze({w:2.56,d:6.32});
 
 export function validLightTruckOptions(record){
  return record.lightTruckColour===undefined||

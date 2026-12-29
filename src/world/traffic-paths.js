@@ -1,6 +1,6 @@
 // Lane, junction and parking path geometry shared by the traffic graph, simulation and traces.
 import {rectanglesOverlap} from './driving.js';
-import {junctionClearance,vehicleLength} from './traffic-rules.js';
+import {junctionClearance,vehicleLength,trafficVehicleSize} from './traffic-rules.js';
 
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const angleDifference=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
@@ -86,14 +86,16 @@ export function junctionConnector(incoming,outgoing,node,id,maxExit=Infinity){
  return {id:`junction:${node}:${id}`,from:node,to:node,offset:0,connector:true,incoming,next:outgoing,nextAlong,...path};
 }
 
-export function vehiclePathsOverlap(first,second){
+export function vehiclePathsOverlap(first,second,firstVehicle,secondVehicle){
  const samples=path=>{
   const steps=Math.ceil(path.length/.5);
   return Array.from({length:steps+1},(_,i)=>position(path,path.length*i/steps));
  };
  const other=samples(second);
- return samples(first).some(a=>other.some(b=>Math.hypot(a.x-b.x,a.z-b.z)<6&&
-  rectanglesOverlap({...a,w:2.1,d:vehicleLength},{...b,w:2.1,d:vehicleLength})));
+ const firstSize=trafficVehicleSize(firstVehicle),secondSize=trafficVehicleSize(secondVehicle);
+ const radius=(Math.hypot(firstSize.w,firstSize.d)+Math.hypot(secondSize.w,secondSize.d))/2;
+ return samples(first).some(a=>other.some(b=>Math.hypot(a.x-b.x,a.z-b.z)<radius&&
+  rectanglesOverlap({...a,...firstSize},{...b,...secondSize})));
 }
 
 export function parkingConnector(anchor,reverse=false){

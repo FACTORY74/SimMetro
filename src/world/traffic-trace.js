@@ -1,5 +1,5 @@
 // Read-only journey and debug overlays derived from simulation state.
-import {vehicleLength} from './traffic-rules.js';
+import {trafficVehicleSize} from './traffic-rules.js';
 import {clamp,position,junctionInset,junctionExit,junctionConnector} from './traffic-paths.js';
 
 function appendSection(points,edge,from,to){
@@ -69,7 +69,8 @@ export function trafficDebugTrace(simulation,vehicle){
  if(vehicle.edge.connector)addTrack(vehicle.edge);
  for(const other of simulation.vehicles){
   if(other.parked&&!other.visibleParked||Math.hypot(other.x-vehicle.x,other.z-vehicle.z)>radius)continue;
-  const dx=Math.sin(other.yaw)*vehicleLength/2,dz=Math.cos(other.yaw)*vehicleLength/2;
+  const length=trafficVehicleSize(other).d;
+  const dx=Math.sin(other.yaw)*length/2,dz=Math.cos(other.yaw)*length/2;
   occupied.push([other.x-dx,other.z-dz,other.x+dx,other.z+dz]);
  }
  const edge=vehicle.edge,incoming=edge.connector?edge.incoming:edge;

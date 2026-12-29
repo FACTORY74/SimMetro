@@ -10,6 +10,27 @@ hooks.deregister();
 const meshes=asset=>asset.group.children.find(child=>child.isLOD).levels.map(level=>level.object);
 const triangles=mesh=>mesh.geometry.attributes.position.count/3;
 
+test('both ears stand taller than their depth and have outward-facing surfaces',()=>{
+ // On a bald head only the ears extend beyond the widest skull row.
+ let headSeed=0;
+ while(headSeed<600&&personAppearance({headSeed}).head.hair!=='bald')headSeed++;
+ const asset=person({headSeed,height:1.75}),width=asset.character.appearance.head.width;
+ for(const mesh of meshes(asset).slice(0,2)){
+  const {position,normal}=mesh.geometry.attributes;
+  for(const side of [-1,1]){
+   const heights=[],depths=[];
+   let outward=false;
+   for(let i=0;i<mesh.geometry.userData.headCount;i++){
+    if(position.getX(i)*side<=.445*width*1.75*.143)continue;
+    heights.push(position.getY(i));depths.push(position.getZ(i));
+    if(normal.getX(i)*side>.9)outward=true;
+   }
+   const span=values=>Math.max(...values)-Math.min(...values);
+   assert.ok(outward&&span(depths)>.02&&span(heights)>1.4*span(depths));
+  }
+ }
+});
+
 test('each part seed changes only its own part',()=>{
  const base={gender:'female',skinColour:'#c98d62',headSeed:1,bodySeed:2,legsSeed:3,shoesSeed:4};
  const look=personAppearance(base,9);
@@ -20,6 +41,24 @@ test('each part seed changes only its own part',()=>{
   assert.deepEqual({...changed,[part]:look[part]},look);
  }
  assert.notDeepEqual(personAppearance({},1),personAppearance({},2),'unspecified people vary with the object seed');
+});
+
+test('shoes leave a gap between the feet in a standing pose at every detail level',()=>{
+ const seen=new Set();
+ for(let shoesSeed=0;shoesSeed<100&&seen.size<shoeStyles.length;shoesSeed++){
+  const options={shoesSeed,height:1.75},style=personAppearance(options).shoes.style;
+  if(seen.has(style))continue;
+  seen.add(style);
+  for(const mesh of meshes(person(options))){
+   const {position}=mesh.geometry.attributes;
+   let gap=Infinity;
+   for(let i=0;i<position.count;i++){
+    if(position.getY(i)<.075)gap=Math.min(gap,Math.abs(position.getX(i)));
+   }
+   assert.ok(Number.isFinite(gap)&&gap>.01,style);
+  }
+ }
+ assert.equal(seen.size,shoeStyles.length);
 });
 
 test('every style can be generated and builds finite, fully weighted geometry at falling detail',()=>{

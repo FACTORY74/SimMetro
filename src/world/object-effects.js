@@ -1,6 +1,6 @@
 import {hash} from './world.js';
 
-export const TREE_EFFECT_RADIUS=180,BOAT_EFFECT_RADIUS=220,TURBINE_EFFECT_RADIUS=380,PERSON_EFFECT_RADIUS=180;
+export const TREE_EFFECT_RADIUS=180,BOAT_EFFECT_RADIUS=220,TURBINE_EFFECT_RADIUS=900,PERSON_EFFECT_RADIUS=180;
 const fadeDistance=30;
 
 export function effectWeight(eye,point,radius){

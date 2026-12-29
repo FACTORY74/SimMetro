@@ -1,6 +1,12 @@
 export const containerSizes={
  '10ft':[2.991,2.591],'20ft':[6.058,2.591],'40ft':[12.192,2.591],'40ft-high':[12.192,2.896]
 };
+export const containerFloorHeight=.1475;
+export function containerFloorContains(record,x,z){
+ const {w,d}=industrialSpec(record),dx=x-record.x,dz=z-record.z;
+ const c=Math.cos(record.yaw),s=Math.sin(record.yaw),u=c*dx-s*dz,v=s*dx+c*dz;
+ return Math.abs(u)<=w/2-.22+.005&&v>=-d/2+.18-.005&&v<=d/2-.09+.005;
+}
 export const containerColours={
  blue:0x24558b,red:0xa33527,green:0x27705a,orange:0xe57324,white:0xe1e2dc,grey:0x687580,yellow:0xe5b231
 };

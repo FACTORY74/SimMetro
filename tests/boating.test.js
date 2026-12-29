@@ -1,10 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {deckHeight,deckPosition,onBoat,stern,bridge,walkDeck,atHelm,atStern,navigable,shorePoint,stepBoat,canBoardBoat,boatBobbing} from '../src/world/boating.js';
+import {deckHeight,deckPosition,onBoat,beginBoardingJump,jumpDeck,stern,bridge,walkDeck,atHelm,atStern,navigable,shorePoint,stepBoat,canBoardBoat,boatBobbing} from '../src/world/boating.js';
 import {harbourPlans} from '../src/world/harbour-plans.js';
 import {validObjectRecords} from '../src/world/objects.js';
 import {alderney} from '../src/world/alderney.js';
 import {vehicleDistance,vehiclePoint} from '../src/world/driving.js';
+
+for(const boat of Object.values(harbourPlans))test(boat.name+' supports jumps onto the stern and side decks',()=>{
+ const e={boat,r:{x:12,z:-41,yaw:.83},y:2,bob:.065,colliders:[{w:boat.beam,d:boat.length}]};
+ const point=(u,v,h)=>onBoat(e,{u,v,h});
+ const aft=-boat.length/2,side=boat.beam/2;
+ assert.equal(beginBoardingJump(point(0,aft-7,1),[e]),null);
+ assert.equal(jumpDeck(e,point(0,aft-.1,1.5)),null);
+ assert.ok(jumpDeck(e,point(0,aft+.55,.9)).blocked);
+ assert.ok(jumpDeck(e,point(0,0,1.6)).blocked); // Cabin
+ for(const u of [side-.3,.3-side]){
+  const deck=jumpDeck(e,point(u,0,1.6));
+  assert.equal(deck.y,e.y+e.bob+1.15);
+  assert.ok(Math.abs(deck.p.u-u)<1e-6);
+ }
+ for(const dt of [.05,1/60])for(const height of [-.52,0,.85]){
+  const player=point(0,aft-.65,height-e.bob);
+  let vy=beginBoardingJump(player,[e]).lift,landing;
+  for(let t=0;t<1.5;t+=dt){
+   const next=point(0,aft-.65+1.6*t,player.y-e.y-e.bob);
+   const deck=jumpDeck(e,next);
+   if(!deck?.blocked)Object.assign(player,next);
+   vy-=9.8*dt;
+   player.y+=vy*dt;
+   if(vy<0&&player.y<=deck?.y){landing=deck;break;}
+  }
+  assert.equal(landing?.p.h,1.15);
+  assert.ok(walkDeck(landing.p,0,.1,boat).v>landing.p.v);
+ }
+});
 
 test('Walk from the stern up the starboard stairs, through the lounge and back',()=>{
  let p=stern;

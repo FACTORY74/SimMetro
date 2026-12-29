@@ -1,5 +1,6 @@
 import {siteSize,stationLayout} from '../../world/service-sites.js';
 import {rng} from '../../world/world.js';
+import {lowObstacle} from '../../world/obstacles.js';
 
 const chalk=0xf0eee1,steel=0x899899,ink=0x293942,black=0x18232a,glass=0x7399aa,
  concrete=0xb8b7ad,yellow=0xffc33a,red=0xc34232,blue=0x33799d,green=0x378769;
@@ -16,7 +17,7 @@ export function sitePlan(kind,seed){
  }
  function block(x,z,w,h,d,colour){
   box(x,h/2,z,w,h,d,colour);
-  colliders.push({x,z,w,d});
+  if(!lowObstacle(h))colliders.push({x,z,w,d});
  }
  function drum(x,y,z,r,h,colour,axis='y'){
   parts.push({x,y,z,w:r,h,d:r,colour,axis});

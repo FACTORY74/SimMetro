@@ -47,16 +47,19 @@ export function plannedCommercial(kind,seed,id,dimensions,options={}){
  const entry=plan.connections.find(c=>c.kind==='entrance').width;
  const lintel=plan.industrial?2.6:2.4;
  wall(0,(rise+lintel)/2,front,entry,rise-lintel,.18,facade);
- for(const s of [-1,1])add(s*(entry/2+.05),lintel/2,front+.1,.1,lintel,.18,metal);
- add(0,lintel+.01,front+.1,entry+.2,.13,.18,metal);
+ // Return the jambs slightly into the opening, clear of the wall ends.
+ // The cap stands proud of the jambs but behind the sliding door track.
+ for(const s of [-1,1])add(s*(entry/2+.04),lintel/2-.025,front+.08,.1,lintel-.03,.13,metal);
+ add(0,lintel+.01,front+.09,entry+.22,.13,.16,metal);
  for(const p of plan.windows){
   const {x,z,y,height:h,side}=windowOpening(plan,p);
   function pane(u,v,a,b,t,c){
    if(side)add(x,y+v,z+u,t,b,a,c);
    else add(x+u,y+v,z,a,b,t,c);
   }
-  if(side)panes.add(x,y,z,.035,h,p.width,p.wet?0xa9c9c7:glass);
-  else panes.add(x,y,z,p.width,h,.035,p.wet?0xa9c9c7:glass);
+  // Terminate the glass inside the top and bottom rails.
+  if(side)panes.add(x,y,z,.035,h-.04,p.width,p.wet?0xa9c9c7:glass);
+  else panes.add(x,y,z,p.width,h-.04,.035,p.wet?0xa9c9c7:glass);
   for(const s of [-1,1]){
    pane(s*p.width/2,0,.07,h,.27,metal);
    pane(0,s*h/2,p.width+.08,.08,.28,metal);
@@ -79,7 +82,7 @@ export function plannedCommercial(kind,seed,id,dimensions,options={}){
  else if(kind==='retail'){
   add(0,2.77,front+.51,w-.3,.16,1.22,accent);
   add(0,2.65,front+1.1,w-.3,.2,.09,accent);
-  add(0,2.58,front+1.15,w-.3,.05,.04,cream);
+  add(0,2.58,front+1.15,w-.34,.05,.04,cream);
   for(const s of [-1,1])add(s*(w/2-.2),1.28,front+.1,.22,2.56,.25,accent);
  }
  else if(!office&&!hall){
@@ -139,8 +142,8 @@ function interior(plan,accent,removed,seed){
   }
   const height=plan.industrial&&p.width>2?3.8:2.23;
   frame(0,(h+height)/2,p.width,h-height,.12,plaster);
-  for(const s of [-1,1])frame(s*(p.width/2+.02),height/2,.08,height,.18,accent);
-  frame(0,height,p.width+.14,.08,.18,accent);
+  for(const s of [-1,1])frame(s*(p.width/2+.02),height/2-.02,.08,height-.02,.18,accent);
+  frame(0,height,p.width+.14,.08,.21,accent);
  }
  for(const s of plan.flights){
   stairFlight((x,y,...rest)=>add(x,y+s.level*rise,...rest),s,rise,plaster,accent);

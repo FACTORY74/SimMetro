@@ -57,13 +57,17 @@ export function createVegetationStream({state,local,spawn,onCell,onRemove,range=
     busy=false;
     if(data.version===version){
      const current=new Set(wanted);
-     for(const [key,trees] of data.cells)if(current.has(key))accept(key,trees);
+     for(const [key,trees] of data.cells)if(current.has(key)&&loaded.get(key)!==version)accept(key,trees);
     }
     dispatch();
    };
   }
  }catch{disable();}
  return {
+  // A teleport or landing can reach a cell before the worker replies.
+  ensureCell(key){
+   if(!loaded.has(key))accept(key,local(key));
+  },
   update(position){
    const {roads,edits,airfield,quays}=state(),signature=[roads,edits?.revision,airfield,quays];
    if(!seen)seen=signature;

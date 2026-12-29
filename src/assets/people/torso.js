@@ -9,7 +9,7 @@ const builds={
 };
 
 export function buildTorso(mesh,rig,look,skinHex,detail){
- const {h,joints,bones,gender}=rig,n=[14,9,6][detail],{style}=look;
+ const {h,joints,bones,gender}=rig,n=[12,9,6][detail],{style}=look;
  const shirt=colour(look.colour),accent=colour(look.accent),skin=colour(skinHex);
  const loose=(style==='jumper'?1.09:style==='jacket'?1.07:1)*look.fit;
  const chestY=joints.chest.y,spineY=joints.spine.y;
@@ -18,8 +18,14 @@ export function buildTorso(mesh,rig,look,skinHex,detail){
  const table=detail<2?builds[gender]:builds[gender].filter((_,i)=>i!==1&&i!==5);
  const loops=table.map(([rise,width,front,back],i)=>{
   const y=chestY+rise*h,neck=i===table.length-1,fit=neck?1:i?loose:Math.max(1,loose);
-  // The hem stays even and snug so it sits cleanly over the waistband.
-  return ring(n,[0,y,0],width*h*fit,front*h*fit,back*h*fit,skinAt(y),{square:.82,wrinkle:detail<2&&i&&!neck?.032:0});
+  const loop=ring(n,[0,y,0],width*h*fit,front*h*fit,back*h*fit,skinAt(y),{square:.81,wrinkle:detail<2&&i&&!neck?.02:0});
+  // Break up the straight waist with a shallow diagonal fold above the hem.
+  if(detail<2)for(const {p} of loop){
+   if(i===0)p[1]-=h*.006*(1-Math.abs(p[0])/(width*h*fit));
+   if(i===1)p[1]+=p[0]*.18-h*.018;
+   if(neck&&p[2]>0)p[1]-=p[2]*.22;
+  }
+  return loop;
  });
  // An open jacket is the front-most segments in a second colour, widening towards the neck.
  const front=(row,i)=>style==='jacket'&&(i===0||i===n-1)?accent:
@@ -27,18 +33,22 @@ export function buildTorso(mesh,rig,look,skinHex,detail){
  mesh.loft(loops,front,{start:true,end:true,endPaint:colour(skinHex,.85)});
 
  if(detail<2){
-  const collar=(width,y,depth)=>ring(n,[0,y,0],width*h,depth*h,depth*h*1.1,bind(bones.chest));
+  const collar=(width,y,depth)=>{
+   const loop=ring(n,[0,y,0],width*h,depth*h,depth*h*1.1,bind(bones.chest));
+   for(const {p} of loop)p[1]-=Math.max(0,p[2])*.22;
+   return loop;
+  };
   const [rise,width]=builds[gender].at(-1),top=chestY+rise*h;
-  mesh.loft([collar(width*1.13,top-h*.005,.043),collar(width*.98,top+h*(style==='polo'||style==='jacket'?.013:.006),.036)],
+  mesh.loft([loops.at(-1),collar(width*.98,top+h*(style==='polo'||style==='jacket'?.013:.006),.036)],
    colour(look.colour,.78));
  }
 
- const sleeve={tee:.55,polo:.6,vest:0,'long-sleeve':2,jumper:2,jacket:2}[style];
+ const sleeve={tee:.49,polo:.54,vest:0,'long-sleeve':2,jumper:2,jacket:2}[style];
  for(const side of ['left','right']){
   const sign=side==='left'?-1:1;
   const shoulder=joints[`${side}UpperArm`],elbow=joints[`${side}LowerArm`],wrist=joints[`${side}Hand`];
   const upper=bones[`${side}UpperArm`],lower=bones[`${side}LowerArm`],hand=bones[`${side}Hand`];
-  const male={male:1.14,female:.94,neutral:1.05}[gender];
+  const male={male:1.04,female:.88,neutral:.98}[gender],segments=[8,6,5][detail];
   // position along the arm (0 shoulder, 1 elbow, 2 wrist), radius, skinning
   const arm=[[.02,.035,blend(bones.chest,upper,.55)],[.22,.0355,bind(upper)],[.6,.031,bind(upper)],[.9,.0255,blend(upper,lower,.2)],
    [1.06,.0255,blend(upper,lower,.6)],[1.32,.0305,bind(lower)],[1.74,.0235,bind(lower)],[2,.018,blend(lower,hand,.4)]];
@@ -48,19 +58,21 @@ export function buildTorso(mesh,rig,look,skinHex,detail){
   };
   const loop=([t,radius,skinning],grow=0)=>{
    const [x,y,z]=point(t),r=(radius*male+grow)*h;
-   return ring([9,7,5][detail],[x,y,z],r*.95,r,r,skinning,{wrinkle:grow&&detail<2?.03:0});
+   const section=ring(segments,[x,y,z],r*.95,r,r,skinning,{wrinkle:grow&&detail<2?.025:0});
+   if(t<.9)for(const {p} of section)p[1]+=(p[0]-x)*sign*.32*Math.min(1,t*2);
+   return section;
   };
   const stations=detail<2?arm:arm.filter((_,i)=>[0,1,3,4,7].includes(i));
   // A rounded shoulder that starts inside the chest, so no seam or notch shows.
-  const dome=(inset,rise,width,depth,skinning)=>ring([9,7,5][detail],[shoulder.x-sign*h*inset,shoulder.y+h*rise,0],
+  const dome=(inset,rise,width,depth,skinning)=>ring(segments,[shoulder.x-sign*h*inset,shoulder.y+h*rise,0],
    h*width*male,h*depth*male,h*depth*male,skinning);
-  const top=[dome(.045,.026,.014,.022,bind(bones.chest)),dome(.012,.017,.027,.03,blend(bones.chest,upper,.35))];
+  const top=[dome(.045,.029,.018,.029,bind(bones.chest)),dome(.012,.022,.028,.035,blend(bones.chest,upper,.35))];
   if(sleeve===0){
    mesh.loft([...top,...stations.map(s=>loop(s))],skin,{start:true});
   }else{
    const covered=stations.filter(s=>s[0]<sleeve),grow=style==='jumper'||style==='jacket'?.0075:.0035;
    const last=stations.findIndex(s=>s[0]>=sleeve);
-   const edge=sleeve<2?[sleeve,.032,sleeve<.9?bind(upper):bind(lower)]:arm.at(-1);
+   const edge=sleeve<2?[sleeve,.036,bind(upper)]:arm.at(-1);
    mesh.loft([...top,...covered.map(s=>loop(s,grow)),loop(edge,grow)],shirt,{start:true,end:true,endPaint:colour(look.colour,.6)});
    if(sleeve<2)mesh.loft([loop([sleeve-.08,.029,edge[2]]),...stations.slice(last).map(s=>loop(s))],skin);
    else if(detail<2)mesh.loft([loop([1.88,.0235,bind(lower)],.006),loop([2,.022,blend(lower,hand,.4)],.006)],colour(look.colour,.8));
@@ -70,10 +82,10 @@ export function buildTorso(mesh,rig,look,skinHex,detail){
 }
 
 function buildHand(mesh,{h,elbow,wrist,sign,bone,skin,male,detail}){
- const dx=wrist.x-elbow.x,dy=wrist.y-elbow.y,dz=wrist.z-elbow.z,reach=Math.hypot(dx,dy,dz),grow=male*1.12;
+ const dx=wrist.x-elbow.x,dy=wrist.y-elbow.y,dz=wrist.z-elbow.z,reach=Math.hypot(dx,dy,dz),grow=male*1.04;
  // Distances are along the forearm; palms face the thighs and relaxed fingers curl towards them.
- const along=(s,x=0,z=0)=>[wrist.x+dx/reach*s*h-sign*Math.max(0,s-.02)*h*.12+x*h*grow,
-  wrist.y+dy/reach*s*h,wrist.z+dz/reach*s*h+(s*.05+z*grow)*h];
+ const along=(s,x=0,z=0)=>[wrist.x+dx/reach*s*h-sign*Math.max(0,s-.02)*h*.22+(x-sign*z*.26)*h*grow,
+  wrist.y+dy/reach*s*h,wrist.z+dz/reach*s*h*.64+z*grow*h];
  const loop=(n,s,width,depth,x=0,z=0)=>ring(n,along(s,x,z),width*h*grow,depth*h*grow,depth*h*grow,bone,{square:.8});
  const palm=[[-.006,.0115,.0165],[.024,.0135,.0275],[.052,.0115,.028]];
  if(detail){

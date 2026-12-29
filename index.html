@@ -23,6 +23,8 @@
  <div id="drive-status" role="status" hidden></div>
  <button id="container-action" hidden>Open container [E]</button>
  <div id="container-status" role="status" hidden></div>
+ <button id="seat-action" hidden>Sit down [R]</button>
+ <div id="seat-status" role="status" hidden></div>
  <button id="traffic-debug-hold" aria-pressed="false" hidden>Hold car</button>
  <div id="tour" hidden>
   <div><select id="viewpoint" aria-label="Viewpoint"></select> <button id="visit">Visit</button></div>
@@ -101,7 +103,7 @@
   <button id="road-draw">Draw road</button><button id="road-finish" disabled>Finish road</button><button id="road-cancel" disabled>Cancel road</button>
   <div id="road-draw-status"></div>
   <div id="road-selection">No road selected</div>
-  <label>Segment type <select id="road-type"><option value="residential">Residential</option><option value="distributor">Distributor</option><option value="unclassified">Unclassified road</option><option value="service">Service road</option><option value="track">Track</option><option value="pedestrian">Pedestrian way</option><option value="footway">Footway</option><option value="path">Path</option><option value="steps">Steps</option></select></label>
+  <label>Segment type <select id="road-type"><option value="residential">Residential</option><option value="distributor">Distributor</option><option value="unclassified">Unclassified road</option><option value="service">Service road</option><option value="track">Track</option><option value="pedestrian">Pedestrian way</option><option value="footway">Footway</option><option value="path">Path</option><option value="steps">Steps</option><option value="racetrack">Race circuit</option><option value="race-pit">Race pit lane</option></select></label>
   <label id="road-osm-row" hidden><input id="road-use-osm" type="checkbox"> Use original OSM settings</label>
   <label>Segment <select id="road-segment"></select></label>
   <label>Shape <select id="road-shape"><option value="line">Straight</option><option value="quadratic">Bézier curve</option></select></label>
@@ -232,7 +234,11 @@
  </div>
  <div id="light-truck-options" hidden>
   <label>Truck colour <input id="light-truck-colour" type="color" value="#e7e8e5"></label>
-  <p>Seed selects the rear body: <span id="light-truck-body"></span>. Apply changes to update an existing truck.</p>
+  <p>Apply changes to repaint an existing truck.</p>
+ </div>
+ <div id="van-options" hidden>
+  <label>Van colour <input id="van-colour" type="color" value="#e8ddc1"></label>
+  <p>Apply changes to repaint an existing van.</p>
  </div>
  <div id="skip-options" hidden>
   <label>Skip colour seed <input id="skip-colour-seed" type="number" step="1" value="0"></label>

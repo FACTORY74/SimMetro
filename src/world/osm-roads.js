@@ -2,8 +2,23 @@ import {roadPriority,throughArms} from './traffic-rules.js';
 // Approximate full widths in metres for ways without a mapped width.
 const widths={distributor:8,unclassified:5.6,residential:4.8,service:3.6,track:3.1,pedestrian:3.2,footway:1.65,path:1.28,steps:1.5};
 const trails=['footway','path','steps'];
+function pavementFor(tags,type,surface){
+ const fallback=surface!=='earth'&&['residential','distributor'].includes(type);
+ const value=tags['sidewalk:both']??tags.sidewalk;
+ let left=value===undefined?fallback:['yes','both','left'].includes(value);
+ let right=value===undefined?fallback:['yes','both','right'].includes(value);
+ for(const side of ['left','right']){
+  const mapped=tags[`sidewalk:${side}`];
+  if(mapped===undefined)continue;
+  const present=['yes','designated'].includes(mapped);
+  if(side==='left')left=present;else right=present;
+ }
+ return left||right?{width:1.5,sides:left&&right?'both':left?'left':'right'}:undefined;
+}
 export function mappedStyle(tags){
  const type=tags.highway;
+ if(type==='racetrack'||type==='race-pit')
+  return {width:type==='racetrack'?12:6,rank:3,surface:'asphalt',traffic:false};
  const measured=Number.parseFloat(tags.width);
  const width=measured>0&&measured<=40?measured:
   tags.service==='driveway'?2.8:widths[type]??4;
@@ -14,9 +29,9 @@ export function mappedStyle(tags){
  const surface=loose?'earth':paved||type==='footway'||type==='steps'||type==='pedestrian'?'paved':rank<=1?'earth':'asphalt';
  const traffic=(rank===3||type==='service'&&!['driveway','parking_aisle'].includes(tags.service))&&
   !['private','no'].includes(tags.access);
- return {width,rank,surface,traffic,...(type==='distributor'?{
-  pavement:{width:1.5,sides:'both'},markings:{center:'dashed',edges:true}
- }:{})};
+ const pavement=pavementFor(tags,type,surface);
+ return {width,rank,surface,traffic,...(pavement?{pavement}:{}),
+  ...(type==='distributor'?{markings:{center:'dashed',edges:true}}:{})};
 }
 
 export function indexRoads(roads){
@@ -39,7 +54,7 @@ export function indexRoads(roads){
    nodes.set(p.id,node);
   }
   const item={segment,road};
-  const {a,b}=segment,pad=road.width/2+6;
+  const {a,b}=segment,pad=road.width/2+Math.max(['racetrack','race-pit'].includes(road.tags?.highway)?9:6,(road.pavement?.width??0)+2);
   for(let i=cell(Math.min(a.x,b.x)-pad);i<=cell(Math.max(a.x,b.x)+pad);i++){
    for(let j=cell(Math.min(a.z,b.z)-pad);j<=cell(Math.max(a.z,b.z)+pad);j++){
     const k=key(i,j);
@@ -55,14 +70,22 @@ export function indexRoads(roads){
   node.through=new Set([...throughArms(node.arms)].map(arm=>arm.id));
  }
  // Signed distance to the nearest road edge within the indexed margin.
- function lookup(x,z,returnRoad){
+ function lookup(x,z,returnRoad,includePavement=false,onlyRace=false){
   const items=grid.get(key(cell(x),cell(z)));
   let best=Infinity,closest=null;
   if(items)for(const {segment:s,road} of items){
+   if(onlyRace&&!['racetrack','race-pit'].includes(road.tags?.highway))continue;
    const u=x-s.a.x,v=z-s.a.z;
    const t=Math.min(1,Math.max(0,(u*s.dx+v*s.dz)/(s.span*s.span)));
    const a=u-t*s.dx,b=v-t*s.dz;
-   const edge=Math.sqrt(a*a+b*b)-road.width*.5;
+   let edge=Math.sqrt(a*a+b*b)-road.width*.5;
+   const pavement=road.pavement;
+   if(includePavement&&pavement){
+    const along=s.start+t*s.span,side=(s.dx*v-s.dz*u)/s.span;
+    if(along>=(pavement.from??0)&&along<=(pavement.to??road.length)&&
+     (pavement.sides==='both'||pavement.sides==='left'&&side>0||pavement.sides==='right'&&side<0))
+     edge-=pavement.width;
+   }
    if(edge<best){best=edge;closest=road;}
   }
   return returnRoad?(best<=0?closest:null):best;
@@ -87,7 +110,7 @@ export function indexRoads(roads){
   }
   let previous,run;
   for(const {road,segment:s} of [...found].sort((a,b)=>order.get(a.road)-order.get(b.road)||a.segment.start-b.segment.start)){
-   const pad=road.width*.5+2;
+   const pad=road.width*.5+(road.pavement?.width??0)+2;
    let lo=0,hi=1;
    for(const [base,delta,min,max] of [[s.a.x,s.dx,x-pad,x+w+pad],[s.a.z,s.dz,z-pad,z+h+pad]]){
     if(!delta){if(base<min||base>max)hi=-1;continue;}
@@ -97,7 +120,7 @@ export function indexRoads(roads){
    if(hi<=lo)continue;
    const point=t=>({x:s.a.x+t*s.dx,z:s.a.z+t*s.dz});
    if(!run||run.id!==road.id||previous!==s.a||lo>0||run.end!==s.start){
-    run={id:road.id,rank:road.rank,width:road.width,surface:road.surface,tags:road.tags,markings:road.markings,
+    run={id:road.id,rank:road.rank,width:road.width,surface:road.surface,tags:road.tags,markings:road.markings,pavement:road.pavement,race:road.race,
      start:s.start+lo*s.span,points:[lo===0?s.a:point(lo)]};
     runs.push(run);
    }
@@ -111,5 +134,6 @@ export function indexRoads(roads){
   }
   return {runs,junctions};
  }
- return {roads,candidates,sections,distance:(x,z)=>lookup(x,z,false),roadAt:(x,z)=>lookup(x,z,true)};
+ return {roads,candidates,sections,distance:(x,z)=>lookup(x,z,false),
+  surfaceDistance:(x,z)=>lookup(x,z,false,true),raceDistance:(x,z)=>lookup(x,z,false,false,true),roadAt:(x,z)=>lookup(x,z,true)};
 }

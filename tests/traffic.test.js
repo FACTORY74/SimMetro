@@ -1177,6 +1177,19 @@ test('cars stop in a close queue without overlapping',()=>{
  assert.ok(gap>=2.49&&gap<3,`stationary bumper gap is ${gap}`);
 });
 
+test('cars, light trucks and vans leave bumper clearance in a queue',()=>{
+ for(const [kind,length] of [['light-truck',6.32],['van',5.25]])for(const commercialLeads of [true,false]){
+  const sim=createTrafficSimulation(points,ways,{count:0,lightTrucks:1});
+  const edge=(from,to)=>sim.graph.edges.find(edge=>edge.from===from&&edge.to===to);
+  const leader={id:'leader',...(commercialLeads?{kind}:{}),edge:edge('a','j'),along:43,speed:0,maxSpeed:0,next:edge('j','b')};
+  const follower={id:'follower',...(!commercialLeads?{kind}:{}),edge:edge('a','j'),along:20,speed:7,maxSpeed:7};
+  sim.vehicles.push(leader,follower,{id:'blocker',edge:edge('j','b'),along:2,speed:0,maxSpeed:0});
+  for(let i=0;i<300;i++)sim.update(.1);
+  const gap=leader.along-follower.along-(4.4+length)/2;
+  assert.ok(gap>=2.49&&gap<3,`stationary bumper gap is ${gap}`);
+ }
+});
+
 test('a car waits when all alternative exits are occupied',()=>{
  const simulation=createTrafficSimulation(points,ways,{count:0}),edge=(from,to)=>simulation.graph.edges.find(edge=>edge.from===from&&edge.to===to);
  const car={id:'car',edge:edge('c','j'),along:42,speed:5,maxSpeed:7,next:edge('j','b')};

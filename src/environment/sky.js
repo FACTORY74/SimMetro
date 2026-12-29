@@ -41,10 +41,15 @@ export function createSky(scene){
  const sunset=mix(upper,mix(red,orange,smoothstep(.2,1,facing)),fan.mul(glow(d.y.sub(.025),8.65)));
  const latitude=dot(d,rotation.mul(vec3(...galacticPole)));
  const band=vec3(.025,.04,.075).mul(glow(latitude,55)).mul(visibility).mul(smoothstep(.015,.23,d.y));
- const cloud=d.xz.div(d.y.max(.12)).mul(height).add(offset);
+ const horizon=.12;
+ const cloud=d.xz.div(d.y.max(horizon)).mul(height).add(offset);
  const cell=floor(vec2(cloud.x.add(cloud.y.mul(.35)),cloud.y.mul(.866)));
  const facet=fract(sin(dot(cell,vec2(127.1,311.7))).mul(43758.5453));
- const grey=vec3(.49,.53,.57).mul(facet.mul(.24).add(.85)).mul(day.mul(.88).add(.12));
+ // Below the projection clamp each cell stretches down to the horizon.
+ // Fade its contrast to the mean shade while keeping the overcast sky opaque.
+ const detail=smoothstep(horizon,.24,d.y);
+ const shade=mix(.5,facet,detail).mul(.24).add(.85);
+ const grey=vec3(.49,.53,.57).mul(shade).mul(day.mul(.88).add(.12));
  material.colorNode=mix(sunset.add(band),grey,cover.mul(smoothstep(-.04,-.005,d.y)));
  const dome=new T.Mesh(new T.SphereGeometry(20000,32,16),material),stars=createStars(rotation,visibility);
  dome.renderOrder=-101;dome.frustumCulled=false;scene.add(dome,stars);

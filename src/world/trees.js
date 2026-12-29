@@ -3,6 +3,14 @@ import {roadSurface} from './roads.js';
 import {treeTypes} from './tree-types.js';
 
 export const treeSpecies=Object.keys(treeTypes);
+// The bottom section flares below the soil. Interpolate its radius at y=0
+// so the solid trunk matches the mesh where it meets the ground.
+export const trunkBase={bottom:-.54,top:.47,lowerRadius:.82,upperRadius:.49};
+export function treeTrunk(form){
+ const type=treeTypes[form.species],{bottom,top,lowerRadius,upperRadius}=trunkBase;
+ const radius=(lowerRadius*top-upperRadius*bottom)/(top-bottom);
+ return {radius:radius*type.diameter*form.width,height:type.top*form.height,bottom:bottom*form.height};
+}
 // Reseed appearance independently of cell IDs, land cover and placement.
 export const worldTreeSeed=20261228;
 const defaultTreeId=/^tree:(0|-?[1-9]\d{0,14}):(0|-?[1-9]\d{0,14})$/;
@@ -51,7 +59,7 @@ export function treesForTile(tile,roads,landscape,removedTrees,worldSeed=worldTr
   if(removedTrees?.has(id))continue;
   const p=landscape?.sample(x,z);
   if(p){
-   if(p.kind!=='grass'||p.slope>.46||landscape.roadNetwork?.distance(x,z)<1.2)continue;
+   if(p.kind!=='grass'||p.slope>.46||landscape.roadNetwork?.surfaceDistance(x,z)<1.2)continue;
    const bank=p.water>0&&p.depth>=-5;
    const cover=noise(x,z,75,54);
    const density=bank ? .82:Math.min(.58,.018+Math.max(0,cover-.48)*1.6);
@@ -59,6 +67,7 @@ export function treesForTile(tile,roads,landscape,removedTrees,worldSeed=worldTr
   }else if(Math.abs(x)<=500&&Math.abs(z)<=500||hash(i,j,94)>=.375||roadSurface(roads,x,z))continue;
   const species=speciesAt(x,z,p,hash(i,j,worldSeed),hash(i,j,worldSeed+3),worldSeed);
   const seed=Math.floor(hash(i,j,worldSeed+4)*2**32),form=treeForm(seed,species);
+  if(landscape?.roadNetwork?.raceDistance?.(x,z)<form.radius+1)continue;
   if(landscape?.places?.some(point=>Math.hypot(x-point.x,z-point.z)<form.radius+1))continue;
   trees.push({id,x,z,seed,...form});
  }

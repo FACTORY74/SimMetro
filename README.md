@@ -16,13 +16,21 @@ Choose **Alderney** or **Starter town** on the loading screen. Starter town is a
 
 Weather, automatic day/night and the selected time are saved in this browser and restored after reloading. These settings are shared between the two worlds, not saved in the world file.
 
-On foot you control one of the procedural characters. Press **1** for first person or **3** for third person; **W A S D** walks, **Shift** runs and the mouse turns the view. The third-person camera moves closer when a wall or object is behind you. Both keys apply only on foot, not while driving, flying or editing.
+Press **1** for first person or **3** for third person on foot or while driving a road vehicle or forklift. On foot, **W A S D** walks, **Shift** runs, **Space** jumps and the mouse turns the view. The third-person walking camera moves closer when a wall or object is behind you. Press **E** near an interactive door to reach out and open or close it.
 
 Your position and view are saved in this browser per world and server address, including after world edits. Flying, driving and editor viewpoints resume in flight mode; leaving the editor also keeps its current view in flight mode. If a saved walking position is obstructed, the view is restored in flight mode instead of returning to the start. If a location is unsuitable for landing, flight mode remains active. The HUD reports browser-storage failures.
 
 In the local editor, choose **Vehicles → Forklift truck** to place a drivable forklift outdoors or on an industrial building floor. It uses rear-wheel steering and a lower speed than road cars; walk up and press **F** to drive. Its forks are fixed and do not yet lift loads. Forklifts are not spawned as ambient traffic.
 
-Choose **Vehicles → Light truck** to place a drivable light truck. Set its colour independently; changing the seed cycles its box, van and flatbed rear bodies. Select an existing truck and use **Apply changes** to update it. Light trucks are not spawned as ambient traffic.
+Choose **Vehicles → Light truck** to place a drivable pickup truck based on the supplied model. Set its colour independently; select an existing truck and use **Apply changes** to repaint it. The same pickup also appears in ambient traffic. To regenerate its shared meshes, run `node scripts/prepare-truck.js <path-to-truck.glb>`.
+
+The supplied textured van replaces the previous van model, both when placed and in ambient traffic. Choose its colour when placing it, or select an existing van and use **Apply changes** to repaint it. Vans without a selected colour, including traffic, use a seed-selected colour. To regenerate its geometry and textures, run `node scripts/prepare-van.js <path-to-van.glb>`.
+
+The supplied open-top Jeep replaces the 4×4, including that variant in ambient traffic. To regenerate its meshes, run `node scripts/prepare-jeep.js <path-to-jeep.glb>`.
+
+The sports car is an open-top, two-seat roadster. Its seed varies the paint colour, and it can be driven in either camera view.
+
+The saloon uses the supplied saloon GLB, baked into shared meshes with independently animated wheels and steering. To regenerate it from that source, run `node scripts/prepare-saloon.js <path-to-saloon.glb>`.
 
 For **Commercial and industrial → Open skip**, even **Seed** values leave it empty and odd values fill it with junk. **Skip colour seed** independently cycles the paint colours. Use **Apply changes** to update an existing skip.
 
@@ -34,6 +42,10 @@ Choose **Interiors > Rug** to place a rug. Edit **Seed** or click **New pattern*
 
 In walking mode, face a nearby door and press **E** or use the on-screen button. Press again to reverse the movement. Wait for the opening to clear before walking or driving through. House and room doors swing, glazed entrances slide, and loading shutters roll up. Open each industrial shutter on foot before driving a forklift through it. Workshop bays start open. Local saves remember the chosen door positions.
 
+Near an accessible land-based bench, picnic table bench, chair or sofa, press **R** or use the on-screen button to sit; press it again to stand. Boat seating and automatic NPC seating are not yet supported.
+
+While walking, move towards a solid prop or vehicle and press **Space** to jump. Low obstacles can be stepped onto or jumped over; reachable higher edges are grabbed and climbed automatically. Edges more than 1.8 m above the take-off point cannot be climbed, and a clear, supported landing is required. Boat boarding uses its existing jump controls.
+
 In **Gardens ? Garden shed**, choose a size in feet or enter a custom width (1.5?6 m) and length (1.2?10 m). Select light, mid or dark wood or grey metal. Seed varies the window side and roof. To keep one roof style, choose **Apex**, **Pent** or **Offset apex** under **Layout**. Press **E** near the double doors or tap the on-screen button to open or close them. Step outside before closing. New sheds start closed unless you tick **Doors open**. Furniture and stored items can be placed on the floor. Select a shed and use **Apply changes** to update it.
 
 In **Greenhouses**, start with **Garden size** (3 ? 5 ? 2.8 m) or **Commercial size** (12 ? 30 ? 5 m). Adjust width (2?48 m), length (2?96 m) and ridge height (2.3?12 m). Choose full glass, glass on brick, polytunnel or multi-span glass, or leave **Layout** on **From seed**. The floor plan shows the growing benches and aisles. Select a pot to edit it individually, or select a bench to move its remaining pots with it.
@@ -42,9 +54,15 @@ Under **Interiors**, choose a floor, table or windowsill houseplant. Aim at the 
 
 In the local object editor, click existing furniture, equipment or ceiling lights inside a house or commercial building to select, move, rotate or delete them. The item becomes an independent object when selected; untouched furnishings retain their original layout. Use **Interiors** in the object picker to add furniture and equipment, or **Copy interior item** to place another copy of a selected item. For placed bookshelf, shop shelving, chiller and warehouse rack objects, changing the seed changes their contents and arrangement. Objects placed on building floors follow the building when it moves; their height above the floor is editable. Moved ceiling fixtures carry their light sources. Edited generated interiors lock the building's seed, layout and dimensions; **Restore original interior items** unlocks them, retaining edited copies separately.
 
+To put stackable cargo inside an ISO container, open its doors and aim through the doorway at the floor when placing or dragging the object. Aim at the roof to stack on top instead. Cargo follows the container when it moves, and stays inside when its doors close.
+
 Water uses wind-driven ripples and two independently moving layers of multi-scale surface noise to break up highlights, with patchy shoreline foam. The overlapping ripples evolve rather than sliding as a frozen texture, and retain a gentle drift in calm weather. The surface remains level for shoreline and boat placement.
 
 Parking bay markings remain above other surface patches, regardless of the order in which the patches are drawn.
+
+Residential and distributor roads have approximate 1.5 m pavements on both sides by default. Mapped sidewalk tags can specify either side or no pavement; other road types only have pavements when mapped. Pavements and kerbs are painted onto the terrain rather than raised geometry, and intersecting roads remain open.
+
+The Brands Hatch Indy-inspired circuit near x=1082, z=-1303 has a pit lane, start/finish line and painted red-and-white corner kerbs. Use the **Brands Hatch Indy** viewpoint to visit it. Circuit and pit-lane roads do not spawn ordinary traffic.
 
 Yellow-bordered, diagonally hatched surfaces are the built-in **TerrainPatch → Surface patches → Loading zone (yellow hatch)** patch, also used by the Loading bay object group.
 
@@ -88,7 +106,7 @@ A placed person is assembled from swappable head, torso, legs and shoes parts in
 
 Run `npm run generate:town` to create `alderney-town.json` from the saved Alderney world. The generator assigns fictional residents to houses and available workplaces, and gives households and businesses initial inventories. Residents without an assigned workplace are recorded as unassigned, not presumed unemployed. It reads all referenced object chunks and does not change the world. The export is separate from the game: traffic generates the same seeded residents from the current buildings, rather than loading this file. The export's clock is an initial saved value, not a running clock.
 
-Ambient cars represent residents travelling between their homes and reachable workplaces or shops. They reserve a destination bay before setting off and wait if it is full. Buildings without linked bays retain off-screen parking at a nearby road. The existing Alderney staff parking near x=-576, z=-983 also has cars that leave and return, with visitors using available bays. Journey and parking state lasts only for the current session; people are not yet visible as pedestrians, and daily schedules, inventories and trade are not simulated.
+Ambient cars represent residents travelling between their homes and reachable workplaces or shops. Light trucks and vans also circulate on the roads, but do not use the car-sized parking bays. Nearby vehicles have drivers at the wheel, including when stopped in traffic; parked cars are empty. Cars reserve a destination bay before setting off and wait if it is full. Buildings without linked bays retain off-screen parking at a nearby road. The existing Alderney staff parking near x=-576, z=-983 also has cars that leave and return, with visitors using available bays. Journey and parking state lasts only for the current session; people are not yet visible as pedestrians, and daily schedules, inventories and trade are not simulated.
 
 Petrol stations and EV chargers automatically attract car journeys. Face the open forecourt towards a connected road. Cars reserve a space between the pump islands or in a marked charging bay, stop briefly and return home. These sites need no separate parking patch.
 

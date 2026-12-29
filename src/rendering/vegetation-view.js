@@ -1,8 +1,9 @@
 import * as T from 'three';
 import {treeGeometry,leavesAndBark} from '../assets/outdoor/trees.js';
-import {treeSpecies,treeCrown} from '../world/trees.js';
+import {treeSpecies,treeCrown,treeTrunk} from '../world/trees.js';
+import {trunkBlocked} from '../world/obstacles.js';
 import {TREE_EFFECT_RADIUS,effectWeight,treeSwayAngle} from '../world/object-effects.js';
-import {cellsWithin,VEGETATION_RANGE} from '../streaming/vegetation-cells.js';
+import {cellsWithin,VEGETATION_RANGE,VEGETATION_CELL} from '../streaming/vegetation-cells.js';
 
 // Full models sway, so they reach as far as the wind effect does.
 export const TREE_LEVELS={full:TREE_EFFECT_RADIUS,middle:400,far:VEGETATION_RANGE};
@@ -47,7 +48,7 @@ export function createVegetationView(scene,{keep=()=>()=>true}={}){
   const body=matrix.compose(position.set(tree.x,tree.y,tree.z),yaw,scale.set(tree.width,tree.height,tree.width)).toArray();
   const top=matrix.compose(position.set(tree.x,tree.y+crown.bottom,tree.z),yaw,scale.set(crown.width,crown.height,crown.width)).toArray();
   colour.set(crown.colour).multiplyScalar(tree.tint);
-  return {tree,key,body,top,shade:[tree.tint,tree.tint,tree.tint],leaf:[colour.r,colour.g,colour.b]};
+  return {tree,trunk:treeTrunk(tree),key,body,top,shade:[tree.tint,tree.tint,tree.tint],leaf:[colour.r,colour.g,colour.b]};
  }
  function filter(key,cell){
   const allowed=keep(key);
@@ -112,6 +113,18 @@ export function createVegetationView(scene,{keep=()=>()=>true}={}){
     viewer={x:eye.x,y:eye.y,z:eye.z};rebuild(viewer);dirty=false;built=now;
    }
    if(wind)sway(wind,seconds,eye);
+  },
+  blocked(p,feet,ensureCell){
+   // Include adjacent cells within one trunk radius of the mover's footprint.
+   const reach=(p.w?Math.hypot(p.w,p.d)/2:.29)+1,size=VEGETATION_CELL;
+   for(let i=Math.floor((p.x-reach)/size);i<=Math.floor((p.x+reach)/size);i++)
+    for(let j=Math.floor((p.z-reach)/size);j<=Math.floor((p.z+reach)/size);j++){
+     const key=`${i},${j}`;
+     if(!cells.has(key))ensureCell?.(key);
+     for(const {tree,trunk} of cells.get(key)?.shown??[])
+      if(trunkBlocked(p,feet,tree,tree.y,trunk))return true;
+    }
+   return false;
   },
   treesNear(centre,range){
    const found=[];

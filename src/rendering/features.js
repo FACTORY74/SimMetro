@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {material,sharedBox} from '../assets/assets.js';
 import {featurePath,pointInFeatureArea,isLinearFeature} from '../world/features.js';
+import {barriers} from '../world/obstacles.js';
 import {hash} from '../world/world.js';
 
 const hedgeFoliage=new T.IcosahedronGeometry(1,1);
@@ -22,7 +23,7 @@ export function createFeature(feature,height){
  let group=new T.Group(),anchor=feature.points[0],base=height(anchor.x,anchor.z),owned=[],updateDetail;
  const pos=p=>({x:p.x-anchor.x,z:p.z-anchor.z,y:height(p.x,p.z)-base});
  if(feature.kind.endsWith('hedge')){
-  const path=featurePath(feature),tall=feature.kind==='tall-hedge',h=tall?1.8:.9,width=tall?1.05:.8,boxes=[],crowns=[];
+  const path=featurePath(feature),{height:h,width}=barriers[feature.kind],boxes=[],crowns=[];
   const distant=[],bounds=new T.Box3();
   function plant(point,yaw,length){
    const p=pos(point);
@@ -65,12 +66,12 @@ export function createFeature(feature,height){
    for(const part of near)part.visible=!coarse;
   };
  }else if(feature.kind.endsWith('fence')){
-  let path=featurePath(feature),boxes=[],tall=feature.kind==='tall-fence',h=tall?1.8:1.05;
+  let path=featurePath(feature),boxes=[],tall=feature.kind==='tall-fence',{height:h,width}=barriers[feature.kind];
   for(let i=1;i<path.length;i++){
    let a=path[i-1],b=path[i],length=Math.hypot(b.x-a.x,b.z-a.z),count=Math.max(1,Math.ceil(length/(tall?.18:.26))),yaw=Math.atan2(b.x-a.x,b.z-a.z);
    for(let j=0;j<count;j++){
     let t=(j+.5)/count,p=pos({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
-    boxes.push({x:p.x,y:p.y+h/2,z:p.z,w:tall?.16:.09,h:h*.9,d:.045,yaw});
+    boxes.push({x:p.x,y:p.y+h/2,z:p.z,w:width,h:h*.9,d:.045,yaw});
    }
    let steps=Math.max(1,Math.ceil(length/1.5));
    for(let j=0;j<steps;j++){

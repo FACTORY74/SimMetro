@@ -1,12 +1,13 @@
 import {createRoadNetwork,sampleRoadCurve} from './roads.js';
 
 import {mappedStyle} from './osm-roads.js';
+import {raceMarkings} from './racetrack.js';
 
-const styles=Object.fromEntries(['residential','distributor','unclassified','service','track','pedestrian','footway','path','steps']
+const styles=Object.fromEntries(['residential','distributor','unclassified','service','track','pedestrian','footway','path','steps','racetrack','race-pit']
  .map(type=>[type,mappedStyle({highway:type})]));
 export function roadTags(way,type){
  if(type==='mapped')return way.osm.tags;
- return {highway:type,name:way?.osm?.tags.name,access:way?.osm?.tags.access};
+ return {highway:type,name:way?.osm?.tags.name??way?.name,access:way?.osm?.tags.access};
 }
 export function roadStyle(way,type){
  return type==='mapped'||way?.osm?.tags.access?mappedStyle(roadTags(way,type)):styles[type];
@@ -154,7 +155,9 @@ export function compileRoads(points,ways){
    let junction=(id)=>{let edges=nodes.get(id);return edges.length===2?{node:id,width:(edges[0]+edges[1])/2}:null;};
    const style=roadStyle(way,type);
    const tags=roadTags(way,type);
-   definitions.push({id:start===0&&end===way.segments.length?way.id:JSON.stringify([way.id,start]),wayId:way.id,startIndex:start,endIndex:end,osmId:way.osm?.id,tags,rank:3,surface:'asphalt',...style,points:wayPoints(part,points),startJoin:junction(way.nodes[start]),endJoin:junction(way.nodes[end]),startJunction:nodes.get(way.nodes[start]).length>2,endJunction:nodes.get(way.nodes[end]).length>2});
+   definitions.push({id:start===0&&end===way.segments.length?way.id:JSON.stringify([way.id,start]),wayId:way.id,startIndex:start,endIndex:end,osmId:way.osm?.id,tags,rank:3,surface:'asphalt',...style,points:wayPoints(part,points),
+    ...(type==='racetrack'?{race:raceMarkings(part,points)}:{}),
+    startJoin:junction(way.nodes[start]),endJoin:junction(way.nodes[end]),startJunction:nodes.get(way.nodes[start]).length>2,endJunction:nodes.get(way.nodes[end]).length>2});
    start=end;
   }
  }

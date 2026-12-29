@@ -65,15 +65,20 @@ export function person(options,seed=0){
  personLodDistances.forEach((distance,detail)=>{
   const parts=createSkinMesh();
   buildHead(parts,rig,appearance.head,appearance.skin,detail);
+  const headCount=parts.vertexCount;
   buildTorso(parts,rig,appearance.torso,appearance.skin,detail);
   buildLegs(parts,rig,appearance.legs,appearance.skin,detail);
   buildShoes(parts,rig,appearance.shoes,detail);
   const geometry=parts.geometry(),mesh=new T.SkinnedMesh(geometry,material);
+  geometry.userData.headCount=headCount;
   geometry.boundingSphere=bounds.clone();mesh.boundingSphere=bounds.clone();
   mesh.name=`person-lod${detail}`;mesh.bind(skeleton,identity);
   geometries.push(geometry);lod.addLevel(mesh,distance);
  });
  group.add(lod);
  group.userData.owned=[...geometries,skeleton];
- return {group,colliders:[],character:{dimensions,appearance,bones,skeleton,applyPose}};
+ function showHead(visible){
+  for(const geometry of geometries)geometry.setDrawRange(visible?0:geometry.userData.headCount,Infinity);
+ }
+ return {group,colliders:[],character:{dimensions,appearance,bones,skeleton,applyPose,showHead}};
 }

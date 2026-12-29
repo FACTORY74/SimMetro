@@ -1,7 +1,7 @@
 import {createResidentJourneyPlanner,trafficTurnChoices} from './traffic-journeys.js';
 import {rectanglesOverlap} from './driving.js';
 import {parkingBayOccupied} from './parking.js';
-import {junctionClearance,vehicleLength} from './traffic-rules.js';
+import {junctionClearance,vehicleLength,trafficVehicleSize} from './traffic-rules.js';
 import {clamp,angleDifference,junctionInset,junctionExit,position,junctionConnector,vehiclePathsOverlap,parkingConnector} from './traffic-paths.js';
 import {createTrafficGraph} from './traffic-graph.js';
 
@@ -30,9 +30,10 @@ function connectorTravel(edge,from,distance,dt){
  return distance;
 }
 
-export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToRoads=false,residentTown,parkingVisits}={}){
+export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToRoads=false,residentTown,parkingVisits,lightTrucks=0,vans=0}={}){
  const graph=createTrafficGraph(points,ways);
  const rand=random(seed),vehicles=[],movements=new Map(),pathConflicts=new WeakMap(),priorityStops=new WeakMap(),blockerStops=new WeakMap(),recoveryWaiters=new Map();
+ let largestVehicle=null;
  let serial=0;
  function continuesRoad(incoming,outgoing){
   return outgoing.to!==incoming.from&&(incoming.wayId===outgoing.wayId||
@@ -55,11 +56,11 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
    const exit=trafficTurnChoices(graph,opposing).find(edge=>continuesThroughJunction(opposing,edge));
    if(!exit)continue;
    const straight=junctionConnector(opposing,exit,opposing.to,'opposing');
-   if(straight&&vehiclePathsOverlap(path,straight))rule.crossings.add(opposing);
+   if(straight&&vehiclePathsOverlap(path,straight,largestVehicle,largestVehicle))rule.crossings.add(opposing);
   }
   return rule;
  }
- const singleTrack=edge=>edge&&!edge.oneWay&&edge.laneOffset*2<2.1;
+ const singleTrack=edge=>edge&&!edge.oneWay&&edge.laneOffset*2<trafficVehicleSize(largestVehicle).w;
  function singleTrackBlocker(car,edge){
   if(!singleTrack(edge))return null;
   const corridor=[],seen=new Set();
@@ -109,6 +110,13 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
   const laneMetres=candidates.reduce((total,edge)=>total+edge.length,0);
   count=Math.min(count,Math.max(1,Math.floor(laneMetres/100)));
  }
+ const vanRequest=Math.max(0,Math.trunc(vans));
+ let truckCount=Math.min(Math.max(0,Math.trunc(lightTrucks)),Math.floor(count/2));
+ let vanCount=Math.min(vanRequest,Math.floor(count/2)-truckCount);
+ if(vanRequest&&!vanCount&&truckCount>1){truckCount--;vanCount++;}
+ const residentCount=count-truckCount-vanCount;
+ if(truckCount)largestVehicle={kind:'light-truck'};
+ else if(vanCount)largestVehicle={kind:'van'};
  function nextTrip(driver,from,startSpot){
   const start=Math.floor(rand()*planner.shops.length);
   const shops=planner.shops.slice(start).concat(planner.shops.slice(0,start));
@@ -130,33 +138,33 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
  }
  function departureClear(car,start){
   return !singleTrackBlocked(car,start.edge)&&!vehicles.some(other=>other!==car&&!other.parked&&
-   other.edge===start.edge&&Math.abs(other.along-start.along)<exitClearance);
+   other.edge===start.edge&&Math.abs(other.along-start.along)<exitClearance+
+    (trafficVehicleSize(car).d+trafficVehicleSize(other).d)/2-vehicleLength);
  }
  function parkingConflict(car,pose,onlyParking=false){
-  return parkingObstacles.find(other=>Math.hypot(pose.x-other.x,pose.z-other.z)<6&&
-   rectanglesOverlap({...pose,w:2.1,d:4.4},{...other,w:2.1,d:4.4}))||
+  return parkingObstacles.find(other=>vehicleOverlap(pose,other,car,other))||
    vehicles.find(other=>other!==car&&(!other.parked||other.visibleParked)&&
    (!onlyParking||other.parked||other.phase==='departing'||other.phase==='arriving')&&
-   Math.hypot(pose.x-other.x,pose.z-other.z)<6&&
-   rectanglesOverlap({...pose,w:2.1,d:4.4},{...other,w:2.1,d:4.4}));
+   vehicleOverlap(pose,other,car,other));
  }
  function parkingPathObstacle(car,path){
   // Filter once per path, before sampling tight parking turns.
-  const start=path.segments[0].a,radius=path.length+6;
+  const size=trafficVehicleSize(largestVehicle);
+  const start=path.segments[0].a,radius=path.length+Math.max(6,Math.hypot(size.w,size.d));
   const nearby=other=>Math.abs(other.x-start.x)<radius&&Math.abs(other.z-start.z)<radius;
   const obstacles=parkingObstacles.filter(nearby),sweeps=[];
   for(const other of vehicles){
    if(other===car||other.parked&&!other.visibleParked)continue;
    if(nearby(other))obstacles.push(other);
    if(other.phase==='departing'||other.phase==='arriving')
-    for(const pose of remainingManoeuvre(other))if(nearby(pose))sweeps.push({...pose,id:other.id});
+    for(const pose of remainingManoeuvre(other))if(nearby(pose))sweeps.push({...pose,id:other.id,kind:other.kind});
   }
   obstacles.push(...sweeps);
   if(!obstacles.length)return null;
   const steps=Math.ceil(path.length/(path.incoming?1:.05));
   for(let i=1;i<=steps;i++){
    const pose=position(path,path.length*i/steps);
-   const obstacle=obstacles.find(other=>vehicleOverlap(pose,other));
+   const obstacle=obstacles.find(other=>vehicleOverlap(pose,other,car,other));
    if(obstacle)return obstacle;
   }
   return null;
@@ -165,22 +173,25 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
  function destinationPathClear(car,path){
   if(!parkingPathClear(car,path))return false;
   const end=position(path,path.length);
-  const crosses=(route,pose)=>{
+  const crosses=(route,pose,routeVehicle,poseVehicle)=>{
    const steps=Math.ceil(route.length/.05);
    for(let i=0;i<=steps;i++)
-    if(vehicleOverlap(position(route,route.length*i/steps),pose))return true;
+    if(vehicleOverlap(position(route,route.length*i/steps),pose,routeVehicle,poseVehicle))return true;
    return false;
   };
   for(const other of vehicles){
    if(other===car||other.parked||!other.journey?.arrival)continue;
    const reserved=other.journey.arrival;
-   if(crosses(reserved,end)||crosses(path,position(reserved,reserved.length)))return false;
+   if(crosses(reserved,end,other,car)||crosses(path,position(reserved,reserved.length),car,other))return false;
   }
   return true;
  }
- function vehicleOverlap(first,second){
-  return (first.x-second.x)**2+(first.z-second.z)**2<36&&
-   rectanglesOverlap({...first,w:2.1,d:vehicleLength},{...second,w:2.1,d:vehicleLength});
+ function vehicleOverlap(first,second,firstVehicle=first,secondVehicle=second,margin=0){
+  const firstSize=trafficVehicleSize(firstVehicle),secondSize=trafficVehicleSize(secondVehicle);
+  const a={w:firstSize.w+margin,d:firstSize.d+margin},b={w:secondSize.w+margin,d:secondSize.d+margin};
+  const radius=(Math.hypot(a.w,a.d)+Math.hypot(b.w,b.d))/2;
+  return (first.x-second.x)**2+(first.z-second.z)**2<radius**2&&
+   rectanglesOverlap({...first,...a},{...second,...b});
  }
  function blockerStopDistance(edge,blocker){
   if(!blocker)return junctionClearance;
@@ -203,7 +214,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
   let clearance=junctionClearance;
   for(let distance=junctionClearance;distance<=Math.min(20,edge.length);distance+=.5){
    const stopped=position(edge,edge.length-distance);
-   if(poses.some(pose=>vehicleOverlap(stopped,pose)))clearance=distance+1;
+   if(poses.some(pose=>vehicleOverlap(stopped,pose,largestVehicle,largestVehicle)))clearance=distance+1;
   }
   byOutgoing.set(outgoing,clearance);
   return clearance;
@@ -221,7 +232,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
   let clearance=junctionClearance;
   for(let distance=junctionClearance;distance<=Math.min(20,edge.length);distance++){
    const pose=position(edge,edge.length-distance);
-   if(poses.some(other=>vehicleOverlap(pose,other)))clearance=distance+1;
+   if(poses.some(other=>vehicleOverlap(pose,other,largestVehicle,largestVehicle)))clearance=distance+1;
   }
   priorityStops.set(edge,clearance);
   return clearance;
@@ -251,7 +262,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
     const end=Math.min(part.to,part.from+travel-part.start);
     for(let along=part.from;along<=end;along++){
      const pose=position(part.edge,along);
-     if(poses.some(point=>vehicleOverlap(point,pose)))return false;
+     if(poses.some(point=>vehicleOverlap(point,pose,car,other)))return false;
     }
    }
   }
@@ -261,7 +272,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
   const drivers=[...planner.residents];
   for(let i=drivers.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[drivers[i],drivers[j]]=[drivers[j],drivers[i]];}
   for(const driver of drivers){
-   if(vehicles.length>=count)break;
+   if(vehicles.length>=residentCount)break;
    const homePlace=planner.places.get(driver.home);
    const home=parking?homePlace?.bays.find(bay=>!occupied.has(bay.id)):null;
    if(parking&&homePlace?.hasParking&&!home)continue;
@@ -289,12 +300,23 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
     speed:0,maxSpeed:edge.length>45?9:7,...position(edge,along)};
    vehicles.push(v);
   }
- }else for(let attempts=0;vehicles.length<count&&attempts<count*30&&candidates.length;attempts++){
+ }else for(let attempts=0;vehicles.length<residentCount&&attempts<residentCount*30&&candidates.length;attempts++){
   let edge=candidates[Math.floor(rand()*candidates.length)],along=edge.length>14?7+rand()*(edge.length-14):edge.length/2;
   if(edge.length<vehicleLength*3&&vehicles.some(v=>v.edge.wayId===edge.wayId))continue;
   if(vehicles.some(v=>v.edge===edge&&Math.abs(v.along-along)<12))continue;
   let v={id:`traffic-${serial}`,seed:seed+serial++,edge,along,speed:4+rand()*2,maxSpeed:edge.length>45?9:7,...position(edge,along)};
   vehicles.push(v);
+ }
+ for(const [kind,total] of [['light-truck',truckCount],['van',vanCount]])
+ for(let attempts=0,added=0;added<total&&attempts<total*30&&candidates.length;attempts++){
+  const edge=candidates[Math.floor(rand()*candidates.length)],along=edge.length>14?7+rand()*(edge.length-14):edge.length/2;
+  if(edge.length<vehicleLength*3&&vehicles.some(v=>v.edge.wayId===edge.wayId))continue;
+  if(vehicles.some(v=>!v.parked&&v.edge===edge&&Math.abs(v.along-along)<13))continue;
+  const pose=position(edge,along),commercial={kind};
+  if(vehicles.some(v=>(!v.parked||v.visibleParked)&&vehicleOverlap(pose,v,commercial,v)))continue;
+  vehicles.push({id:`traffic-${serial}`,seed:seed+serial++,kind,edge,along,
+   speed:4+rand()*2,maxSpeed:edge.length>45?9:7,...pose});
+  added++;
  }
  if(planner&&visitLots.length){
   const homes=[...new Set(planner.residents.map(driver=>driver.home))];
@@ -394,8 +416,8 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
    bays.some(bay=>Math.hypot(record.x-bay.x,record.z-bay.z)<.75)));
  }
  function exitOccupant(car,edge){
-  const required=junctionClearance+vehicleLength+followingStopGap;
   return vehicles.find(other=>{
+   const required=junctionClearance+(trafficVehicleSize(car).d+trafficVehicleSize(other).d)/2+followingStopGap;
    if(other===car||other.parked||other.edge!==edge||other.along>=required)return false;
    // Once the leader has cleared the junction, allow for the distance
    // it will travel in the next second while the follower enters.
@@ -448,8 +470,9 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
  function followingObstacle(car,parts=routeParts(car)){
   let gap=Infinity,leader=null,leaderSpeed=0;
   const consider=(distance,other,sameLane=false)=>{
-   if(distance>0&&distance-vehicleLength<gap){
-    gap=distance-vehicleLength;leader=other.id;
+   const length=(trafficVehicleSize(car).d+trafficVehicleSize(other).d)/2;
+   if(distance>0&&distance-length<gap){
+    gap=distance-length;leader=other.id;
     leaderSpeed=sameLane?other.speed:0;
    }
   };
@@ -462,7 +485,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
      const distance=part.start+other.along-part.from;
      consider(distance,other,true);
     }else if(other.edge.connector&&(
-     !part.edge.connector&&other.edge.next===part.edge&&other.edge.length-other.along<vehicleLength||
+     !part.edge.connector&&other.edge.next===part.edge&&other.edge.length-other.along<trafficVehicleSize(other).d||
      part.edge.connector&&other.edge.incoming===part.edge.incoming)){
      const pose=position(other.edge,other.along);
      for(const segment of part.edge.segments){
@@ -471,7 +494,8 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
       if(distance<=0)continue;
       const heading=part.edge.connector?position(part.edge,segment.start+along).yaw:Math.atan2(segment.dx,segment.dz);
       if(Math.cos(angleDifference(heading,pose.yaw))<.5)continue;
-      if(Math.hypot(pose.x-segment.a.x-segment.dx*along,pose.z-segment.a.z-segment.dz*along)<2.1)
+      if(Math.hypot(pose.x-segment.a.x-segment.dx*along,pose.z-segment.a.z-segment.dz*along)<
+       (trafficVehicleSize(car).w+trafficVehicleSize(other).w)/2)
        consider(distance,other);
      }
     }
@@ -519,8 +543,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
   const clearance=Math.min(junctionClearance,rule.outgoing.length-junctionInset(rule.outgoing));
   if(!exit||exit.to<clearance)return false;
   const clear=pose=>!parkingConflict(car,pose)&&!vehicles.some(vehicle=>vehicle!==car&&
-   (!vehicle.parked||vehicle.visibleParked)&&Math.hypot(pose.x-vehicle.x,pose.z-vehicle.z)<7&&
-   rectanglesOverlap({...pose,w:2.2,d:vehicleLength+.1},{...vehicle,w:2.2,d:vehicleLength+.1}));
+   (!vehicle.parked||vehicle.visibleParked)&&      vehicleOverlap(pose,vehicle,car,vehicle,.1));
   if(!clear(car))return false;
   for(const part of parts){
    const end=part===exit?clearance:part.to;
@@ -563,7 +586,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
    if(!entry.path||!rule.path)return false;
    let cached=pathConflicts.get(rule.path);
    if(!cached){cached=new WeakMap();pathConflicts.set(rule.path,cached);}
-   if(!cached.has(entry.path))cached.set(entry.path,vehiclePathsOverlap(rule.path,entry.path));
+   if(!cached.has(entry.path))cached.set(entry.path,vehiclePathsOverlap(rule.path,entry.path,largestVehicle,largestVehicle));
    return cached.get(entry.path);
   };
   const entry=accepted.find(conflicts),committed=vehicles.find(other=>other!==car&&other.junctionEntry&&conflicts(other.junctionEntry));
@@ -613,7 +636,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
    if(other===car||other.phase!=='departing'&&other.phase!=='arriving')continue;
    const poses=remainingManoeuvre(other),path=car.journey.arrival;
    if(path&&poses.some(pose=>{
-    for(let along=0;along<=Math.ceil(path.length);along++)if(vehicleOverlap(pose,position(path,Math.min(path.length,along))))return true;
+    for(let along=0;along<=Math.ceil(path.length);along++)if(vehicleOverlap(pose,position(path,Math.min(path.length,along)),other,car))return true;
     return false;
    }))obstacles.add(other);
   }
@@ -626,9 +649,9 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
     if(obstacle)obstacles.add(obstacle);
    }
   }
-  const sweeps=[...obstacles].map(other=>({id:other.id,poses:other.phase==='departing'||other.phase==='arriving'?
+  const sweeps=[...obstacles].map(other=>({id:other.id,kind:other.kind,poses:other.phase==='departing'||other.phase==='arriving'?
    remainingManoeuvre(other):[other]}));
-  for(const point of points)for(const sweep of sweeps)if(sweep.poses.some(pose=>vehicleOverlap(point.pose,pose)))
+  for(const point of points)for(const sweep of sweeps)if(sweep.poses.some(pose=>vehicleOverlap(point.pose,pose,car,sweep)))
    return {distance:Math.max(0,point.distance-.5-followingStopGap),leader:sweep.id};
   return {distance:Infinity};
  }
@@ -674,7 +697,7 @@ export function createTrafficSimulation(points,ways,{count=36,seed=7401,scaleToR
     if(part.start>=8)break;
     const end=Math.min(part.to,part.from+8-part.start);
     for(let along=part.from+.5;along<=end;along+=.5){
-     const pose=position(part.edge,along),other=departures.find(vehicle=>vehicleOverlap(pose,vehicle));
+     const pose=position(part.edge,along),other=departures.find(vehicle=>vehicleOverlap(pose,vehicle,car,vehicle));
      if(other){
       const gap=Math.max(0,part.start+along-part.from-.5);
       limit('junction-occupied',gap,Math.sqrt(16*gap),other.id);

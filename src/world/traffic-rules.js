@@ -1,6 +1,14 @@
+import {lightTruckFootprint} from './light-truck.js';
+
 export const vehicleLength=4.4;
 export const junctionClearance=7;
 export const giveWayLineDistance=junctionClearance-vehicleLength/2;
+const carSize=Object.freeze({w:2.1,d:vehicleLength});
+export const vanFootprint=Object.freeze({w:2.2,d:5.25});
+
+export function trafficVehicleSize(vehicle){
+ return vehicle?.kind==='light-truck'?lightTruckFootprint:vehicle?.kind==='van'?vanFootprint:carSize;
+}
 
 export function roadPriority(highway,rank){
  return ({

@@ -14,8 +14,7 @@ const commercialColours={
 // [width, height, depth, colour] for kinds whose plan has no useful massing.
 const landmarks={
  'fuel-tank':[3.9,5.2,3.9,0xd6d9d6],
- 'cell-tower':[1.6,23,1.6,0xb4b9ba],
- 'wind-turbine':[1.3,20,1.3,0xe4e7e5]
+ 'cell-tower':[1.6,23,1.6,0xb4b9ba]
 };
 
 function building(record,w,d,eaves,colour,roof,surface){

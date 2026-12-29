@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {wheelMotion} from './wheel-motion.js';
 
 const cube=new T.BoxGeometry(1,1,1);
 const tyre=new T.CylinderGeometry(.3,.3,.2,16);
@@ -60,13 +61,13 @@ export function forklift(){
  box(group,dark,0,.9,.91,1.18,.12,.14);
  box(group,dark,0,1.46,.91,1.18,.1,.14);
  box(group,steel,0,2.1,.72,.82,.08,.2);
- const rear=[];
+ const wheels=[];
  for(const side of [-1,1])for(const z of [-1.04,.48]){
   const wheel=new T.Group();wheel.position.set(side*.66,.3,z);
   const tireMesh=new T.Mesh(tyre,rubber),rimMesh=new T.Mesh(rim,steel);
   tireMesh.rotation.z=Math.PI/2;rimMesh.rotation.z=Math.PI/2;
   rimMesh.position.x=side*.035;wheel.add(tireMesh,rimMesh);group.add(wheel);
-  if(z<0)rear.push(wheel);
+  wheels.push(wheel);
  }
  const heads=[],tails=[];
  for(const x of [-.48,.48]){
@@ -77,9 +78,11 @@ export function forklift(){
  return {
   group,
   driver:{
-   seat:new T.Vector3(0,1.65,-.48),wheelbase:1.52,frontAxleOffset:.48,
+   ...wheelMotion(wheels,.3,-1.04),
+   steering,rimRadius:.18,
+   seat:new T.Vector3(0,1.94,-.48),wheelbase:1.52,frontAxleOffset:.48,
    setOccupied(){},
-   setSteering(angle){steering.rotation.z=-angle*3;for(const wheel of rear)wheel.rotation.y=-angle;}
+   setSteering(angle){steering.rotation.z=-angle*3;this.steerWheels(-angle);}
   },
   colliders:[{x:0,z:0,w:1.92,d:3.72}]
  };

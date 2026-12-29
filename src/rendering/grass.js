@@ -63,7 +63,7 @@ export function addGrass(group,t,landscape,roads,airfield,height,areas){
    let site=sites.get(id);
    if(!site){
     const surface=landscape?landscape.sample(x,z):{kind:'grass',height:height(x,z)};
-    const road=landscape?landscape.roadNetwork?.distance(x,z)<.4:roadSurface(roads,x,z)||Math.abs(x)<28&&Math.abs(z)<62;
+    const road=landscape?landscape.roadNetwork?.surfaceDistance(x,z)<.4:roadSurface(roads,x,z)||Math.abs(x)<28&&Math.abs(z)<62;
     site={x,z,surface,seed:hash(u,v,14)};
     sites.set(id,site);
     site.blocked=road||onAirfield(airfield,x,z,GRASS_RADIUS)||surface.depth>0||surface.slope>.54||surface.kind==='concrete';

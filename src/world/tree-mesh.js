@@ -1,4 +1,5 @@
 import {treeTypes} from './tree-types.js';
+import {trunkBase} from './trees.js';
 import {rng} from './world.js';
 
 // A model uses one vertex-coloured triangle stream for wood and foliage.
@@ -33,9 +34,9 @@ export function treeMesh(species,variant=0,simple=false){
   });
   join(section(a,r0),section(b,r1),color);
  }
- const foot=[0,-.54,0],base=[0,.47,0],joint=[0,fork,0],top=[0,height,0];
- limb(foot,base,diameter*.82,diameter*.49,8);
- limb(base,joint,diameter*.49,diameter*.37,8);
+ const foot=[0,trunkBase.bottom,0],base=[0,trunkBase.top,0],joint=[0,fork,0],top=[0,height,0];
+ limb(foot,base,diameter*trunkBase.lowerRadius,diameter*trunkBase.upperRadius,8);
+ limb(base,joint,diameter*trunkBase.upperRadius,diameter*.37,8);
  limb(joint,top,diameter*.37,.07,8);
  for(let i=0;i<5;i++){
   const a=tau*i/5+.32*random();

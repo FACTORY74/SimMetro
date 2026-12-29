@@ -2,7 +2,7 @@ import {giveWayLineDistance,throughArms} from '../world/traffic-rules.js';
 
 export function roadPaint(road){
  const oneWay=['yes','1','true','-1'].includes(road.tags?.oneway);
- const paved=road.rank===3&&road.surface!=='earth';
+ const paved=road.rank===3&&road.surface!=='earth'&&!['racetrack','race-pit'].includes(road.tags?.highway);
  return {
   centre:paved&&!oneWay&&road.tags?.lanes!=='1'&&(road.width>=4.8||road.markings?.center==='dashed'),
   edges:paved&&(road.width>=5.5||!!road.markings?.edges)
@@ -36,7 +36,7 @@ export function roadTriangles(runs,tile,n,indices){
  const cell=tile.size/n,used=new Uint8Array(n*n),result=[];
  const clamp=i=>Math.min(n-1,Math.max(0,Math.floor(i)));
  for(const r of runs){
-  const pad=(r.width*.5+.6)/cell;
+  const pad=(r.width*.5+(r.pavement?.width??0)+.6)/cell;
   for(let i=1;i<r.points.length;i++){
    const a=r.points[i-1],b=r.points[i];
    const x=(a.x-tile.x)/cell,z=(a.z-tile.z)/cell;
@@ -74,6 +74,55 @@ function path(points,offset=0){
  return line;
 }
 
+function pavementPoints(road){
+ const {pavement:p,points}=road;
+ if(p.from===undefined&&p.to===undefined)return points;
+ const result=[];
+ let along=road.start;
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],span=Math.hypot(b.x-a.x,b.z-a.z);
+  const lo=Math.max(0,((p.from??0)-along)/span),hi=Math.min(1,((p.to??Infinity)-along)/span);
+  if(lo<hi){
+   const at=t=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+   if(!result.length)result.push(at(lo));
+   result.push(at(hi));
+  }
+  along+=span;
+ }
+ return result;
+}
+
+function roadInterval(road,from,to){
+ const result=[];
+ let along=road.start;
+ for(let i=1;i<road.points.length;i++){
+  const a=road.points[i-1],b=road.points[i],span=Math.hypot(b.x-a.x,b.z-a.z);
+  const lo=Math.max(0,(from-along)/span),hi=Math.min(1,(to-along)/span);
+  if(lo<hi){
+   const at=t=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+   const first=at(lo),last=at(hi);
+   if(Math.hypot(last.x-first.x,last.z-first.z)>1e-7){
+    if(!result.length)result.push(first);
+    result.push(last);
+   }
+  }
+  along+=span;
+ }
+ return result;
+}
+
+function finishPosition(road,distance){
+ let along=road.start;
+ for(let i=1;i<road.points.length;i++){
+  const a=road.points[i-1],b=road.points[i],span=Math.hypot(b.x-a.x,b.z-a.z);
+  if(distance>=along&&distance<=along+span){
+   const t=(distance-along)/span;
+   return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,dx:(b.x-a.x)/span,dz:(b.z-a.z)/span};
+  }
+  along+=span;
+ }
+}
+
 export function drawRoadSurface(canvas,{runs,junctions},left,top,scale){
  const ground=canvas.getContext('2d'),detail=scale>=2;
  function setup(ctx){
@@ -85,6 +134,20 @@ export function drawRoadSurface(canvas,{runs,junctions},left,top,scale){
   ctx.strokeStyle=colour;ctx.lineWidth=width;ctx.stroke(line);
  };
  const lines=runs.map(road=>({road,line:path(road.points)}));
+ // Draw pavements first so every intersecting carriageway opens a road mouth.
+ ground.lineCap='butt';
+ for(const {road:r} of lines){
+  const p=r.pavement;
+  if(!p)continue;
+  const points=pavementPoints(r);
+  if(points.length<2)continue;
+  for(const [side,name] of [[1,'left'],[-1,'right']]){
+   if(p.sides!=='both'&&p.sides!==name)continue;
+   stroke(ground,path(points,side*(r.width*.5+p.width*.5)),p.width,'#a7a49b');
+   stroke(ground,path(points,side*(r.width*.5+.08)),.16,'#777870');
+  }
+ }
+ ground.lineCap='round';
  for(let rank=0;rank<=3;rank++){
   const group=lines.filter(({road})=>road.rank===rank);
   // Build shoulders, then fill the entire class so junctions join cleanly.
@@ -154,4 +217,27 @@ export function drawRoadSurface(canvas,{runs,junctions},left,top,scale){
   stroke(ground,line,.18,'#f4ecd2');
  }
  ground.restore();
+ ground.lineCap='butt';
+ for(const {road:r} of lines){
+  if(!r.race)continue;
+  for(const kerb of r.race.kerbs){
+   const first=Math.max(0,Math.floor((r.start-kerb.from)/3));
+   for(let i=first,from=kerb.from+first*3;from<kerb.to&&from<r.end;i++,from+=3){
+    const points=roadInterval(r,from,Math.min(from+3,kerb.to));
+    if(points.length>1)stroke(ground,path(points,kerb.side*(r.width*.5-.6)),1.2,i%2?'#f4f1e8':'#c42a2e');
+   }
+  }
+  const finish=finishPosition(r,r.race.finish);
+  if(!finish)continue;
+  const {x,z,dx,dz}=finish,columns=Math.ceil(r.width),width=r.width/columns;
+  for(let row=0;row<2;row++)for(let col=0;col<columns;col++){
+   const a=-1+row,b=a+1,c=-r.width/2+col*width,d=c+width;
+   const point=(along,side)=>({x:x+dx*along-dz*side,z:z+dz*along+dx*side});
+   const vertices=[point(a,c),point(b,c),point(b,d),point(a,d)],square=new Path2D();
+   square.moveTo(vertices[0].x,vertices[0].z);
+   for(const p of vertices.slice(1))square.lineTo(p.x,p.z);
+   square.closePath();
+   ground.fillStyle=(row+col)%2?'#f4f1e8':'#242424';ground.fill(square);
+  }
+ }
 }

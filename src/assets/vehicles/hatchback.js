@@ -1,6 +1,7 @@
 import {tinted} from '../../rendering/tinted.js';
 ﻿import * as T from 'three';
 import {batch} from './vehicle-mesh.js';
+import {wheelMotion} from './wheel-motion.js';
 
 const finish=tinted(new T.MeshPhongNodeMaterial({side:T.DoubleSide,shininess:35,specular:0x444b50}));
 const tint=new T.MeshPhongMaterial({color:0x223746,specular:0x819bad,shininess:24,side:T.DoubleSide});
@@ -235,7 +236,7 @@ function cockpit(group){
   dash.beam([x,.87,.299],[x+.03,.909,.299],.006,red);
  }
  for(const s of sides){
-  dash.box(s*.386,.48,-.22,.48,.128,.485,trim);
+  dash.box(s*.386,.36,-.22,.48,.128,.485,trim);
   dash.box(s*.386,.74,-.512,.479,.625,.129,trim,[.14,0,0]);
   dash.box(s*.386,1.126,-.573,.258,.193,.116,black);
   dash.box(s*.791,.623,-.18,.06,.468,1.893,trim);
@@ -272,18 +273,20 @@ export function hatchback(paint){
  const [body,windows,head,tail]=shellMeshes(paint).map(mesh=>mesh.clone());
  group.add(body,windows,head,tail);
  group.userData.lamps={heads:[head],tails:[tail],x:.58,y:.61,z:2.06};
- const wheel=sharedWheel??=makeWheel(),front=[];
+ const wheel=sharedWheel??=makeWheel(),wheels=[];
  for(const s of sides)for(const z of axles){
   const tyre=wheel.clone();
   tyre.scale.x=s;
   tyre.position.set(s*.776,radius,z);
   group.add(tyre);
-  if(z===axles[1])front.push(tyre);
+  wheels.push(tyre);
  }
  const owned=group.userData.owned=[];
  let inside,steering;
  group.userData.driver={
-  seat:new T.Vector3(.385,1.186,-.276),wheelbase:axles[1]-axles[0],
+  ...wheelMotion(wheels,radius,axles[1]),
+  get steering(){return steering;},rimRadius:.168,
+  seat:new T.Vector3(.385,1.26,-.276),wheelbase:axles[1]-axles[0],
   setOccupied(active){
    if(active&&!inside){
     inside=new T.Group();steering=cockpit(inside);
@@ -294,7 +297,7 @@ export function hatchback(paint){
   },
   setSteering(angle){
    if(steering)steering.rotation.z=-angle*3;
-   for(const tyre of front)tyre.rotation.y=angle;
+   this.steerWheels(angle);
   }
  };
  return group;

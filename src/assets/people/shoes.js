@@ -17,8 +17,8 @@ export function buildShoes(mesh,rig,look,detail){
  for(const side of ['left','right']){
   const foot=joints[`${side}Foot`],skin=bind(bones[`${side}Foot`]),floor=foot.y-ankle;
   // The toe cap reaches forward of the ankle and the heel a little behind it.
-  const at=(x,y,z)=>vertex(foot.x+x*footWidth*1.45,floor+y*ankle*1.4,foot.z+(z*1.12-.25)*footLength,skin);
-  const thick=look.style==='formal'?.22:look.style==='boot'?.46:.44;
+  const at=(x,y,z)=>vertex(foot.x+x*footWidth*1.13,floor+y*ankle*1.32,foot.z+(z*1.04-.25)*footLength,skin);
+  const thick=look.style==='formal'?.22:look.style==='boot'?.39:.31;
   mesh.loft(stations.map(([z,w])=>[at(-w,0,z),at(w,0,z),at(w*1.07,thick*.7,z),at(w*1.02,thick,z),
    at(-w*1.02,thick,z),at(-w*1.07,thick*.7,z)]),sole,{start:true,end:true});
   mesh.loft(stations.map(([z,w,top])=>[at(-w*.96,thick,z),at(w*.96,thick,z),at(w*.93,top*.72,z),at(w*.6,top,z),
@@ -30,10 +30,10 @@ export function buildShoes(mesh,rig,look,detail){
    return a[2]+(c[2]-a[2])*t;
   };
   // Padded collar round the ankle, then broad laces across the instep.
-  const rim=y=>ring(8,[foot.x,floor+y*ankle*1.4,foot.z-footLength*.07],footWidth*.62,footLength*.2,footLength*.17,skin);
+  const rim=y=>ring(8,[foot.x,floor+y*ankle*1.32,foot.z-footLength*.05],footWidth*.55,footLength*.2,footLength*.17,skin);
   mesh.loft([rim(last[1][2]*.86),rim(last[1][2]*1.02)],colour(look.colour,.8));
-  for(const z of [.44,.58,.72]){
-   const quad=[at(-.36,height(z)+.05,z),at(.36,height(z)+.05,z),at(.36,height(z+.07)+.05,z+.07),at(-.36,height(z+.07)+.05,z+.07)];
+  for(const z of [.42,.565,.71]){
+   const quad=[at(-.31,height(z)+.025,z),at(.31,height(z)+.025,z),at(.31,height(z+.066)+.025,z+.066),at(-.31,height(z+.066)+.025,z+.066)];
    mesh.triangle(quad[0],quad[2],quad[1],lace);mesh.triangle(quad[0],quad[3],quad[2],lace);
   }
  }

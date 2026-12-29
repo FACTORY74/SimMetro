@@ -17,7 +17,7 @@ export function createPlacementPreview({scene,build,position,dispose,height,orig
  function show({records,features}){
   // Moving or rotating only changes transforms. Rebuild meshes when an
   // option affecting the actual asset changes, such as a seed or door state.
-  const key=JSON.stringify(records.map(({id,x,z,yaw,supportId,floorLevel,...asset})=>asset));
+  const key=JSON.stringify(records.map(({id,x,z,yaw,supportId,floorLevel,supportSurface,...asset})=>asset));
   if(key!==signature){
    clear();signature=key;
    for(const record of records){

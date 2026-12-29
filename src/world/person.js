@@ -162,7 +162,7 @@ function rootPosition(state){
  return {x:state.root.x,y:step?step.startY+(step.endY-step.startY)*t:state.rootY,z:state.root.z};
 }
 // Solve the whole body above two placed feet; `pelvis` is the preferred hip height above the root.
-export function bodyPose(d,root,feet,pelvis){
+export function bodyPose(d,root,feet,pelvis,{lean=0,arms}={}){
  const h=d.height,left=local(feet.left.position,root),right=local(feet.right.position,root);
  // Lower the pelvis when needed; never stretch a leg to reach a planted foot.
  for(const [foot,sign] of [[left,-1],[right,1]]){
@@ -171,14 +171,21 @@ export function bodyPose(d,root,feet,pelvis){
  }
  const joints={hips:{x:0,y:pelvis,z:0},spine:{x:0,y:pelvis+h*.13,z:0},
   chest:{x:0,y:pelvis+h*.28,z:0},neck:{x:0,y:pelvis+h*.335,z:0},head:{x:0,y:pelvis+h*.41,z:0}};
+ for(const name of ['spine','chest','neck','head']){
+  const joint=joints[name],length=joint.y-pelvis;
+  joint.z=length*Math.sin(lean);
+  joint.y=pelvis+length*Math.cos(lean);
+ }
  let reachable=true;
  for(const [side,sign,foot] of [['left',-1,left],['right',1,right]]){
   const hip={x:sign*d.hips/2,y:pelvis,z:0},leg=solveTwoBone(hip,foot,d.thigh,d.shin);
   joints[`${side}UpperLeg`]=hip;joints[`${side}LowerLeg`]=leg.joint;joints[`${side}Foot`]=leg.end;
-  const shoulder={x:sign*d.shoulders/2,y:joints.chest.y,z:0};
+  const shoulder={...joints.chest,x:sign*d.shoulders/2};
   const hand=d.pose==='sit'?{x:leg.joint.x,y:leg.joint.y+h*.03,z:leg.joint.z-h*.025}:
-   {x:shoulder.x+sign*h*.042,y:shoulder.y-h*.322,z:d.pose==='walk'?-foot.z*.65:0};
-  const arm=solveTwoBone(shoulder,hand,d.upperArm,d.forearm,{x:sign*.2,y:0,z:-1});
+   {x:shoulder.x+sign*h*.067,y:shoulder.y-h*.318,z:d.pose==='walk'?-foot.z*.65:0};
+  const pole={x:sign*.2,y:0,z:-1};
+  arms?.(side,sign,shoulder,hand,pole);
+  const arm=solveTwoBone(shoulder,hand,d.upperArm,d.forearm,pole);
   joints[`${side}UpperArm`]=shoulder;joints[`${side}LowerArm`]=arm.joint;joints[`${side}Hand`]=arm.end;
   reachable&&=leg.reachable;
  }

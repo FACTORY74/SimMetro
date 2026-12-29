@@ -1,7 +1,7 @@
 import {tinted} from '../../rendering/tinted.js';
 import * as T from 'three';
 import {treeMesh} from '../../world/tree-mesh.js';
-import {treeForm} from '../../world/trees.js';
+import {treeForm,treeTrunk} from '../../world/trees.js';
 import {treeSwayAngle} from '../../world/object-effects.js';
 
 const geometries=new Map(),tints=new Map();
@@ -35,6 +35,7 @@ export function treeGeometry(form,simple=false){
 
 export function tree(seed,species,style){
  const natural=style==='landscape',form=treeForm(seed,species,!natural),group=new T.Group();
+ group.userData.trunk=treeTrunk(form);
  const paint=natural?shade(form.tint):leavesAndBark;
  const mesh=new T.Mesh(treeGeometry(form),paint);
  mesh.scale.set(form.width,form.height,form.width);

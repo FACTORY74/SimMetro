@@ -65,5 +65,5 @@ export function createSkinMesh(){
   result.computeVertexNormals();
   return result;
  }
- return {triangle,loft,geometry};
+ return {triangle,loft,geometry,get vertexCount(){return position.length/3;}};
 }

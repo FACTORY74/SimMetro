@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {isHouseplant} from '../world/interior-items.js';
+import {containerFloorContains,containerFloorHeight} from '../world/industrial.js';
 import {roomCeiling} from '../world/interior-lighting.js';
 import {stackable,floorPlaceable,floorRoom} from '../world/stacks.js';
 
@@ -8,9 +9,14 @@ const vertical=new T.Vector3(0,1,0);
 
 // Ground-floor finish is 4 mm above the foundation in both building meshes.
 const floorY=(plan,level)=>level?level*plan.rise:.004;
-export function supportPoint(base,x,z,level){
+export function supportPoint(base,x,z,level,surface){
  if(!base)return;
  const local=new T.Vector3(x-base.r.x,0,z-base.r.z).applyAxisAngle(vertical,-base.r.yaw);
+ if(surface==='container-floor'){
+  if(base.r.kind!=='iso-container'||!containerFloorContains(base.r,x,z))return;
+  local.y=containerFloorHeight;
+  return local;
+ }
  if(level!==undefined){
   if(!floorRoom(base.plan,level,local.x,local.z))return;
   local.y=floorY(base.plan,level);
@@ -32,7 +38,7 @@ export function supportPoint(base,x,z,level){
  if(hit)return base.group.worldToLocal(hit.point);
 }
 export function restOn(e,base){
- const point=supportPoint(base,e.r.x,e.r.z,e.r.floorLevel);
+ const point=supportPoint(base,e.r.x,e.r.z,e.r.floorLevel,e.r.supportSurface);
  if(!point||!e.bounds)return false;
  point.y+=(e.r.floorLevel===undefined?0:e.r.interiorElevation??0)-e.bounds.min.y;
  point.applyQuaternion(base.group.quaternion);
@@ -94,6 +100,21 @@ export function dropTarget(ray,ground,entities,kind,exclude){
   const localRay=ray.ray.clone().applyMatrix4(group.matrixWorld.clone().invert());
   const local=localRay.intersectBox(e.bounds,new T.Vector3());
   if(!local||local.distanceTo(localRay.origin)>nearest)continue;
+  if(e.r.kind==='iso-container'&&localRay.direction.y<0){
+   const inside=localRay.intersectPlane(new T.Plane(vertical,-containerFloorHeight),new T.Vector3());
+   if(inside){
+    const position=inside.clone().applyAxisAngle(vertical,e.r.yaw);
+    const x=e.r.x+position.x,z=e.r.z+position.z,distance=inside.distanceTo(localRay.origin);
+    if(distance<nearest&&containerFloorContains(e.r,x,z)){
+     group.updateWorldMatrix(false,true);
+     const hit=ray.intersectObject(group,true)[0];
+     if(!hit||hit.distance>=distance-.005){
+      nearest=distance;floor={x,z,supportId:e.r.id,supportSurface:'container-floor'};base=null;
+      continue;
+     }
+    }
+   }
+  }
   if(!decks.has(e.r.kind)){
    // Only update descendants after the cheap bounding box test succeeds.
    group.updateWorldMatrix(false,true);

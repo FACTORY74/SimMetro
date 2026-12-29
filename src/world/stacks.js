@@ -1,4 +1,4 @@
-import {industrialItems,isIndustrial} from './industrial.js';
+import {containerFloorContains,industrialItems,isIndustrial} from './industrial.js';
 import {buildCommercialPlan,isCommercialPlan} from './commercial-plans.js';
 import {buildHousePlan} from './house-plans.js';
 import {isInteriorItem} from './interior-items.js';
@@ -12,7 +12,7 @@ export function floorRoom(plan,level,x,z){
  return plan.rooms.find(r=>r.level===level&&x>=r.x1&&x<=r.x2&&z>=r.z1&&z<=r.z2);
 }
 export function clearSupport(r){
- delete r.supportId;delete r.floorLevel;
+ delete r.supportId;delete r.floorLevel;delete r.supportSurface;
 }
 
 const props=new Set(['pallet','bench','litter-bin','postbox','planter','picnic-table','bicycle','road-sign','lamppost']);
@@ -48,6 +48,7 @@ export function validStacks(records){
  const byId=new Map(records.map(r=>[r.id,r])),done=new Set(),plans=new Map();
  for(let r of records){
   if(r.floorLevel!==undefined&&r.supportId===undefined)return false;
+  if(r.supportSurface!==undefined&&(r.supportSurface!=='container-floor'||r.supportId===undefined||r.floorLevel!==undefined))return false;
   if(r.supportId===undefined)continue;
   const path=new Set();
   while(r.supportId!==undefined&&!done.has(r.id)){
@@ -55,6 +56,8 @@ export function validStacks(records){
    path.add(r.id);
    const child=r;
    r=byId.get(child.supportId);
+   if(child.supportSurface==='container-floor'&&
+    (!r||r.kind!=='iso-container'||!containerFloorContains(r,child.x,child.z)))return false;
    if(child.floorLevel!==undefined){
     if(!r||r.supportId!==undefined||!(r.kind==='house'||isCommercialPlan(r.kind)))return false;
     if(!plans.has(r.id))plans.set(r.id,r.kind==='house'?buildHousePlan(r.seed,r.housePlan):buildCommercialPlan(r.kind,r.seed,r.commercialPlan,r.shed??r.greenhouse??r.hall));

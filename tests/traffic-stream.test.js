@@ -52,6 +52,26 @@ test('worker poses match a fixed-step traffic simulation',()=>{
  }
 });
 
+test('worker sends light truck and van types through the traffic stream',async t=>{
+ const previous=globalThis.self,messages=[];
+ globalThis.self={postMessage:message=>messages.push(message)};
+ try{
+  await import('../src/streaming/traffic-worker.js');
+  globalThis.self.onmessage({data:{points,ways,options:{count:4,lightTrucks:4,vans:3},count:4}});
+ }finally{
+  if(previous===undefined)delete globalThis.self;else globalThis.self=previous;
+ }
+ const truck=messages[0].fleet.find(vehicle=>vehicle.kind==='light-truck');
+ const van=messages[0].fleet.find(vehicle=>vehicle.kind==='van');
+ assert.ok(truck);
+ assert.ok(van);
+ const worker=mockWorker(),stream=createTrafficStream(points,ways,{count:4,lightTrucks:4,vans:3},()=>worker);
+ t.after(()=>stream.dispose());
+ worker.reply(messages[0]);
+ assert.equal(stream.update(1/60).find(vehicle=>vehicle.id===truck.id).kind,'light-truck');
+ assert.equal(stream.vehicles.find(vehicle=>vehicle.id===van.id).kind,'van');
+});
+
 test('parked cars remain hidden until their departure pose is available',t=>{
  const worker=mockWorker(),stream=createTrafficStream(points,ways,options,()=>worker);
  t.after(()=>stream.dispose());

@@ -13,6 +13,22 @@ export function featureBounds(feature){
  return {minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
 }
 
+// Keep the sparse landmark list current even when the editor has loaded
+// the entire world and distant chunk prefetch is switched off.
+export function createObjectCells(records){
+ const cells=createCells(records),turbines=new Map();
+ function track(record){
+  if(record.kind==='wind-turbine')turbines.set(record.id,record);
+  else turbines.delete(record.id);
+ }
+ records.forEach(track);
+ return {...cells,turbines,
+  put(record){cells.put(record);track(record);},
+  remove(id){cells.remove(id);turbines.delete(id);},
+  reset(next){cells.reset(next);turbines.clear();next.forEach(track);}
+ };
+}
+
 // Snapshot bounds so that moving an editable record in place cannot leave
 // references in its previous cells. Queries return each ID at most once.
 export function createCells(items,bounds=r=>({minX:r.x,maxX:r.x,minZ:r.z,maxZ:r.z})){

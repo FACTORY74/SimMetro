@@ -1,5 +1,6 @@
 import {tinted} from '../../rendering/tinted.js';
 import {batch} from './vehicle-mesh.js';
+import {wheelMotion} from './wheel-motion.js';
 import {f40Paint} from '../../world/f40-paint.js';
 import {f40Performance} from '../../world/driving.js';
 import * as T from 'three';
@@ -223,7 +224,7 @@ function interior(group){
 const shells=new Map();
 function shellMeshes(finish){
  if(shells.has(finish))return shells.get(finish);
- const group=new T.Group(),body=batch(),trim=batch(),windows=batch(),frontWheels=[];
+ const group=new T.Group(),body=batch(),trim=batch(),windows=batch(),wheels=[];
  const heads=batch(),tails=batch();
  shell(body,trim,finish);cabin(body,trim,windows,finish);trimPanels(body,trim,finish,heads,tails);
  const panes=windows.mesh(glazing);panes.userData.noShadow=true;
@@ -232,10 +233,10 @@ function shellMeshes(finish){
  for(const s of signs)for(const axle of [front,rear]){
   const tyre=wheel(s,axle===rear);
   tyre.position.set(s*(axle===front ? .811 : .805),.332,axle);group.add(tyre);
-  if(axle===front)frontWheels.push(tyre);
+  wheels.push(tyre);
  }
  const {steering,speedo}=interior(group);
- const template={group,panes,head,tail,steering,speedo,frontWheels};
+ const template={group,panes,head,tail,steering,speedo,wheels};
  shells.set(finish,template);
  return template;
 }
@@ -248,15 +249,17 @@ export function f40(seed){
   group.add(copy);
  }
  const panes=copies.get(template.panes),steering=copies.get(template.steering),speedo=copies.get(template.speedo);
- const frontWheels=template.frontWheels.map(mesh=>copies.get(mesh));
+ const wheels=template.wheels.map(mesh=>copies.get(mesh));
  group.userData.lamps={heads:[copies.get(template.head)],tails:[copies.get(template.tail)],x:.63,y:.55,z:2.21};
  const driver={
+  ...wheelMotion(wheels,.332,front),
+  steering,rimRadius:.164,
   seat:new T.Vector3(.37,1.02,-.19),wheelbase:front-rear,
   setOccupied(active){panes.material=active?clear:glazing;},
   setSteering(angle,speed=0){
    steering.rotation.z=-angle*3;
    speedo.rotation.z=4.28*Math.abs(speed)/f40Performance.topSpeed-2.14;
-   for(const wheel of frontWheels)wheel.rotation.y=angle;
+   this.steerWheels(angle);
   }
  };
  return {group,driver,colliders:[{x:0,z:0,w:2.07,d:4.5}]};

@@ -2,10 +2,87 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {stackAbove,carryStack,validStacks,stackable} from '../src/world/stacks.js';
 import {validObjectRecords,addWorldObject} from '../src/world/objects.js';
-import {initialIslandWorld,islandFile,validIslandWorld} from '../src/world/alderney-world.js';
+import {initialIslandWorld,islandFile,validIslandWorld,worldForChunkSave} from '../src/world/alderney-world.js';
 import {splitObjectChunks,objectChunksNear,objectChunkKey} from '../src/world/object-chunks.js';
 import {buildHallPlan} from '../src/world/hall-plans.js';
 import {captureInteriorItem,interiorItems} from '../src/world/interior-items.js';
+import {containerFloorHeight,industrialSpec} from '../src/world/industrial.js';
+import {hooks} from './three-loader.js';
+
+const T=await import('three');
+const ctx=new Proxy({},{get:(target,key)=>target[key]??(()=>ctx)});
+globalThis.document={createElement:()=>({getContext:()=>ctx})};
+const {generate}=await import('../src/assets/assets.js');
+const {dropTarget,restOn}=await import('../src/editor/stack.js');
+hooks.deregister();
+
+test('open container floor accepts cargo through the doorway without changing roof stacking',()=>{
+ for(const yaw of [0,Math.PI/2]){
+  const record={id:'container',kind:'iso-container',x:10,z:20,yaw,seed:1,doorsOpen:true};
+  const e={r:record,...generate(record.kind,record.seed,undefined,undefined,undefined,record),y:3};
+  const {h}=industrialSpec(record);
+  e.bounds=new T.Box3(new T.Vector3(-e.w/2,0,-e.d/2),new T.Vector3(e.w/2,h,e.d/2));
+  e.group.position.set(record.x,e.y,record.z);e.group.rotation.y=yaw;
+  e.group.add(e.interior());e.group.updateWorldMatrix(true,true);
+  const ray=(from,to)=>{
+   const a=e.group.localToWorld(new T.Vector3(...from)),b=e.group.localToWorld(new T.Vector3(...to));
+   return new T.Raycaster(a,b.sub(a).normalize());
+  };
+  const target=dropTarget(ray([.02,1.5,6],[.02,containerFloorHeight,1.5]),null,[e],'pipe-stack');
+  assert.equal(target.supportId,record.id);
+  assert.equal(target.supportSurface,'container-floor');
+  const cargo={id:'pipes',kind:'pipe-stack',...target,yaw,seed:1};
+  const pipe={r:cargo,...generate(cargo.kind,cargo.seed)};
+  pipe.bounds=new T.Box3().setFromObject(pipe.group);
+  assert.ok(restOn(pipe,e));
+  assert.ok(Math.abs(pipe.y-(e.y+containerFloorHeight-pipe.bounds.min.y))<1e-8);
+  const roof=dropTarget(ray([0,5,0],[0,0,0]),null,[e],'pipe-stack');
+  assert.equal(roof.supportId,record.id);
+  assert.equal(roof.supportSurface,undefined);
+  const blocked=dropTarget(ray([3,1.5,0],[0,containerFloorHeight,0]),null,[e],'pipe-stack');
+  assert.notEqual(blocked?.supportSurface,'container-floor');
+  const palletRecord={...cargo,id:'pallet',kind:'pallet'};
+  const pallet={r:palletRecord,...generate('pallet',1)};
+  pallet.bounds=new T.Box3().setFromObject(pallet.group);
+  assert.ok(restOn(pallet,e));
+  pallet.group.position.set(pallet.renderPosition.x,pallet.y,pallet.renderPosition.z);
+  const stacked=dropTarget(ray([.02,1.5,6],[.02,containerFloorHeight,1.5]),null,[e,pallet],'crate');
+  assert.equal(stacked.supportId,'pallet');
+  e.setDoorsOpen(false);e.updateDoors(2);
+  const closed=dropTarget(ray([.02,1.5,6],[.02,containerFloorHeight,1.5]),null,[e],'pipe-stack');
+  assert.notEqual(closed?.supportSurface,'container-floor');
+ }
+});
+
+test('container-floor cargo persists, follows its support, and rejects invalid floor attachments',()=>{
+ const container={id:'c',kind:'iso-container',x:63.8,z:0,yaw:0,seed:1,doorsOpen:true};
+ const cargo={id:'p',kind:'pipe-stack',x:64,z:1,yaw:Math.PI/2,seed:1,supportId:'c',supportSurface:'container-floor'};
+ const crate={id:'box',kind:'crate',x:64,z:1,yaw:0,seed:1,supportId:'p'};
+ const records=[container,cargo,crate];
+ assert.ok(validStacks(records));
+ const {manifest,chunks}=splitObjectChunks(islandFile({...initialIslandWorld(),records}));
+ const restored=[...chunks.values()].flatMap(chunk=>chunk.records);
+ assert.ok(validIslandWorld(JSON.parse(JSON.stringify({...initialIslandWorld(),records:restored}))));
+ assert.ok(objectChunksNear(manifest,cargo,0).includes(objectChunkKey(container)));
+ const moved={...container,x:20,z:30,yaw:Math.PI/2};
+ carryStack(stackAbove(records,container.id),container,moved);
+ assert.ok(validStacks([moved,cargo,crate]));
+ for(const bad of [{supportSurface:'roof'},{supportSurface:null},{supportId:undefined},
+  {floorLevel:0},{x:100},{z:100}]){
+  const item={...cargo,...bad};
+  assert.equal(validObjectRecords([item])&&validStacks([moved,item]),false);
+ }
+ assert.equal(validStacks([{...moved,kind:'crate'},cargo]),false);
+});
+
+test('container floor attachments remain valid after chunk save rounds coordinates and yaw',()=>{
+ const yaw=.50049,c=Math.cos(yaw),s=Math.sin(yaw),u=2.438/2-.22,v=12.192/2-.09;
+ const container={id:'c',kind:'iso-container',containerSize:'40ft',x:.00049,z:.00049,yaw,seed:1};
+ const cargo={id:'p',kind:'pipe-stack',x:container.x+c*u+s*v,z:container.z-s*u+c*v,yaw,seed:1,
+  supportId:'c',supportSurface:'container-floor'};
+ const world=islandFile({...initialIslandWorld(),records:[container,cargo]});
+ assert.ok(validIslandWorld(worldForChunkSave(world)));
+});
 
 test('a floor supports a full stack across chunk boundaries, reloads and rotations',()=>{
  const hall={id:'hall',kind:'industrial-hall',hall:{width:18,length:22,floors:3},x:-1,z:8,yaw:0,seed:5};

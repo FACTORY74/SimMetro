@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {hooks} from './three-loader.js';
 import {buildingBlocked} from '../src/world/plan-geometry.js';
 import {canReachDoor} from '../src/world/doors.js';
-import {nearestContainerDoor} from '../src/world/industrial.js';
+import {containerSizes,nearestContainerDoor} from '../src/world/industrial.js';
 import {walkDeck} from '../src/world/boating.js';
 import {vehicleBuildingBlocked} from '../src/world/driving.js';
 import {validObjectRecords} from '../src/world/objects.js';
@@ -59,6 +59,64 @@ for(const kind of ['house','office','cafe','retail','greenhouse','factory','indu
   }
  });
 }
+
+test('shop entrance frames and sliding doors have no overlapping coplanar faces',()=>{
+ const axes=['x','y','z'],epsilon=1e-5;
+ for(const id of ['market','boutique','homewares']){
+  const shop=generate('retail',1,id),door=shop.doors.find(d=>!d.inside);
+  shop.group.add(shop.interior());
+  shop.setDoorsOpen(door.index,true);
+  for(const dt of [0,.5,2]){
+   shop.updateDoors(dt);
+   shop.group.updateMatrixWorld(true);
+   // The storefront boxes stay axis-aligned throughout the slide.
+   const boxes=[],matrix=new T.Matrix4();
+   shop.group.traverse(mesh=>{
+    if(!mesh.isMesh||mesh.geometry.type!=='BoxGeometry')return;
+    const bounds=new T.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
+    for(let i=0;i<(mesh.isInstancedMesh?mesh.count:1);i++){
+     matrix.identity();
+     if(mesh.isInstancedMesh)mesh.getMatrixAt(i,matrix);
+     const box=bounds.clone().applyMatrix4(matrix.premultiply(mesh.matrixWorld));
+     if(box.max.z<shop.d/2-.15||box.min.y>2.6||box.max.y<.001||box.min.x>2.5||box.max.x< -2.5)continue;
+     for(const other of boxes)for(const axis of axes)for(const side of ['min','max']){
+      if(Math.abs(box[side][axis]-other[side][axis])>epsilon)continue;
+      const overlap=axes.every(k=>k===axis||Math.min(box.max[k],other.max[k])-Math.max(box.min[k],other.min[k])>epsilon);
+      assert.ok(!overlap,`${id} door fraction ${door.fraction} at ${axis}=${box[side][axis]}`);
+     }
+     boxes.push(box);
+    }
+   });
+   assert.ok(boxes.length>0);
+  }
+ }
+});
+
+test('ISO container panels and frame have no overlapping coplanar faces',()=>{
+ const axes=['x','y','z'],epsilon=1e-5;
+ for(const containerSize of Object.keys(containerSizes))for(const doorsOpen of [false,true]){
+  const model=generate('iso-container',1,undefined,undefined,undefined,{containerSize,doorsOpen});
+  model.group.add(model.interior());
+  model.group.updateMatrixWorld();
+  const planes=new Map(),vertex=new T.Vector3();
+  model.group.traverse(mesh=>{
+   if(!mesh.isMesh)return;
+   // The container batch emits two consecutive triangles per rectangular face.
+   const positions=mesh.geometry.attributes.position;
+   for(let i=0;i<positions.count;i+=6){
+    const face=new T.Box3();
+    for(let j=0;j<6;j++)face.expandByPoint(vertex.fromBufferAttribute(positions,i+j).applyMatrix4(mesh.matrixWorld));
+    const axis=axes.find(k=>face.max[k]-face.min[k]<epsilon);
+    const key=axis+Math.round(face.min[axis]/epsilon),others=planes.get(key)??[];
+    for(const other of others){
+     const overlap=axes.every(k=>k===axis||Math.min(face.max[k],other.max[k])-Math.max(face.min[k],other.min[k])>epsilon);
+     assert.ok(!overlap,`${containerSize} doorsOpen=${doorsOpen} at ${axis}=${face.min[axis]}`);
+    }
+    others.push(face);planes.set(key,others);
+   }
+  });
+ }
+});
 
 for(const kind of ['iso-container','garden-shed'])test(kind+' retains collision through a partial swing',()=>{
  const m=generate(kind,0,undefined,undefined,undefined,{doorsOpen:false});

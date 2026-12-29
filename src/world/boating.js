@@ -26,6 +26,35 @@ export const stern={u:0,v:-5.5,h:1.15},bridge={u:0,v:.75,h:3.32};
 export const atHelm=({u,v,h},plan)=>plan?.sections?h>3.2&&Math.abs(u-.52)<1.24&&Math.abs(v-plan.helm)<1.48:h>3.2&&v>.2&&v<2.2&&Math.abs(u-.55)<1.05;
 export const atStern=({v,h},plan)=>h<1.4&&v<(plan?.aft??-2.95)-.2;
 
+function smallDeckWidth(v){
+ return Math.min(1.87,1.56+(v+5.8)*.58,1.7-(v-3)*.4,.53+(5.55-v)*.85);
+}
+
+export function beginBoardingJump(point,entities){
+ const boats=[];
+ for(const e of entities){
+  if(e.boat&&vehicleDistance(point,e.r,e.colliders[0])<=boatBoardingReach)boats.push(e);
+ }
+ if(!boats.length)return null;
+ const water=Math.max(...boats.map(e=>e.y));
+ // Allow for deck bob and the 50 ms physics step when jumping from low pontoons.
+ const rise=Math.min(1.95,water+1.43-point.y);
+ const lift=Math.sqrt(2*9.8*Math.max(0,rise))+9.8*.05/2;
+ return {boats,start:{...point},water,lift:Math.max(4.5,lift)};
+}
+
+// A jump can cross the water inside the rectangular vehicle collider.
+// Once over the hull, only the exposed lower deck is a boarding surface.
+export function jumpDeck(e,point){
+ const {u,v,h}=deckPosition(e,point),plan=e.boat;
+ if(plan.sections){
+  if(v<.21-plan.length/2||Math.abs(u)>halfBeam(plan,v)-.19)return null;
+ }else if(v< -5.79||v>5.48||Math.abs(u)>smallDeckWidth(v))return null;
+ const floor=deckHeight({u,v,h:1.15},plan);
+ if(floor!==1.15||h<floor-.01)return {blocked:true};
+ return {e,p:{u,v,h:floor},y:e.y+(e.bob??0)+floor};
+}
+
 export function deckHeight({u,v,h},plan){
  if(plan?.sections)return cruiserFloor({u,v,h},plan);
  const a=Math.abs(u);
@@ -40,7 +69,7 @@ export function deckHeight({u,v,h},plan){
   if(v>2.1&&u>-.24&&u<1.28)return null;
   return 3.32;
  }
- if(a>Math.min(1.87,1.56+(v+5.8)*.58,1.7-(v-3)*.4,.53+(5.55-v)*.85))return null;
+ if(a>smallDeckWidth(v))return null;
  if(v< -3.1){
   if(u<-.79&&v< -3.28)return null;
   if(u>1.1&&v> -5.31)return null;

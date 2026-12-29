@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGait,stepGait} from '../src/world/player-gait.js';
+import {createGait,stepGait,reachForward} from '../src/world/player-gait.js';
 
 const flat=()=>0,dt=1/60;
 function walk(gait,speed,frames,root,check){
@@ -14,6 +14,49 @@ function walk(gait,speed,frames,root,check){
  return pose;
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+
+test('running lifts the heel, leans into the stride and pumps bent arms',()=>{
+ const gait=createGait({height:1.75});
+ let kick=0,pump=0,flight=0;
+ walk(gait,4.8,120,{x:0,y:0,z:0,yaw:0},({joints:j,feet},_,frame)=>{
+  if(frame<40)return;
+  assert.ok(j.chest.z>.07);
+  if(j.leftFoot.z<0)kick=Math.max(kick,feet.left.contact.y);
+  pump=Math.max(pump,j.rightHand.z-j.leftHand.z);
+  if(Math.min(feet.left.contact.y,feet.right.contact.y)>.03)flight++;
+ });
+ assert.ok(kick>.3&&pump>.5&&flight>15);
+});
+
+test('a jump tucks through zero vertical speed, extends and absorbs the landing',()=>{
+ const gait=createGait({height:1.75}),root={x:0,y:0,z:0,yaw:0};
+ const step=(air=false,vy=0)=>stepGait(gait,root,dt,flat,air,vy).joints;
+ const rest=step(),launch=step(true,4.4),peak=step(true),drop=step(true,-4);
+ assert.ok(peak.leftFoot.y>launch.leftFoot.y+.15&&peak.rightFoot.y>drop.rightFoot.y+.15);
+ assert.ok(Math.abs(peak.leftLowerLeg.y-peak.rightLowerLeg.y)>.1);
+ const landed=Array.from({length:30},()=>step());
+ assert.ok(Math.min(...landed.map(j=>j.hips.y))<rest.hips.y-.12);
+ assert.equal(landed.at(-1).hips.y,rest.hips.y);
+});
+
+test('a climbing character reaches for the edge and releases at the top',()=>{
+ const root={x:0,y:.5,z:0,yaw:0};
+ const standing=createGait({height:1.75}),climbing=createGait({height:1.75});
+ const regular=stepGait(standing,root,dt,flat,true).joints;
+ const reach=stepGait(climbing,root,dt,flat,true,0,null,{progress:.3}).joints;
+ assert.ok(reach.leftHand.y>regular.leftHand.y+.3);
+ assert.ok(reach.rightHand.y>regular.rightHand.y+.3);
+ const released=stepGait(climbing,root,dt,flat,true,0,null,{progress:1}).joints;
+ assert.ok(released.leftHand.y<reach.leftHand.y-.3);
+});
+
+test('a door reach extends one hand then releases back into the current gait',()=>{
+ const gait=createGait({height:1.75}),root={x:0,y:0,z:0,yaw:0};
+ reachForward(gait);
+ const frames=Array.from({length:40},()=>stepGait(gait,root,dt,flat).joints);
+ assert.ok(frames[15].rightHand.z>.59&&frames[15].leftHand.z<.1);
+ assert.ok(Math.abs(frames.at(-1).rightHand.z)<.001);
+});
 
 test('the player gait alternates feet, holds planted feet still and never stretches a leg',()=>{
  for(const speed of [1.6,4.8]){

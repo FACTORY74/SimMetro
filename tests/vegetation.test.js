@@ -45,6 +45,25 @@ function fakeWorker(){
  return worker;
 }
 
+test('walking and driving see adjacent trunks before streaming completes and respect tree removal',()=>{
+ const worker=fakeWorker(),view=createVegetationView(new T.Scene(),{keep:()=>()=>!removed});
+ let removed=false,loads=0;
+ const tree={x:64.2,y:4,z:24,id:'oak',seed:7,...treeForm(7,'oak')};
+ const stream=createVegetationStream({state:()=>({}),spawn:()=>worker,range:150,
+  local:key=>{loads++;return key==='1,0'?[tree]:[];},onCell:view.setCell,onRemove:view.removeCell});
+ const p={x:63.9,z:24},car={x:62.1,z:24,w:2,d:4,yaw:Math.PI/2};
+ stream.update(p);
+ assert.ok(view.blocked(p,4,stream.ensureCell));
+ assert.ok(view.blocked(car,4,stream.ensureCell));
+ assert.equal(loads,2);
+ worker.reply();
+ assert.ok(view.blocked(p,4),'a late worker reply must not replace the local cell');
+ assert.ok(!view.blocked({x:62.8,z:24},4),'can walk under branches');
+ removed=true;view.refresh();
+ assert.ok(!view.blocked(p,4,stream.ensureCell));
+ assert.ok(!view.blocked(car,4,stream.ensureCell));
+});
+
 test('cells stream nearest first, unload behind and regenerate after an edit settles',()=>{
  let time=0,revision=0;
  const worker=fakeWorker(),cells=new Set(),arrivals=[],roads=[],quays=[];

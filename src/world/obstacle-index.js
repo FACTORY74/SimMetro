@@ -5,6 +5,10 @@ const accessMargin=8;
 // Farthest distance from its origin at which an object affects the ground; 0 if never.
 export function obstacleReach(e){
  let reach=0;
+ if(e.low&&e.bounds){
+  const {min,max}=e.bounds;
+  reach=Math.hypot(Math.max(-min.x,max.x),Math.max(-min.z,max.z));
+ }
  if(e.w&&(e.foundation||e.plan||e.r.kind==='iso-container'))reach=Math.hypot(e.w,e.d)/2+accessMargin;
  for(const b of e.colliders??[])reach=Math.max(reach,Math.hypot(Math.abs(b.x)+b.w/2,Math.abs(b.z)+b.d/2)+.5);
  return reach;

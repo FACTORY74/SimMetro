@@ -5,6 +5,7 @@ import {generateTown} from '../src/world/town-generator.js';
 import {createTrafficSimulation} from '../src/world/traffic.js';
 import {trafficJourneyTrace} from '../src/world/traffic-trace.js';
 import {rectanglesOverlap} from '../src/world/driving.js';
+import {trafficVehicleSize} from '../src/world/traffic-rules.js';
 import {parkingBays,parkingVisitInputs} from '../src/world/parking.js';
 import {createResidentJourneyPlanner,trafficTurnChoices} from '../src/world/traffic-journeys.js';
 import {sitePlan} from '../src/assets/buildings/service-plan.js';
@@ -457,6 +458,32 @@ test('a busy starter town keeps parking manoeuvres clear and journeys moving',()
  }
  assert.ok(arrivals.size>=20&&returns.size>=15,'cars reach spaces and return home');
  assert.ok(distance/(60*sim.vehicles.length)>.5,'the town does not lock up');
+});
+
+test('light trucks and vans circulate with resident traffic without occupying car-sized bays',()=>{
+ const world=initialTownWorld(),town=generateTown(world.records);
+ const parking=world.features.filter(feature=>feature.kind==='patch-parking');
+ const sim=createTrafficSimulation(world.points,world.ways,{count:36,seed:7401,lightTrucks:4,vans:3,scaleToRoads:true,
+  residentTown:{records:world.records,town,parking}});
+ const trucks=sim.vehicles.filter(vehicle=>vehicle.kind==='light-truck');
+ const vans=sim.vehicles.filter(vehicle=>vehicle.kind==='van');
+ assert.equal(trucks.length,4);
+ assert.equal(vans.length,3);
+ const commercial=[...trucks,...vans];
+ let distance=0;
+ for(let tick=0;tick<1000;tick++){
+  const before=commercial.map(({x,z})=>({x,z}));
+  sim.update(.1);
+  for(const [index,truck] of commercial.entries()){
+   distance+=Math.hypot(truck.x-before[index].x,truck.z-before[index].z);
+   assert.ok(!truck.parked&&!truck.spot);
+   for(const other of sim.vehicles){
+    if(other===truck||other.parked&&!other.visibleParked)continue;
+    assert.equal(rectanglesOverlap({...truck,...trafficVehicleSize(truck)},{...other,...trafficVehicleSize(other)}),false);
+   }
+  }
+ }
+ assert.ok(distance/commercial.length>100,'commercial vehicles continue to travel');
 });
 
 test('a parked hatchback skips a fully reserved home and cycles through a blind parking aisle',()=>{

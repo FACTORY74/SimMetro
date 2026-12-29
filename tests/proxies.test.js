@@ -2,8 +2,54 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import './three-loader.js';
 import {createProxyCells} from '../src/streaming/proxy-cells.js';
+import {createObjectCells} from '../src/streaming/cells.js';
+import {VEGETATION_RANGE} from '../src/streaming/vegetation-cells.js';
 
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('a turbine keeps its moving rotor across distant chunks, close detail and editable worlds',async()=>{
+ const {createTurbineView}=await import('../src/rendering/turbine-view.js');
+ const {generate}=await import('../src/assets/assets.js');
+ const {Scene,Matrix4}=await import('three');
+ const scene=new Scene(),objects=createObjectCells([]),entities=new Map();
+ const r={id:'mill',kind:'wind-turbine',seed:9,x:1024,z:-256,yaw:.6};
+ const origin={x:768,y:8,z:-128},wind={windX:7,windZ:-3};
+ let ground=12;
+ const view=createTurbineView(scene,()=>ground);
+ const update=(distance,dt=0)=>view.update(dt,wind,{x:r.x+distance,z:r.z},origin,objects.turbines,entities);
+ view.setCell('16,-4',[r]);
+ update(VEGETATION_RANGE-1);
+ const [tower,rotor]=scene.children;
+ const transform=()=>{const m=new Matrix4();rotor.getMatrixAt(0,m);return m;};
+ assert.equal(tower.count,1);assert.equal(rotor.count,1);
+ rotor.geometry.computeBoundingBox();
+ assert.ok(rotor.geometry.boundingBox.max.y>9.7);
+ const initial=transform();
+ objects.put({...r});
+ update(381,.4);
+ assert.equal(rotor.count,1,'resident and prefetched records draw only once');
+ const far=transform();
+ assert.ok(!initial.equals(far));
+ const full=generate(r.kind,r.seed,undefined,undefined,undefined,r);
+ full.group.position.set(r.x-origin.x,ground+.25-origin.y,r.z-origin.z);
+ full.group.rotation.y=r.yaw;
+ entities.set(r.id,full);update(379);
+ assert.equal(tower.count,0);assert.equal(rotor.count,0);
+ full.group.updateMatrixWorld();
+ full.rotor.blades.matrixWorld.elements.forEach((v,i)=>assert.ok(Math.abs(v-far.elements[i])<1e-5));
+ // Rotating the tower in the editor should leave the whole head facing the wind.
+ full.group.rotation.y+=.82;
+ update(100);
+ full.group.updateMatrixWorld();
+ full.rotor.blades.matrixWorld.elements.forEach((v,i)=>assert.ok(Math.abs(v-far.elements[i])<1e-5));
+ entities.clear();view.clear();update(500);
+ assert.ok(transform().equals(far),'local records still render after prefetch is disabled');
+ ground+=5;view.invalidateTerrain();update(500);
+ assert.equal(transform().elements[13],far.elements[13]+5);
+ objects.remove(r.id);update(500);assert.equal(rotor.count,0);
+ objects.reset([r]);update(500);assert.equal(rotor.count,1);
+ update(VEGETATION_RANGE+1);assert.equal(rotor.count,0);
+});
 
 test('proxy cells arrive nearest first with bounded requests, and stale results are dropped',async()=>{
  const pending=new Map(),loaded=[],unloaded=[];

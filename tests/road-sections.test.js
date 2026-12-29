@@ -1,12 +1,58 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {indexRoads} from '../src/world/osm-roads.js';
+import {indexRoads,mappedStyle} from '../src/world/osm-roads.js';
 import {createRoadNetwork} from '../src/world/roads.js';
-import {giveWayMarkings,roadPaint,roadTriangles} from '../src/rendering/road-surface.js';
+import {drawRoadSurface,giveWayMarkings,roadPaint,roadTriangles} from '../src/rendering/road-surface.js';
 import {giveWayLineDistance} from '../src/world/traffic-rules.js';
 
 const main={id:'through',rank:3,width:6,surface:'asphalt'};
 const network=defs=>indexRoads(createRoadNetwork(defs));
+
+test('pavement defaults and mapped side tags leave tracks and explicitly absent sidewalks clear',()=>{
+ assert.deepEqual(mappedStyle({highway:'residential'}).pavement,{width:1.5,sides:'both'});
+ assert.deepEqual(mappedStyle({highway:'distributor'}).pavement,{width:1.5,sides:'both'});
+ assert.equal(mappedStyle({highway:'track'}).pavement,undefined);
+ assert.equal(mappedStyle({highway:'residential',surface:'gravel'}).pavement,undefined);
+ assert.equal(mappedStyle({highway:'residential',sidewalk:'no'}).pavement,undefined);
+ assert.equal(mappedStyle({highway:'residential',sidewalk:'yes','sidewalk:both':'no'}).pavement,undefined);
+ assert.deepEqual(mappedStyle({highway:'unclassified',sidewalk:'left'}).pavement,{width:1.5,sides:'left'});
+ assert.deepEqual(mappedStyle({highway:'residential','sidewalk:right':'separate'}).pavement,{width:1.5,sides:'left'});
+ assert.deepEqual(mappedStyle({highway:'service',sidewalk:'no','sidewalk:right':'yes'}).pavement,{width:1.5,sides:'right'});
+});
+
+test('pavement survives tile clipping and clears vegetation without widening the carriageway',()=>{
+ const net=network([{...main,pavement:{width:1.5,sides:'left'},points:[{x:0,z:0},{x:100,z:0}]}]);
+ assert.equal(net.distance(20,4),1);
+ assert.equal(net.roadAt(20,4),null);
+ assert.equal(net.surfaceDistance(20,4),-.5);
+ assert.equal(net.surfaceDistance(20,-4),1);
+ assert.deepEqual(net.sections(0,0,64,64).runs[0].pavement,{width:1.5,sides:'left'});
+ assert.equal(net.sections(10,4.4,10,1).runs.length,1);
+ const indices=Array.from({length:64*64*6},(_,i)=>i);
+ const used=roadTriangles(net.sections(0,0,64,64).runs,{x:0,z:0,size:64},64,indices);
+ assert.ok(used.includes((4*64+20)*6));
+});
+
+test('pavements follow the requested side and interval, underneath crossing roads',()=>{
+ const p={id:'junction',x:10,z:0};
+ const net=network([{...main,pavement:{width:1.5,sides:'left',from:5,to:15},points:[{x:0,z:0},p,{x:20,z:0}]},
+  {...main,id:'cross',points:[{x:10,z:-10},p,{x:10,z:10}]}]);
+ const previous=globalThis.Path2D,strokes=[];
+ globalThis.Path2D=class{
+  constructor(){this.points=[];}
+  moveTo(x,z){this.points.push({x,z});}
+  lineTo(x,z){this.points.push({x,z});}
+ };
+ const ctx={setTransform(){},stroke(line){strokes.push({colour:this.strokeStyle,width:this.lineWidth,points:line.points});}};
+ try{
+  drawRoadSurface({width:64,height:64,getContext:()=>ctx},net.sections(-10,-10,40,40),-10,-10,1);
+ }finally{globalThis.Path2D=previous;}
+ const pavement=strokes.find(s=>s.colour==='#a7a49b');
+ assert.deepEqual(pavement.points,[{x:5,z:3.75},{x:10,z:3.75},{x:15,z:3.75}]);
+ assert.equal(pavement.width,1.5);
+ assert.equal(strokes.filter(s=>s.colour==='#a7a49b').length,1);
+ assert.ok(strokes.findIndex(s=>s.colour==='#55575a')>strokes.indexOf(pavement));
+});
 
 test('tile sections clip long segments and retain the same dash phase across a negative boundary',()=>{
  const net=network([{...main,points:[{x:-257,z:15},{x:200,z:15}]}]);

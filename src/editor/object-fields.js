@@ -1,6 +1,7 @@
 // The editor's object property panel: fills the kind lists and moves values between records and inputs.
 import {f40Paint} from '../world/f40-paint.js';
-import {defaultLightTruckColour,lightTruckBody} from '../world/light-truck.js';
+import {defaultLightTruckColour} from '../world/light-truck.js';
+import {vanSeedColour} from '../world/van.js';
 import {serviceSites} from '../world/service-sites.js';
 import {personSettings} from '../world/person.js';
 import {skinTones,partSeeds} from '../world/person-appearance.js';
@@ -50,14 +51,14 @@ export function createObjectFields({$,selectedRecord,recordById}){
   const editing=r?.kind==='light-truck';
   $('light-truck-options').hidden=!editing&&$('kind').value!=='light-truck';
   if(editing)$('light-truck-colour').value=r.lightTruckColour??defaultLightTruckColour;
-  previewLightTruckBody();
- }
- function previewLightTruckBody(){
-  const seed=$('seed').value;
-  $('light-truck-body').textContent=seed!==''&&Number.isFinite(Number(seed))?lightTruckBody(Number(seed)):'choose a seed';
  }
  $('kind').addEventListener('change',()=>lightTruckFields(selectedRecord()));
- $('seed').addEventListener('input',previewLightTruckBody);
+ function vanFields(r){
+  const editing=r?.kind==='van';
+  $('van-options').hidden=!editing&&$('kind').value!=='van';
+  if(editing)$('van-colour').value=r.vanColour??vanSeedColour(r.seed);
+ }
+ $('kind').addEventListener('change',()=>vanFields(selectedRecord()));
  function skipFields(r){
   $('skip-options').hidden=r?.kind!=='skip';
   if($('skip-options').hidden)return;
@@ -72,7 +73,7 @@ export function createObjectFields({$,selectedRecord,recordById}){
   $('stack-options').hidden=!stackable(r?.kind)&&!stackable($('kind').value);
   const support=r?.supportId===undefined?null:recordById(r.supportId);
   const floor=r?.floorLevel;
-  $('stack-support').textContent=support?'Supported by '+support.kind+' / '+support.id+(floor===undefined?'':' · '+(floor?'Floor '+floor:'Ground floor')):'';
+  $('stack-support').textContent=support?'Supported by '+support.kind+' / '+support.id+(r.supportSurface==='container-floor'?' · Container floor':floor===undefined?'':' · '+(floor?'Floor '+floor:'Ground floor')):'';
   $('stack-detach').textContent=floor===undefined?'Put on ground':'Detach to terrain';
   $('stack-detach').hidden=!support;
  }
@@ -167,7 +168,7 @@ export function createObjectFields({$,selectedRecord,recordById}){
   $('interior-restore').hidden=!r?.removedInterior?.length;
   $('seed-paint').hidden=!['f40','barrel'].includes(r?.kind);
   previewSeedPaint();
-  personFields(r);containerFields(r);lightTruckFields(r);stackFields(r);
+  personFields(r);containerFields(r);lightTruckFields(r);vanFields(r);stackFields(r);
  }
- return {selectionFields,containerFields,applyContainerOptions,previewLightTruckBody,rugFields,skipFields,readSkipFields,plantFields,readPlantFields,personControls};
+ return {selectionFields,containerFields,applyContainerOptions,rugFields,skipFields,readSkipFields,plantFields,readPlantFields,personControls};
 }

@@ -1,12 +1,18 @@
 import {serviceSite} from './buildings/service-site.js';
 import {isServiceSite} from '../world/service-sites.js';
 import {batch} from './vehicles/vehicle-mesh.js';
+import {wheelMotion} from './vehicles/wheel-motion.js';
 import {tinted} from '../rendering/tinted.js';
 import {hatchback} from './vehicles/hatchback.js';
+import {roadster} from './vehicles/roadster.js';
+import {saloon} from './vehicles/saloon.js';
 import {positionLocal,normalView,positionViewDirection,materialOpacity,smoothstep} from 'three/tsl';
 import {f40} from './vehicles/f40.js';
 import {forklift} from './vehicles/forklift.js';
 import {lightTruck} from './vehicles/light-truck.js';
+import {jeep} from './vehicles/jeep.js';
+import {van} from './vehicles/van.js';
+import {vanSeedColour} from '../world/van.js';
 import * as T from 'three';import {rng} from '../world/world.js';
 import {plannedCommercial} from './buildings/commercial.js';
 import {gardenStructure} from './outdoor/garden-structures.js';
@@ -233,12 +239,12 @@ function legacyVehicle(kind,seed){
 // coherent volumes: proportion and stance do more for realism than layers of
 // unconnected trim. Local +Z is the front of every vehicle.
 export function roadVehiclePaint(seed){return vehiclePaint[Math.floor(rng(seed)()*vehiclePaint.length)];}
-// One shared buffer per chassis for the fixed, unpainted trim and wheels.
+// One shared buffer per chassis for the fixed, unpainted trim.
 // Leave the cab, glass, lights and cockpit independently controllable.
 const trimMeshes=new Map(),trimMaterial=tinted(new T.MeshLambertNodeMaterial());
 function combineTrim(group,kind,paint,windows,lamps){
  const separate=new Set([...windows,...lamps.heads,...lamps.tails]);
- const parts=group.children.filter(m=>(m.geometry===sharedBox||m.geometry===wheel)&&m.material!==material(paint)&&!separate.has(m));
+ const parts=group.children.filter(m=>m.geometry===sharedBox&&m.material!==material(paint)&&!separate.has(m));
  if(!trimMeshes.has(kind)){
   const trim=batch();
   for(const m of parts)trim.part(m.geometry,m.position.toArray(),m.scale.toArray(),m.material.color,m.quaternion);
@@ -247,9 +253,25 @@ function combineTrim(group,kind,paint,windows,lamps){
  group.remove(...parts);
  group.add(new T.Mesh(trimMeshes.get(kind),trimMaterial));
 }
+// Batch tyre, rim, spokes and hub around the axle, sharing the mesh across cars.
+const roadWheels=new Map();
+function roadWheel(radius){
+ if(!roadWheels.has(radius)){
+  const w=batch(),ratio=radius/.34;
+  w.part(wheel,[0,0,0],[ratio,1,ratio],0x17191a,[0,0,Math.PI/2]);
+  w.part(wheel,[.105,0,0],[ratio*.6,.36,ratio*.6],0x66717a,[0,0,Math.PI/2]);
+  for(let i=0;i<5;i++)w.box(.15,0,0,.025,radius*.103,radius*1.12,0xbac1c7,[i*Math.PI/5,0,0]);
+  w.part(wheel,[.17,0,0],[.18,.22,.18],0x34393d,[0,0,Math.PI/2]);
+  roadWheels.set(radius,w.mesh(trimMaterial));
+ }
+ return roadWheels.get(radius).clone();
+}
 function vehicle(kind,seed){
  let g=new T.Group(),paint=roadVehiclePaint(seed);
+ if(kind==='saloon')return saloon(paint);
  if(kind==='hatchback')return hatchback(paint);
+ if(kind==='sports-car')return roadster(paint);
+ if(kind==='4x4-truck')return jeep(paint);
  let glass=0x233943,trim=0x252a2b,metal=0x9ba1a0,headlamp=0xffedbd,tail=0xa92e29;
  let s={
   saloon:{w:1.82,l:4.55,h:1.45,ride:.27,wheel:.34,axle:1.48,cRear:-1.12,cFront:.82,deck:.78},
@@ -314,10 +336,19 @@ function vehicle(kind,seed){
  const steering=new T.Group();steering.position.set(seat.x,windowY-.22,s.cFront-.37);cockpit.add(steering);
  mesh(steering,steeringRing,trim,0,0,0);
  box(steering,0,0,0,.24,.025,.035,metal);box(steering,0,-.055,0,.025,.13,.035,metal);
+ const wheels=[];
+ const axles=kind==='lorry'?[s.axle,-s.axle,-s.axle+.58]:[s.axle,-s.axle];
+ for(const side of [-1,1])for(const z of axles){
+  const tyre=roadWheel(s.wheel);
+  tyre.scale.x=side;
+  tyre.position.set(side*(half-.015),s.wheel,z);
+  g.add(tyre);wheels.push(tyre);
+ }
  g.userData.driver={
-  seat,wheelbase:s.axle*2,
+  ...wheelMotion(wheels,s.wheel,s.axle),
+  seat,wheelbase:s.axle*2,steering,rimRadius:.14,
   setOccupied(active){cabin.visible=!active;cockpit.visible=active;for(const window of windows)window.material=active?drivingGlass:material(glass);},
-  setSteering(angle){steering.rotation.z=-angle*3;}
+  setSteering(angle){steering.rotation.z=-angle*3;this.steerWheels(angle);}
  };
 
  // Bonnet/deck surfaces follow the type's real-world packaging.
@@ -327,15 +358,6 @@ function vehicle(kind,seed){
   box(g,0,belt+.07,hoodZ,half*.62,.025,hoodL*.72,metal);
   let rearDeck=rear<s.cRear-.18?s.cRear-rear-.18:.15;
   if(rearDeck>.2)box(g,0,belt+.025,s.cRear-rearDeck/2,half*1.5,.07,rearDeck,paint);
- }
-
- // Properly tucked tyres with inset rims and five simple spokes.
- let axles=kind==='lorry'?[s.axle,-s.axle,-s.axle+.58]:[s.axle,-s.axle];
- for(let side of [-1,1])for(let z of axles){
-  let x=side*(half-.015),tyre=mesh(g,wheel,0x17191a,x,s.wheel,z);tyre.scale.set(s.wheel/.34,s.wheel/.34,1.08);tyre.rotation.z=Math.PI/2;
-  let rim=mesh(g,wheel,metal,x+side*.105,s.wheel,z);rim.scale.set(s.wheel/.58,s.wheel/.58,.6);rim.rotation.z=Math.PI/2;
-  for(let i=0;i<5;i++){let spoke=box(g,x+side*.145,s.wheel,z,.035,s.wheel*.13,s.wheel*.9,trim);spoke.rotation.x=i*Math.PI/5;}
-  let hub=mesh(g,wheel,metal,x+side*.17,s.wheel,z);hub.scale.set(.18,.18,.3);hub.rotation.z=Math.PI/2;
  }
 
  // Front and rear equipment remains close to the body rather than floating.
@@ -443,6 +465,7 @@ export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
  if(kind==='f40')return f40(seed);
  if(kind==='forklift')return forklift();
  if(kind==='light-truck')return lightTruck(seed,options.lightTruckColour);
+ if(kind==='van')return van(options.vanColour??vanSeedColour(seed));
  if(kind==='person')return person(personOptions,seed);
  if(kind==='harbour12')return fitDoors(harbour12(),options);
  if(kind==='harbour18'||kind==='harbour24')return fitDoors(cruiser(kind,seed),options);
@@ -454,9 +477,13 @@ export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
  if(kind==='garden-shed')return gardenShed(seed,layout,options);
  if(kind==='greenhouse')return fitDoors(greenhouse(seed,layout,options),options);
  if(isCommercialPlan(kind))return fitDoors(commercialBuilding(kind,seed,layout,options.hall,options),options);
- let generators={tree:s=>tree(s,layout,treeStyle),car,saloon:s=>vehicle('saloon',s),hatchback:s=>vehicle('hatchback',s),'sports-car':s=>vehicle('sports-car',s),van:s=>vehicle('van',s),'4x4-truck':s=>vehicle('4x4-truck',s),lorry:s=>vehicle('lorry',s),bench,lamppost,'litter-bin':litterBin,postbox,'road-sign':roadSign,shrub,planter,'picnic-table':picnicTable,bicycle,pallet},f=generators[kind];
+ let generators={tree:s=>tree(s,layout,treeStyle),car,saloon:s=>vehicle('saloon',s),hatchback:s=>vehicle('hatchback',s),'sports-car':s=>vehicle('sports-car',s),'4x4-truck':s=>vehicle('4x4-truck',s),lorry:s=>vehicle('lorry',s),bench,lamppost,'litter-bin':litterBin,postbox,'road-sign':roadSign,shrub,planter,'picnic-table':picnicTable,bicycle,pallet},f=generators[kind];
  if(!f)throw Error(`Unknown object type: ${kind}`);
- let bounds={car:[2.1,4.45],saloon:[2.1,4.45],hatchback:[2.1,4.1],'sports-car':[2.2,4.25],van:[2.2,5.25],'4x4-truck':[2.6,4.85],lorry:[2.5,6.7],tree:[.45,.45],lamppost:[.16,.16],postbox:[.55,.48],dumpster:[1.6,.85]},size=bounds[kind];
+ let bounds={car:[2.1,4.45],saloon:[2.1,4.45],hatchback:[2.1,4.1],'sports-car':[2.2,4.25],'4x4-truck':[2.6,4.85],lorry:[2.5,6.7],lamppost:[.16,.16],postbox:[.55,.48],dumpster:[1.6,.85]},size=bounds[kind];
  const group=f(seed);
+ if(kind==='tree'){
+  const {trunk}=group.userData,diameter=2*trunk.radius;
+  return {group,trunk,colliders:[{x:0,z:0,w:diameter,d:diameter}]};
+ }
  return {group,driver:group.userData.driver,colliders:size?[{x:0,z:0,w:size[0],d:size[1]}]:[]};
 }

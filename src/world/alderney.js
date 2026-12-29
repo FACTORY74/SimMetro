@@ -77,6 +77,7 @@ export const alderney=landscape('alderney','Alderney',field,[
  {label:'Longis Pond',x:1468,z:-1087,yaw:1.57,pitch:-.13},
  {label:'Bonne Terre stream',x:-1678,z:-195,yaw:.55,pitch:-.25},
  {label:'Mill pond',x:-1663,z:-300,yaw:1.2,pitch:-.24},
+ {label:'Brands Hatch Indy',x:1181,z:-1383,yaw:-2.45,pitch:-.1},
  {label:'Island origin',x:0,z:0,yaw:0,pitch:-.1}
 ]);
 alderney.terrainEdits=terrainEdits;
