@@ -1,0 +1,230 @@
+{
+  "records": [
+    {
+      "id": "osm-building-434323736",
+      "kind": "house",
+      "x": -262.26,
+      "z": -4.95,
+      "yaw": 0.112,
+      "seed": 434323736,
+      "housePlan": "family",
+      "tileKey": "-5,-1"
+    },
+    {
+      "id": "edited-tree:-33:-2",
+      "kind": "tree",
+      "x": -256.653,
+      "z": -14.345,
+      "yaw": 1.078,
+      "seed": 3975286141,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-5,-1"
+    },
+    {
+      "id": "home-434323736-tv",
+      "kind": "interior-custom",
+      "x": -260.819,
+      "z": -3.854,
+      "yaw": 1.683,
+      "seed": 61420174,
+      "supportId": "osm-building-434323736",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "-5,-1"
+    },
+    {
+      "id": "home-434323736-dining-pot",
+      "kind": "interior-plant-table",
+      "x": -264.543,
+      "z": -2.429,
+      "yaw": 0.112,
+      "seed": 43179439,
+      "supportId": "osm-building-434323736",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 5,
+      "potColour": "#d4c8a0",
+      "tileKey": "-5,-1"
+    },
+    {
+      "id": "home-434323736-window",
+      "kind": "interior-plant-sill",
+      "x": -264.604,
+      "z": -0.289,
+      "yaw": 0.112,
+      "seed": 55288512,
+      "supportId": "osm-building-434323736",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 2,
+      "potColour": "#486e8d",
+      "tileKey": "-5,-1"
+    },
+    {
+      "id": "home-434323736-console",
+      "kind": "interior-custom",
+      "x": -262.727,
+      "z": -9.104,
+      "yaw": 0.112,
+      "seed": 23968064,
+      "supportId": "osm-building-434323736",
+      "floorLevel": 0,
+      "interiorElevation": 0,
+      "name": "Hall console and mail",
+      "interiorPieces": [
+        [
+          0,
+          0.76,
+          0,
+          1.04,
+          0.065,
+          0.34,
+          6768440
+        ],
+        [
+          0,
+          0.638,
+          0,
+          0.97,
+          0.18,
+          0.3,
+          9859143
+        ],
+        [
+          -0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          6768440
+        ],
+        [
+          -0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          6768440
+        ],
+        [
+          0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.19,
+          0.801,
+          0,
+          0.26,
+          0.016,
+          0.17,
+          16182488
+        ],
+        [
+          0.22,
+          0.817,
+          0.012,
+          0.22,
+          0.016,
+          0.14,
+          11977670
+        ]
+      ],
+      "tileKey": "-5,-1"
+    },
+    {
+      "id": "home-434323736-bedroom",
+      "kind": "interior-plant-sill",
+      "x": -264.047,
+      "z": -0.351,
+      "yaw": 0.112,
+      "seed": 92994843,
+      "supportId": "osm-building-434323736",
+      "floorLevel": 1,
+      "interiorElevation": 0.892,
+      "potSeed": 7,
+      "potColour": "#888f69",
+      "tileKey": "-5,-1"
+    },
+    {
+      "kind": "greenhouse",
+      "id": "home-434323736-greenhouse",
+      "x": -268.371,
+      "z": -4.263,
+      "yaw": 0.112,
+      "seed": 9797273,
+      "commercialPlan": "glass",
+      "greenhouse": {
+        "width": 2.6,
+        "length": 3.6,
+        "height": 2.8
+      },
+      "tileKey": "-5,-1"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-434323736-picnic-table",
+      "x": -264.985,
+      "z": -11.285,
+      "yaw": 3.254,
+      "seed": 8769863,
+      "tileKey": "-5,-1"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-434323736-wheelie-bin",
+      "x": -267.696,
+      "z": -8.364,
+      "yaw": -1.459,
+      "seed": 8765436,
+      "tileKey": "-5,-1"
+    }
+  ],
+  "features": []
+}

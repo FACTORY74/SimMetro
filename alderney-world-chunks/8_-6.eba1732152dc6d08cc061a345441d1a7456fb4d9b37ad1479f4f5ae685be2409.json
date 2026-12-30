@@ -1,0 +1,309 @@
+{
+  "records": [
+    {
+      "id": "osm-building-1235311643",
+      "kind": "house",
+      "x": 570.509,
+      "z": -329.996,
+      "yaw": -2.351,
+      "seed": 1235311643,
+      "housePlan": "villa",
+      "tileKey": "8,-6"
+    },
+    {
+      "id": "edited-tree:70:-42",
+      "kind": "tree",
+      "x": 551.714,
+      "z": -321.249,
+      "yaw": 0.978,
+      "seed": 1491785817,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "8,-6"
+    },
+    {
+      "id": "home-1235311643-tv",
+      "kind": "interior-custom",
+      "x": 569.909,
+      "z": -332.432,
+      "yaw": -3.922,
+      "seed": 32756582,
+      "supportId": "osm-building-1235311643",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "8,-6"
+    },
+    {
+      "id": "home-1235311643-fruit",
+      "kind": "interior-custom",
+      "x": 567.081,
+      "z": -329.731,
+      "yaw": -2.351,
+      "seed": 33756109,
+      "supportId": "osm-building-1235311643",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "name": "Ceramic fruit bowl",
+      "interiorPieces": [
+        [
+          0,
+          0.02,
+          0,
+          0.28,
+          0.04,
+          0.21,
+          16182488
+        ],
+        [
+          0,
+          0.06,
+          0,
+          0.32,
+          0.045,
+          0.24,
+          10244670
+        ],
+        [
+          -0.07,
+          0.11,
+          -0.03,
+          0.09,
+          0.085,
+          0.08,
+          12471094
+        ],
+        [
+          0.014,
+          0.118,
+          0.044,
+          0.078,
+          0.09,
+          0.08,
+          15646036
+        ],
+        [
+          0.08,
+          0.114,
+          -0.04,
+          0.085,
+          0.095,
+          0.08,
+          8689997
+        ]
+      ],
+      "tileKey": "8,-6"
+    },
+    {
+      "id": "home-1235311643-window",
+      "kind": "interior-plant-sill",
+      "x": 565.363,
+      "z": -331.009,
+      "yaw": -2.351,
+      "seed": 68635087,
+      "supportId": "osm-building-1235311643",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 0,
+      "potColour": "#888f69",
+      "tileKey": "8,-6"
+    },
+    {
+      "id": "home-1235311643-lamp",
+      "kind": "interior-table-lamp",
+      "x": 570.537,
+      "z": -334.879,
+      "yaw": -2.351,
+      "seed": 53437653,
+      "supportId": "osm-building-1235311643",
+      "floorLevel": 1,
+      "interiorElevation": 0.795,
+      "tileKey": "8,-6"
+    },
+    {
+      "id": "home-1235311643-console",
+      "kind": "interior-custom",
+      "x": 573.48,
+      "z": -327.056,
+      "yaw": -2.351,
+      "seed": 99822948,
+      "supportId": "osm-building-1235311643",
+      "floorLevel": 0,
+      "interiorElevation": 0,
+      "name": "Hall console and mail",
+      "interiorPieces": [
+        [
+          0,
+          0.76,
+          0,
+          1.04,
+          0.065,
+          0.34,
+          6768440
+        ],
+        [
+          0,
+          0.638,
+          0,
+          0.97,
+          0.18,
+          0.3,
+          10244670
+        ],
+        [
+          -0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          6768440
+        ],
+        [
+          -0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          6768440
+        ],
+        [
+          0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.19,
+          0.801,
+          0,
+          0.26,
+          0.016,
+          0.17,
+          16182488
+        ],
+        [
+          0.22,
+          0.817,
+          0.012,
+          0.22,
+          0.016,
+          0.14,
+          11977670
+        ]
+      ],
+      "tileKey": "8,-6"
+    },
+    {
+      "kind": "garden-shed",
+      "id": "home-1235311643-garden-shed",
+      "x": 568.801,
+      "z": -322.654,
+      "yaw": -2.351,
+      "seed": 9945342,
+      "commercialPlan": "apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "grey-metal"
+      },
+      "tileKey": "8,-6"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-1235311643-bicycle",
+      "x": 571.787,
+      "z": -335.766,
+      "yaw": -0.78,
+      "seed": 5351429,
+      "tileKey": "8,-6"
+    },
+    {
+      "kind": "planter",
+      "id": "home-1235311643-planter",
+      "x": 568.215,
+      "z": -335.938,
+      "yaw": -2.351,
+      "seed": 1365389,
+      "tileKey": "8,-6"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-1235311643-boundary",
+      "points": [
+        {
+          "x": 573.36,
+          "z": -339.274
+        },
+        {
+          "x": 583.026,
+          "z": -329.707
+        },
+        {
+          "x": 570.928,
+          "z": -317.482
+        },
+        {
+          "x": 561.972,
+          "z": -326.345
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "8,-6"
+    }
+  ]
+}

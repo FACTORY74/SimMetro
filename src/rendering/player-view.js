@@ -1,5 +1,6 @@
 // The player's body and the first/third person camera. Game logic keeps using the head
 // position; only the rendered camera moves back in third person.
+import {createGolfClub,golfPose} from './golf-swing.js';
 import {person} from '../assets/people/person.js';
 import {createGait,stepGait,reachForward} from '../world/player-gait.js';
 import {wrapAngle} from '../world/person.js';
@@ -14,6 +15,7 @@ const boomLength=2,shoulderSide=.65,shoulderRise=.1,sample=.2,hideWithin=.6;
 
 export function createPlayerView(scene){
  const {group,character}=person(look),gait=createGait(look);
+ const club=createGolfClub();group.add(club);
  scene.add(group);
  let thirdPerson=false,bodyYaw=null,previous=null,boom=boomLength;
  let inCar=false;
@@ -22,7 +24,16 @@ export function createPlayerView(scene){
   get thirdPerson(){return thirdPerson;},
   setThirdPerson(enabled){thirdPerson=enabled;boom=boomLength;},
   reach(){reachForward(gait);},
+  swing(shot,ground,place){
+   const pose=golfPose(character.dimensions,shot,ground,club);
+   gait.last=null;previous=null;bodyYaw=null;
+   place(group,pose.position.x,pose.position.y,pose.position.z);
+   group.rotation.set(0,pose.yaw,0);
+   character.showHead(true);
+   character.applyPose(pose);
+  },
   drive(dt,vehicle){
+   club.visible=false;
    if(!inCar){
     gait.last=null;inCar=true;
    }
@@ -37,6 +48,7 @@ export function createPlayerView(scene){
   // Third person turns the body to face where it walks; first person faces the view.
   update(dt,position,yaw,ground,airborne,place,vy,firstPerson,seat=null,climb=null){
    if(inCar){inCar=false;gait.last=null;}
+   club.visible=false;
    character.showHead(!firstPerson);
    let heading=bodyYaw??yaw+Math.PI;
    if(seat||climb)heading=(seat??climb).yaw;

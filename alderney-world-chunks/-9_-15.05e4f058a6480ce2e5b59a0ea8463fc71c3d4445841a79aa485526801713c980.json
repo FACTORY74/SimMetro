@@ -1,0 +1,498 @@
+{
+  "records": [
+    {
+      "id": "osm-building-318796806",
+      "kind": "house",
+      "x": -515.503,
+      "z": -944.512,
+      "yaw": 7.358,
+      "seed": 318796806,
+      "housePlan": "bungalow",
+      "tileKey": "-9,-15",
+      "openDoors": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "removedInterior": [
+        "0|bed|2.85|0.23|-2.765",
+        "0|drawers|2.83|0.37|-4.109999999999999",
+        "0|bed|2.85|0.23|2.765",
+        "0|rug|-2.65|0.025|2.25",
+        "0|sofa|-3.38|0.28|2.25",
+        "0|coffee table|-2.19|0.2|2.25"
+      ]
+    },
+    {
+      "id": "edited-tree:-67:-119",
+      "kind": "tree",
+      "x": -527.755,
+      "z": -932.605,
+      "yaw": 4.263,
+      "seed": 2748122098,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "edited-tree:-67:-121",
+      "kind": "tree",
+      "x": -532.984,
+      "z": -926.354,
+      "yaw": 4.362,
+      "seed": 4224773810,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "edited-tree:-66:-120",
+      "kind": "tree",
+      "x": -528.755,
+      "z": -942.567,
+      "yaw": 2.482,
+      "seed": 2183945848,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "edited-tree:-69:-117",
+      "kind": "tree",
+      "x": -571.3,
+      "z": -905.934,
+      "yaw": 2.982,
+      "seed": 2474197813,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309158952-0",
+      "kind": "solar-array",
+      "x": -547.357,
+      "z": -947.558,
+      "yaw": 3.142,
+      "seed": 1,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309177585-1",
+      "kind": "solar-array",
+      "x": -552.58,
+      "z": -947.273,
+      "yaw": 3.142,
+      "seed": 2,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309183257-2",
+      "kind": "solar-array",
+      "x": -557.694,
+      "z": -946.677,
+      "yaw": 3.142,
+      "seed": 3,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309188912-3",
+      "kind": "solar-array",
+      "x": -562.837,
+      "z": -946.465,
+      "yaw": 3.141,
+      "seed": 4,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309195393-4",
+      "kind": "solar-array",
+      "x": -557.485,
+      "z": -941.071,
+      "yaw": 3.142,
+      "seed": 5,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309199974-5",
+      "kind": "solar-array",
+      "x": -552.002,
+      "z": -941.359,
+      "yaw": 3.142,
+      "seed": 6,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309204744-6",
+      "kind": "solar-array",
+      "x": -552.08,
+      "z": -936.459,
+      "yaw": 3.142,
+      "seed": 7,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309227037-7",
+      "kind": "utility-cabinet",
+      "x": -542.456,
+      "z": -947.665,
+      "yaw": 4.189,
+      "seed": 8,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798309232660-8",
+      "kind": "utility-cabinet",
+      "x": -541.754,
+      "z": -948.899,
+      "yaw": 4.189,
+      "seed": 9,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798310840403-0",
+      "kind": "light-truck",
+      "x": -554.325,
+      "z": -958.345,
+      "yaw": -2.672,
+      "seed": 5,
+      "lightTruckColour": "#919191",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "edited-tree:-64:-116",
+      "kind": "tree",
+      "x": -515.278,
+      "z": -928.158,
+      "yaw": 2.81,
+      "seed": 2580331125,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "edited-tree:-66:-118",
+      "kind": "tree",
+      "x": -522.087,
+      "z": -934.439,
+      "yaw": 4.901,
+      "seed": 2024428930,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798374284481-11",
+      "kind": "picnic-table",
+      "x": -520.181,
+      "z": -940.119,
+      "yaw": -0.419,
+      "seed": 12,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798374317360-18",
+      "kind": "litter-bin",
+      "x": -512.711,
+      "z": -938.739,
+      "yaw": 0,
+      "seed": 19,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798375283411-0",
+      "kind": "pergola",
+      "x": -520.155,
+      "z": -940.457,
+      "yaw": 5.812,
+      "seed": 1,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798375551560-9",
+      "kind": "bench",
+      "x": -516.181,
+      "z": -939.572,
+      "yaw": -0.524,
+      "seed": 10,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798414286411-3",
+      "kind": "k-rail",
+      "x": -561.671,
+      "z": -950.976,
+      "yaw": 0,
+      "seed": 4,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798414288830-4",
+      "kind": "k-rail",
+      "x": -555.827,
+      "z": -951.227,
+      "yaw": 0,
+      "seed": 5,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798414292916-5",
+      "kind": "k-rail",
+      "x": -550.77,
+      "z": -951.405,
+      "yaw": 0,
+      "seed": 6,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "interior-1798480727834-0",
+      "kind": "interior-custom",
+      "name": "bed",
+      "x": -516.62,
+      "z": -948.295,
+      "yaw": 7.358,
+      "seed": 0,
+      "interiorPieces": [
+        [
+          -0.0050000000000003375,
+          0.2,
+          0,
+          2,
+          0.4,
+          1.05,
+          7885882
+        ],
+        [
+          0.9549999999999996,
+          0.51,
+          0,
+          0.12,
+          1,
+          1.1300000000000001,
+          7885882
+        ],
+        [
+          -0.0050000000000003375,
+          0.49,
+          0,
+          2,
+          0.18,
+          1.05,
+          16183261
+        ],
+        [
+          -0.28500000000000014,
+          0.625,
+          0,
+          1.46,
+          0.09,
+          1.09,
+          6784120
+        ],
+        [
+          0.6949999999999994,
+          0.645,
+          0,
+          0.36,
+          0.13,
+          0.89,
+          16051160
+        ]
+      ],
+      "interiorElevation": 0.026,
+      "supportId": "osm-building-318796806",
+      "floorLevel": 0,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "interior-1798480737609-1",
+      "kind": "interior-custom",
+      "name": "drawers",
+      "x": -517.603,
+      "z": -949.345,
+      "yaw": 7.358,
+      "seed": 0,
+      "interiorPieces": [
+        [
+          0,
+          0.37,
+          -0.019999999999999574,
+          1.32,
+          0.74,
+          0.48,
+          9856577
+        ],
+        [
+          0,
+          0.21,
+          0.23999999999999977,
+          0.27,
+          0.035,
+          0.04,
+          7885882
+        ],
+        [
+          0,
+          0.45,
+          0.23999999999999977,
+          0.27,
+          0.035,
+          0.04,
+          7885882
+        ],
+        [
+          0,
+          0.65,
+          0.23999999999999977,
+          0.27,
+          0.035,
+          0.04,
+          7885882
+        ]
+      ],
+      "interiorElevation": -0.004,
+      "supportId": "osm-building-318796806",
+      "floorLevel": 0,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "interior-1798480776998-3",
+      "kind": "interior-custom",
+      "name": "rug",
+      "x": -514.692,
+      "z": -941.186,
+      "yaw": 7.358,
+      "seed": 0,
+      "interiorPieces": [
+        [
+          0,
+          0.0175,
+          0,
+          1.9,
+          0.035,
+          2.65,
+          11893341
+        ]
+      ],
+      "interiorElevation": 0.0051,
+      "supportId": "osm-building-318796806",
+      "floorLevel": 0,
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798629785727-0",
+      "kind": "interior-sofa",
+      "x": -515.042,
+      "z": -940.487,
+      "yaw": -2.043,
+      "seed": 1,
+      "sofaSeats": 2,
+      "sofaColourSeed": 10,
+      "sofaStyleSeed": 523,
+      "supportId": "interior-1798480776998-3",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798629840142-1",
+      "kind": "interior-plant-sill",
+      "x": -515.417,
+      "z": -943.404,
+      "interiorElevation": 0,
+      "yaw": 0.079,
+      "seed": 2,
+      "potSeed": 1,
+      "potColour": "#b76241",
+      "supportId": "user-1798629872434-2",
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "user-1798629872434-2",
+      "kind": "interior-tv-stand",
+      "x": -514.698,
+      "z": -943.27,
+      "yaw": 4.267,
+      "seed": 3,
+      "supportId": "osm-building-318796806",
+      "floorLevel": 0,
+      "tileKey": "-9,-15"
+    }
+  ],
+  "features": [
+    {
+      "id": "feature-1798373954936-6",
+      "kind": "picket-fence",
+      "points": [
+        {
+          "x": -517.762,
+          "z": -951.538
+        },
+        {
+          "x": -501.787,
+          "z": -942.625
+        },
+        {
+          "x": -502.848,
+          "z": -940.672
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "feature-1798373970754-7",
+      "kind": "tall-hedge",
+      "points": [
+        {
+          "x": -525.955,
+          "z": -938.81
+        },
+        {
+          "x": -518.115,
+          "z": -952.568
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-9,-15"
+    },
+    {
+      "id": "feature-1798374536178-34",
+      "kind": "tall-fence",
+      "points": [
+        {
+          "x": -517.718,
+          "z": -952.723
+        },
+        {
+          "x": -507.081,
+          "z": -969.144
+        },
+        {
+          "x": -492.083,
+          "z": -960.407
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-9,-15"
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "records": [
+    {
+      "id": "osm-building-571465373",
+      "kind": "house",
+      "x": -2612.321,
+      "z": 573.771,
+      "yaw": 0.662,
+      "seed": 571465373,
+      "housePlan": "villa",
+      "tileKey": "-41,8"
+    },
+    {
+      "id": "home-571465373-dining-pot",
+      "kind": "interior-plant-table",
+      "x": -2608.887,
+      "z": 573.948,
+      "yaw": 0.662,
+      "seed": 35771301,
+      "supportId": "osm-building-571465373",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 5,
+      "potColour": "#888f69",
+      "tileKey": "-41,8"
+    },
+    {
+      "id": "home-571465373-window",
+      "kind": "interior-plant-sill",
+      "x": -2607.347,
+      "z": 575.435,
+      "yaw": 0.662,
+      "seed": 32361885,
+      "supportId": "osm-building-571465373",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 6,
+      "potColour": "#ccb08d",
+      "tileKey": "-41,8"
+    },
+    {
+      "id": "home-571465373-console",
+      "kind": "interior-custom",
+      "x": -2614.89,
+      "z": 570.474,
+      "yaw": 0.662,
+      "seed": 9836326,
+      "supportId": "osm-building-571465373",
+      "floorLevel": 0,
+      "interiorElevation": 0,
+      "name": "Hall console and mail",
+      "interiorPieces": [
+        [
+          0,
+          0.76,
+          0,
+          1.04,
+          0.065,
+          0.34,
+          7360568
+        ],
+        [
+          0,
+          0.638,
+          0,
+          0.97,
+          0.18,
+          0.3,
+          9859143
+        ],
+        [
+          -0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          7360568
+        ],
+        [
+          -0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          7360568
+        ],
+        [
+          0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.19,
+          0.801,
+          0,
+          0.26,
+          0.016,
+          0.17,
+          16182488
+        ],
+        [
+          0.22,
+          0.817,
+          0.012,
+          0.22,
+          0.016,
+          0.14,
+          11977670
+        ]
+      ],
+      "tileKey": "-41,8"
+    },
+    {
+      "kind": "garden-shed",
+      "id": "home-571465373-garden-shed",
+      "x": -2609.685,
+      "z": 566.709,
+      "yaw": 0.662,
+      "seed": 8289950,
+      "commercialPlan": "apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "mid-wood"
+      },
+      "tileKey": "-41,8"
+    },
+    {
+      "kind": "bench",
+      "id": "home-571465373-bench",
+      "x": -2614.8,
+      "z": 567.336,
+      "yaw": 3.804,
+      "seed": 8017792,
+      "tileKey": "-41,8"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-571465373-wheelie-bin",
+      "x": -2605.842,
+      "z": 573.755,
+      "yaw": 2.233,
+      "seed": 632104,
+      "tileKey": "-41,8"
+    }
+  ],
+  "features": [
+    {
+      "kind": "tall-hedge",
+      "id": "home-571465373-boundary",
+      "points": [
+        {
+          "x": -2602.771,
+          "z": 572.034
+        },
+        {
+          "x": -2611.131,
+          "z": 561.307
+        },
+        {
+          "x": -2624.698,
+          "z": 571.88
+        },
+        {
+          "x": -2616.953,
+          "z": 581.818
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-41,8"
+    }
+  ]
+}

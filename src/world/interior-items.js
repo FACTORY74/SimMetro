@@ -1,4 +1,6 @@
 // Dimensions match the existing commercial furniture generators.
+import {validSofaOptions} from './sofa.js';
+
 export const interiorItems={
  'interior-rug':['Rug',1.9,2.65,'rug'],
  'interior-bedside-table':['Bedside table',0.54,0.49,'bedside table'],
@@ -17,6 +19,7 @@ export const interiorItems={
  'interior-plant-table':['Houseplant - table',.19,.19,'plant'],
  'interior-plant-sill':['Houseplant - windowsill',.115,.115,'plant'],
  'interior-chair':['Chair',.48,.48,'chair'],
+ 'interior-waste-paper-bin':['Waste paper bin',.32,.32,'waste paper bin'],
  'interior-desk':['Desk',1.35,.72,'desk'],
  'interior-table':['Table',1.5,.9,'table'],
  'interior-sofa':['Sofa',.9,2.1,'sofa'],
@@ -33,6 +36,7 @@ export const interiorItems={
  'interior-locker':['Lockers',.6,2.5,'locker'],
  'interior-gondola':['Shop shelving',1.8,.8,'gondola'],
  'interior-chiller':['Chiller',1.8,.8,'chiller'],
+ 'interior-security-gates':['Shop security gates',1.44,.52,'security gates'],
  'interior-checkout':['Checkout',1.8,.9,'checkout'],
  'interior-display':['Display',1.4,.8,'display'],
  'interior-rail':['Clothes rail',1.5,.6,'rail'],
@@ -62,6 +66,7 @@ export const isHouseplant=kind=>interiorItems[kind]?.[3]==='plant';
 export const defaultPotColour='#b76241';
 
 export function validInteriorOptions(record){
+ if(!validSofaOptions(record))return false;
  if(record.potSeed!==undefined&&(!isHouseplant(record.kind)||!Number.isSafeInteger(record.potSeed)))return false;
  if(record.potColour!==undefined&&(!isHouseplant(record.kind)||typeof record.potColour!=='string'||
   !/^#[0-9a-f]{6}$/i.test(record.potColour)))return false;

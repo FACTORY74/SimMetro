@@ -2,6 +2,7 @@
 import {f40Paint} from '../world/f40-paint.js';
 import {defaultLightTruckColour} from '../world/light-truck.js';
 import {vanSeedColour} from '../world/van.js';
+import {golfItems} from '../world/golf.js';
 import {serviceSites} from '../world/service-sites.js';
 import {personSettings} from '../world/person.js';
 import {skinTones,partSeeds} from '../world/person-appearance.js';
@@ -9,15 +10,21 @@ import {barrelPaint,industrialItems,containerSizes,containerColours} from '../wo
 import {treeTypes} from '../world/tree-types.js';
 import {rugDesign,rugPixels,rugWidth,rugLength} from '../world/rug.js';
 import {interiorItems,isRug,isInteriorItem,isHouseplant,defaultPotColour} from '../world/interior-items.js';
+import {sofaSettings} from '../world/sofa.js';
 import {stackable} from '../world/stacks.js';
 
 const personInputs={height:'person-height',gender:'person-gender',skinColour:'person-skin',headSeed:'person-head',bodySeed:'person-body',legsSeed:'person-legs',shoesSeed:'person-shoes',pose:'person-pose',footpath:'person-footpath',walkDistance:'person-distance',walkSpeed:'person-speed',seatHeight:'person-seat'};
 export const personValueError='Invalid person values: height 0.8-2.4 m, part seeds whole numbers from 0, route 2-20 m, speed 0.2-1.8 m/s, seat 0.1 m to 35% of height.';
+export const sofaValueError='Invalid sofa values: choose 1, 2 or 3 seats and whole number colour and style seeds from 0 to 2147483647.';
 
 export function createObjectFields({$,selectedRecord,recordById}){
  const treeChoices=Object.entries(treeTypes);
  $('kind').querySelector('[value="tree"]').after(...treeChoices.map(([id,{label}])=>new Option(label,'tree:'+id)));
  for(const [id,{label}] of treeChoices)$('tree-species').add(new Option(label,id));
+ const golfGroup=document.createElement('optgroup');
+ golfGroup.label='Golf course';
+ for(const [kind,label] of Object.entries(golfItems))golfGroup.append(new Option(label,kind));
+ $('kind').append(golfGroup);
  const serviceGroup=document.createElement('optgroup');
  serviceGroup.label='Utilities and transport';
  for(const [kind,[label]] of Object.entries(serviceSites))serviceGroup.append(new Option(label,kind));
@@ -156,6 +163,22 @@ export function createObjectFields({$,selectedRecord,recordById}){
   r.potSeed=$('pot-seed').valueAsNumber;
   r.potColour=$('pot-colour').value;
  }
+ function sofaFields(r){
+  const active=r?r.kind==='interior-sofa':$('kind').value==='interior-sofa';
+  $('sofa-options').hidden=!active;
+  $('object-seed-row').hidden=active;
+  if(!active)return;
+  const settings=sofaSettings(r??{});
+  $('sofa-seats').value=String(settings.sofaSeats);
+  $('sofa-colour-seed').value=settings.sofaColourSeed;
+  $('sofa-style-seed').value=settings.sofaStyleSeed;
+ }
+ function readSofaFields(r){
+  r.sofaSeats=Number($('sofa-seats').value);
+  r.sofaColourSeed=$('sofa-colour-seed').valueAsNumber;
+  r.sofaStyleSeed=$('sofa-style-seed').valueAsNumber;
+ }
+ $('kind').addEventListener('change',()=>sofaFields(selectedRecord()));
  function selectionFields(r){
   rugFields(r);
   skipFields(r);
@@ -168,7 +191,7 @@ export function createObjectFields({$,selectedRecord,recordById}){
   $('interior-restore').hidden=!r?.removedInterior?.length;
   $('seed-paint').hidden=!['f40','barrel'].includes(r?.kind);
   previewSeedPaint();
-  personFields(r);containerFields(r);lightTruckFields(r);vanFields(r);stackFields(r);
+  personFields(r);sofaFields(r);containerFields(r);lightTruckFields(r);vanFields(r);stackFields(r);
  }
- return {selectionFields,containerFields,applyContainerOptions,rugFields,skipFields,readSkipFields,plantFields,readPlantFields,personControls};
+ return {selectionFields,containerFields,applyContainerOptions,rugFields,skipFields,readSkipFields,plantFields,readPlantFields,sofaFields,readSofaFields,personControls};
 }

@@ -1,0 +1,35 @@
+{
+  "records": [
+    {
+      "kind": "planter",
+      "id": "home-434323736-planter",
+      "x": -264.204,
+      "z": 1.115,
+      "yaw": 0.112,
+      "seed": 9064804,
+      "tileKey": "-5,0"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-434323736-boundary",
+      "points": [
+        {
+          "x": -270.204,
+          "z": 0.472
+        },
+        {
+          "x": -271.21,
+          "z": -8.472
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-5,0"
+    }
+  ]
+}

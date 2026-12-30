@@ -1,0 +1,63 @@
+{
+  "records": [
+    {
+      "kind": "wheelie-bin",
+      "id": "home-434323740-wheelie-bin",
+      "x": 71.679,
+      "z": -63.572,
+      "yaw": 0.385,
+      "seed": 5610550,
+      "tileKey": "1,-1"
+    }
+  ],
+  "features": [
+    {
+      "kind": "patch-parking",
+      "id": "home-434323722-patch-parking",
+      "points": [
+        {
+          "x": 64.952,
+          "z": -56.802
+        },
+        {
+          "x": 62.347,
+          "z": -55.832
+        },
+        {
+          "x": 60.568,
+          "z": -60.612
+        },
+        {
+          "x": 63.173,
+          "z": -61.582
+        }
+      ],
+      "buildingId": "osm-building-434323722",
+      "tileKey": "1,-1"
+    },
+    {
+      "kind": "patch-parking",
+      "id": "home-434323740-patch-parking",
+      "points": [
+        {
+          "x": 71.024,
+          "z": -59.061
+        },
+        {
+          "x": 68.418,
+          "z": -58.092
+        },
+        {
+          "x": 66.639,
+          "z": -62.872
+        },
+        {
+          "x": 69.245,
+          "z": -63.841
+        }
+      ],
+      "buildingId": "osm-building-434323740",
+      "tileKey": "1,-1"
+    }
+  ]
+}

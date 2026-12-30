@@ -7,11 +7,61 @@ import {lightFixtureMaterial} from './interior-batch.js';
 import {repairCapturedShopShelves} from './shop.js';
 
 import {houseplant} from './houseplant.js';
+import {sofa} from './sofa.js';
+
+const basket=new T.LatheGeometry([
+ [0,0],[.113,0],[.12,.012],[.153,.316],[.16,.32],[.16,.332],
+ [.154,.336],[.146,.332],[.146,.318],[.112,.02],[0,.02]
+].map(([r,y])=>new T.Vector2(r,y)),24);
+const graphite=new T.MeshLambertMaterial({color:0x48565e});
+
+function securityHoop(){
+ const frame=new T.Shape();
+ function outline(path,r){
+  path.moveTo(-.12-r,.315-r);
+  path.lineTo(-.12-r,1.45);
+  path.absarc(-.12,1.45,r,Math.PI,Math.PI/2,true);
+  path.absarc(.12,1.45,r,Math.PI/2,0,true);
+  path.lineTo(.12+r,.315-r);
+  path.closePath();
+ }
+ outline(frame,.115);
+ const opening=new T.Path();
+ outline(opening,.055);
+ frame.holes.push(opening);
+ return new T.ExtrudeGeometry(frame,{depth:.06,bevelEnabled:false,curveSegments:5})
+  .translate(0,0,-.03).rotateY(Math.PI/2);
+}
+const hoop=securityHoop(),ivory=new T.MeshLambertMaterial({color:0xe2e6e5});
 
 export function interiorItem(kind,seed=0,options={}){
  const [,w,d,type]=interiorItems[kind];
  if(type==='plant')return houseplant(w,seed,options,kind==='interior-plant-floor'?3:1);
+ if(type==='sofa')return sofa({...options,seed});
  const group=new T.Group(),{add,finish}=parts(group);
+ if(type==='waste paper bin'){
+  group.add(new T.Mesh(basket,graphite));
+  return {group,colliders:[]};
+ }
+ if(type==='security gates'){
+  const colliders=[],foot=.16;
+  for(const x of [-(w-foot)/2,(w-foot)/2]){
+   const panel=new T.Mesh(hoop,ivory);
+   panel.position.x=x;
+   group.add(panel);
+   add(x,.035,0,foot,.07,d,0x30383e);
+   add(x,.16,0,.105,.2,.47,0x77838b);
+   add(x,.27,0,.11,.025,.475,0x30383e);
+   add(x,.85,0,.055,.075,.36,0xb1bdc3);
+   for(const z of [-.206,.206]){
+    add(x,1.36,z,.065,.13,.065,0x30383e);
+    add(x,1.39,z,.067,.035,.067,0x41dfaa);
+   }
+   colliders.push({x,z:0,w:foot,d});
+  }
+  finish();
+  return {group,colliders};
+ }
  if(type==='rug'){
   group.add(rugMesh(seed,[0,.0175,0,w,.035,d]));
   return {group,colliders:[]};

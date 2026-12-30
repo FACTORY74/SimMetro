@@ -1,0 +1,134 @@
+{
+  "records": [
+    {
+      "id": "home-604406967-fruit",
+      "kind": "interior-custom",
+      "x": -962.889,
+      "z": 95.004,
+      "yaw": 4.371,
+      "seed": 1497654,
+      "supportId": "osm-building-604406967",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "name": "Ceramic fruit bowl",
+      "interiorPieces": [
+        [
+          0,
+          0.02,
+          0,
+          0.28,
+          0.04,
+          0.21,
+          16182488
+        ],
+        [
+          0,
+          0.06,
+          0,
+          0.32,
+          0.045,
+          0.24,
+          6575481
+        ],
+        [
+          -0.07,
+          0.11,
+          -0.03,
+          0.09,
+          0.085,
+          0.08,
+          12471094
+        ],
+        [
+          0.014,
+          0.118,
+          0.044,
+          0.078,
+          0.09,
+          0.08,
+          15646036
+        ],
+        [
+          0.08,
+          0.114,
+          -0.04,
+          0.085,
+          0.095,
+          0.08,
+          8689997
+        ]
+      ],
+      "tileKey": "-16,1"
+    },
+    {
+      "id": "home-604406967-lamp",
+      "kind": "interior-table-lamp",
+      "x": -964.285,
+      "z": 95.453,
+      "yaw": 4.371,
+      "seed": 25252065,
+      "supportId": "osm-building-604406967",
+      "floorLevel": 1,
+      "interiorElevation": 0.795,
+      "tileKey": "-16,1"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-604406967-picnic-table",
+      "x": -963.733,
+      "z": 85.132,
+      "yaw": 5.942,
+      "seed": 8692835,
+      "tileKey": "-16,1"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-604406967-bicycle",
+      "x": -961.099,
+      "z": 87.575,
+      "yaw": 5.942,
+      "seed": 5067822,
+      "tileKey": "-16,1"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-604406967-wheelie-bin",
+      "x": -965.26,
+      "z": 96.836,
+      "yaw": 5.942,
+      "seed": 2370529,
+      "tileKey": "-16,1"
+    },
+    {
+      "kind": "shrub",
+      "id": "home-604406967-shrub",
+      "x": -964.405,
+      "z": 88.936,
+      "yaw": 4.371,
+      "seed": 8239993,
+      "tileKey": "-16,1"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-604406967-boundary",
+      "points": [
+        {
+          "x": -961.166,
+          "z": 83.731
+        },
+        {
+          "x": -953.062,
+          "z": 86.61
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-16,1"
+    }
+  ]
+}

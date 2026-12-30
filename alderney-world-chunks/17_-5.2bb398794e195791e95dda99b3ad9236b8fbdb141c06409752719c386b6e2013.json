@@ -1,0 +1,27 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:120:-39",
+      "kind": "tree",
+      "x": 1093.937,
+      "z": -295.95,
+      "yaw": 5.604,
+      "seed": 3061270770,
+      "treeSpecies": "beech",
+      "treeStyle": "landscape",
+      "tileKey": "17,-5"
+    },
+    {
+      "id": "edited-tree:126:-42",
+      "kind": "tree",
+      "x": 1102.55,
+      "z": -295.717,
+      "yaw": 4.104,
+      "seed": 1371966254,
+      "treeSpecies": "scots-pine",
+      "treeStyle": "landscape",
+      "tileKey": "17,-5"
+    }
+  ],
+  "features": []
+}

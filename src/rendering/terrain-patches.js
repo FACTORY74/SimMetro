@@ -1,12 +1,26 @@
 import * as T from 'three';
 import {textureRoad} from './road-material.js';
+import {golfSurfaces} from '../world/golf.js';
 import {parkingBays} from '../world/parking.js';
 
 const colors={'patch-sand':'#cbb88c','patch-gravel':'#99958a','patch-tarmac':'#55575a',
  'patch-parking':'#484d52','patch-loading':'#656568','patch-concrete':'#aca99e','patch-oil':'#302f2c'};
 
 function markings(ctx,patch,tile){
- if(patch.kind==='patch-parking'){
+ if(golfSurfaces[patch.kind]){
+  const sand=patch.kind==='patch-bunker',green=patch.kind==='patch-green';
+  // Stroke inside the clipped outline to give each cut a narrow collar.
+  ctx.strokeStyle=sand?'#b49c68':green?'#78a249':'#4d803e';
+  ctx.lineWidth=sand?.8:green?1.8:.6;ctx.lineJoin='round';ctx.stroke();
+  const [a,b]=patch.points;
+  ctx.translate(a.x,a.z);ctx.rotate(Math.atan2(b.z-a.z,b.x-a.x));
+  const radius=Math.ceil(Math.max(...patch.points.map(p=>Math.hypot(p.x-a.x,p.z-a.z))));
+  const stripe=sand?.45:green?1.6:patch.kind==='patch-tee-box'?1.4:5;
+  // Anchor the mowing passes to the polygon so tile seams stay invisible.
+  ctx.fillStyle=sand?'#b698602b':'#e5ffac1c';
+  for(let i=-Math.ceil(radius/(2*stripe));i*2*stripe<radius;i++)
+   ctx.fillRect(-radius,i*2*stripe,radius*2,sand?.095:stripe);
+ }else if(patch.kind==='patch-parking'){
   ctx.strokeStyle='#eee9cf';ctx.lineWidth=.12;
   for(const bay of parkingBays(patch)){
    if(bay.x<tile.x-3||bay.z<tile.z-3||bay.x>tile.x+tile.size+3||bay.z>tile.z+tile.size+3)continue;
@@ -35,7 +49,7 @@ function markings(ctx,patch,tile){
 export function drawTerrainPatches(ctx,patches,tile,scale){
  ctx.save();ctx.translate(-tile.x*scale,-tile.z*scale);ctx.scale(scale,scale);
  for(const patch of patches){
-  ctx.fillStyle=colors[patch.kind];ctx.beginPath();
+  ctx.fillStyle=colors[patch.kind]??golfSurfaces[patch.kind].colour;ctx.beginPath();
   patch.points.forEach((point,i)=>i?ctx.lineTo(point.x,point.z):ctx.moveTo(point.x,point.z));
   ctx.closePath();ctx.fill();
   if(patch.kind!=='patch-parking'){

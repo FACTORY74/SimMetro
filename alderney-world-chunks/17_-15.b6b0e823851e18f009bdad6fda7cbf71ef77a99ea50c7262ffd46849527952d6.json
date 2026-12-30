@@ -1,0 +1,262 @@
+{
+  "records": [
+    {
+      "id": "osm-building-315878580",
+      "kind": "house",
+      "x": 1100.661,
+      "z": -898.492,
+      "yaw": -0.42,
+      "seed": 315878580,
+      "housePlan": "bungalow",
+      "tileKey": "17,-15"
+    },
+    {
+      "id": "home-315878580-tv",
+      "kind": "interior-custom",
+      "x": 1099.367,
+      "z": -897.701,
+      "yaw": -1.991,
+      "seed": 59638982,
+      "supportId": "osm-building-315878580",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "17,-15"
+    },
+    {
+      "id": "home-315878580-kitchen-pot",
+      "kind": "interior-plant-table",
+      "x": 1099.506,
+      "z": -901.472,
+      "yaw": -0.42,
+      "seed": 82492632,
+      "supportId": "osm-building-315878580",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 6,
+      "potColour": "#486e8d",
+      "tileKey": "17,-15"
+    },
+    {
+      "id": "home-315878580-breakfast",
+      "kind": "interior-custom",
+      "x": 1098.607,
+      "z": -902.574,
+      "yaw": 1.151,
+      "seed": 5919575,
+      "supportId": "osm-building-315878580",
+      "floorLevel": 0,
+      "interiorElevation": 0.926,
+      "name": "Toaster and bread board",
+      "interiorPieces": [
+        [
+          0,
+          0.014,
+          0,
+          0.41,
+          0.028,
+          0.36,
+          7360568
+        ],
+        [
+          0,
+          0.132,
+          0,
+          0.28,
+          0.21,
+          0.195,
+          9859143
+        ],
+        [
+          0,
+          0.247,
+          0,
+          0.284,
+          0.02,
+          0.2,
+          12370880
+        ],
+        [
+          0,
+          0.26,
+          -0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0,
+          0.26,
+          0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0.146,
+          0.135,
+          0,
+          0.024,
+          0.035,
+          0.125,
+          2437177
+        ]
+      ],
+      "tileKey": "17,-15"
+    },
+    {
+      "id": "home-315878580-tea",
+      "kind": "interior-custom",
+      "x": 1097.744,
+      "z": -897.331,
+      "yaw": -0.42,
+      "seed": 68562362,
+      "supportId": "osm-building-315878580",
+      "floorLevel": 0,
+      "interiorElevation": 0.456,
+      "name": "Books and tea mug",
+      "interiorPieces": [
+        [
+          0,
+          0.018,
+          -0.18,
+          0.24,
+          0.036,
+          0.31,
+          9859143
+        ],
+        [
+          0,
+          0.049,
+          -0.18,
+          0.22,
+          0.026,
+          0.28,
+          16182488
+        ],
+        [
+          0.03,
+          0.077,
+          -0.17,
+          0.21,
+          0.03,
+          0.27,
+          7360568
+        ],
+        [
+          0,
+          0.054,
+          0.22,
+          0.088,
+          0.108,
+          0.088,
+          16182488
+        ],
+        [
+          0,
+          0.11,
+          0.22,
+          0.068,
+          0.005,
+          0.068,
+          6437412
+        ],
+        [
+          0.058,
+          0.058,
+          0.22,
+          0.034,
+          0.05,
+          0.022,
+          16182488
+        ]
+      ],
+      "tileKey": "17,-15"
+    },
+    {
+      "id": "home-315878580-bedroom",
+      "kind": "interior-plant-sill",
+      "x": 1104.849,
+      "z": -901.408,
+      "yaw": -0.42,
+      "seed": 38040188,
+      "supportId": "osm-building-315878580",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 2,
+      "potColour": "#a26048",
+      "tileKey": "17,-15"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-315878580-picnic-table",
+      "x": 1105.178,
+      "z": -903.703,
+      "yaw": 2.722,
+      "seed": 8599590,
+      "tileKey": "17,-15"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-315878580-bicycle",
+      "x": 1106.511,
+      "z": -899.329,
+      "yaw": 1.151,
+      "seed": 1320800,
+      "tileKey": "17,-15"
+    }
+  ],
+  "features": [
+    {
+      "kind": "short-hedge",
+      "id": "home-315878580-boundary",
+      "points": [
+        {
+          "x": 1108.024,
+          "z": -905.17
+        },
+        {
+          "x": 1100.719,
+          "z": -908.432
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "17,-15"
+    }
+  ]
+}

@@ -1,0 +1,332 @@
+{
+  "records": [
+    {
+      "id": "osm-building-395631022",
+      "kind": "house",
+      "x": -682.776,
+      "z": 341.572,
+      "yaw": 5.022,
+      "seed": 395631022,
+      "housePlan": "detached",
+      "tileKey": "-11,5"
+    },
+    {
+      "id": "home-395631022-tv",
+      "kind": "interior-custom",
+      "x": -682.139,
+      "z": 342.743,
+      "yaw": 6.593,
+      "seed": 89499693,
+      "supportId": "osm-building-395631022",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "-11,5"
+    },
+    {
+      "id": "home-395631022-fruit",
+      "kind": "interior-custom",
+      "x": -685.711,
+      "z": 339.781,
+      "yaw": 5.022,
+      "seed": 28731819,
+      "supportId": "osm-building-395631022",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "name": "Ceramic fruit bowl",
+      "interiorPieces": [
+        [
+          0,
+          0.02,
+          0,
+          0.28,
+          0.04,
+          0.21,
+          16182488
+        ],
+        [
+          0,
+          0.06,
+          0,
+          0.32,
+          0.045,
+          0.24,
+          6651544
+        ],
+        [
+          -0.07,
+          0.11,
+          -0.03,
+          0.09,
+          0.085,
+          0.08,
+          12471094
+        ],
+        [
+          0.014,
+          0.118,
+          0.044,
+          0.078,
+          0.09,
+          0.08,
+          15646036
+        ],
+        [
+          0.08,
+          0.114,
+          -0.04,
+          0.085,
+          0.095,
+          0.08,
+          8689997
+        ]
+      ],
+      "tileKey": "-11,5"
+    },
+    {
+      "id": "home-395631022-window",
+      "kind": "interior-plant-sill",
+      "x": -687.822,
+      "z": 340.141,
+      "yaw": 5.022,
+      "seed": 76708026,
+      "supportId": "osm-building-395631022",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 3,
+      "potColour": "#a26048",
+      "tileKey": "-11,5"
+    },
+    {
+      "id": "home-395631022-console",
+      "kind": "interior-custom",
+      "x": -678.795,
+      "z": 340.298,
+      "yaw": 5.022,
+      "seed": 54238553,
+      "supportId": "osm-building-395631022",
+      "floorLevel": 0,
+      "interiorElevation": 0,
+      "name": "Hall console and mail",
+      "interiorPieces": [
+        [
+          0,
+          0.76,
+          0,
+          1.04,
+          0.065,
+          0.34,
+          6768440
+        ],
+        [
+          0,
+          0.638,
+          0,
+          0.97,
+          0.18,
+          0.3,
+          6651544
+        ],
+        [
+          -0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          6768440
+        ],
+        [
+          -0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          6768440
+        ],
+        [
+          0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.19,
+          0.801,
+          0,
+          0.26,
+          0.016,
+          0.17,
+          16182488
+        ],
+        [
+          0.22,
+          0.817,
+          0.012,
+          0.22,
+          0.016,
+          0.14,
+          11977670
+        ]
+      ],
+      "tileKey": "-11,5"
+    },
+    {
+      "id": "home-395631022-bedroom",
+      "kind": "interior-custom",
+      "x": -683.489,
+      "z": 338.178,
+      "yaw": 5.022,
+      "seed": 60964934,
+      "supportId": "osm-building-395631022",
+      "floorLevel": 1,
+      "interiorElevation": 0,
+      "name": "Bedroom storage chest",
+      "interiorPieces": [
+        [
+          0,
+          0.2,
+          0,
+          0.69,
+          0.4,
+          0.35,
+          6768440
+        ],
+        [
+          0,
+          0.435,
+          0,
+          0.73,
+          0.07,
+          0.38,
+          6651544
+        ],
+        [
+          0,
+          0.28,
+          -0.178,
+          0.095,
+          0.032,
+          0.02,
+          16182488
+        ]
+      ],
+      "tileKey": "-11,5"
+    },
+    {
+      "kind": "greenhouse",
+      "id": "home-395631022-greenhouse",
+      "x": -677.058,
+      "z": 346.483,
+      "yaw": 5.022,
+      "seed": 3072328,
+      "commercialPlan": "brick",
+      "greenhouse": {
+        "width": 2.6,
+        "length": 3.6,
+        "height": 2.8
+      },
+      "tileKey": "-11,5"
+    },
+    {
+      "kind": "bench",
+      "id": "home-395631022-bench",
+      "x": -675.88,
+      "z": 341.466,
+      "yaw": 8.164,
+      "seed": 3279428,
+      "tileKey": "-11,5"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-395631022-bicycle",
+      "x": -684.253,
+      "z": 347.294,
+      "yaw": 6.593,
+      "seed": 1452888,
+      "tileKey": "-11,5"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-395631022-wheelie-bin",
+      "x": -686.454,
+      "z": 348.124,
+      "yaw": 6.593,
+      "seed": 871479,
+      "tileKey": "-11,5"
+    },
+    {
+      "kind": "planter",
+      "id": "home-395631022-planter",
+      "x": -687.515,
+      "z": 345.828,
+      "yaw": 5.022,
+      "seed": 68436,
+      "tileKey": "-11,5"
+    }
+  ],
+  "features": [
+    {
+      "kind": "short-hedge",
+      "id": "home-395631022-boundary",
+      "points": [
+        {
+          "x": -672.89,
+          "z": 342.609
+        },
+        {
+          "x": -675.327,
+          "z": 334.99
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-11,5"
+    }
+  ]
+}

@@ -5,7 +5,9 @@ import {houseFootprint} from './house-plans.js';
 import {buildingFootprint} from './plan-geometry.js';
 import {isIndustrial,industrialSpec} from './industrial.js';
 
-const patches=['patch-sand','patch-gravel','patch-tarmac','patch-parking','patch-concrete','patch-loading','patch-oil'];
+import {golfSurfaces} from './golf.js';
+
+const patches=[...Object.keys(golfSurfaces),'patch-sand','patch-gravel','patch-tarmac','patch-parking','patch-concrete','patch-loading','patch-oil'];
 const linearKinds=['picket-fence','tall-fence','short-hedge','tall-hedge'],areaKinds=['tarmac-drive','flower-bed',...patches];
 export const isLinearFeature=kind=>linearKinds.includes(kind);
 export const isTerrainPatch=kind=>patches.includes(kind);
@@ -21,6 +23,12 @@ export function pointInFeatureArea(x,z,points,padding=0){
   if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside;
  }
  return inside;
+}
+// Match the draw order when a green or sand trap overlaps a fairway.
+export function terrainPatchAt(features,x,z){
+ let top=null;
+ for(const f of features)if(isTerrainPatch(f.kind)&&(!top||f.id.localeCompare(top.id)>0)&&pointInFeatureArea(x,z,f.points))top=f;
+ return top;
 }
 export function grassExclusionArea(feature){
  let points;

@@ -1,4 +1,5 @@
 import {drawRoadLines,visibleRoads} from './road-lines.js';
+import {golfSurfaces} from '../world/golf.js';
 import {drawAirfield} from './airfield-lines.js';
 
 const size=256,center=size/2,radius=104,defaultRange=150;
@@ -47,9 +48,9 @@ export function drawMinimap(ctx,{player,yaw,roads,buildings,features,records,tre
   let p=point(record);ctx.fillStyle='#416d3c';ctx.beginPath();ctx.arc(p.x,p.y,2.4,0,Math.PI*2);ctx.fill();
  }
  const featureColors={'tarmac-drive':'#777b72','flower-bed':'#a1836a','patch-sand':'#cbb88c','patch-gravel':'#99958a','patch-tarmac':'#55575a','patch-parking':'#626e81','patch-concrete':'#a3a095','patch-loading':'#a7945a'};
- for(let feature of features)if(featureColors[feature.kind]){
+ for(const feature of [...features].filter(f=>featureColors[f.kind]||golfSurfaces[f.kind]).sort((a,b)=>a.id.localeCompare(b.id))){
   let xs=feature.points.map(p=>p.x),zs=feature.points.map(p=>p.z);
-  if(Math.max(...xs)>=player.x-range&&Math.min(...xs)<=player.x+range&&Math.max(...zs)>=player.z-range&&Math.min(...zs)<=player.z+range)polygon(feature.points,featureColors[feature.kind]);
+  if(Math.max(...xs)>=player.x-range&&Math.min(...xs)<=player.x+range&&Math.max(...zs)>=player.z-range&&Math.min(...zs)<=player.z+range)polygon(feature.points,featureColors[feature.kind]??golfSurfaces[feature.kind].colour);
  }
  ctx.lineCap='round';ctx.lineJoin='round';
  if(landscape?.roadNetwork){

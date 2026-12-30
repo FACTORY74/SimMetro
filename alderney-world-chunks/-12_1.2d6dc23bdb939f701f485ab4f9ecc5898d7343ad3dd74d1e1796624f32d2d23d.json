@@ -1,0 +1,61 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-98:14",
+      "kind": "tree",
+      "x": -746.338,
+      "z": 110.655,
+      "yaw": 6.186,
+      "seed": 4173344734,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-12,1"
+    },
+    {
+      "id": "edited-tree:-97:13",
+      "kind": "tree",
+      "x": -753.767,
+      "z": 107.824,
+      "yaw": 3.318,
+      "seed": 3779921565,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-12,1"
+    },
+    {
+      "kind": "shrub",
+      "id": "home-604406988-shrub",
+      "x": -767.793,
+      "z": 123.03,
+      "yaw": -4.528,
+      "seed": 3009405,
+      "tileKey": "-12,1"
+    }
+  ],
+  "features": [
+    {
+      "kind": "patch-parking",
+      "id": "home-604406988-patch-parking",
+      "points": [
+        {
+          "x": -763.563,
+          "z": 124.184
+        },
+        {
+          "x": -762.989,
+          "z": 126.904
+        },
+        {
+          "x": -767.978,
+          "z": 127.958
+        },
+        {
+          "x": -768.553,
+          "z": 125.238
+        }
+      ],
+      "buildingId": "osm-building-604406988",
+      "tileKey": "-12,1"
+    }
+  ]
+}

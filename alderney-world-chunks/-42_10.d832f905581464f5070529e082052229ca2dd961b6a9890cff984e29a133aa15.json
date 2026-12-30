@@ -1,0 +1,158 @@
+{
+  "records": [
+    {
+      "id": "osm-building-571465372",
+      "kind": "house",
+      "x": -2640.614,
+      "z": 643.39,
+      "yaw": 0.985,
+      "seed": 571465372,
+      "housePlan": "detached",
+      "tileKey": "-42,10"
+    },
+    {
+      "id": "home-571465372-tv",
+      "kind": "interior-custom",
+      "x": -2640.099,
+      "z": 642.161,
+      "yaw": 2.556,
+      "seed": 10995776,
+      "supportId": "osm-building-571465372",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "-42,10"
+    },
+    {
+      "id": "home-571465372-fruit",
+      "kind": "interior-custom",
+      "x": -2640.177,
+      "z": 646.8,
+      "yaw": 0.985,
+      "seed": 54663263,
+      "supportId": "osm-building-571465372",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "name": "Ceramic fruit bowl",
+      "interiorPieces": [
+        [
+          0,
+          0.02,
+          0,
+          0.28,
+          0.04,
+          0.21,
+          16182488
+        ],
+        [
+          0,
+          0.06,
+          0,
+          0.32,
+          0.045,
+          0.24,
+          4159354
+        ],
+        [
+          -0.07,
+          0.11,
+          -0.03,
+          0.09,
+          0.085,
+          0.08,
+          12471094
+        ],
+        [
+          0.014,
+          0.118,
+          0.044,
+          0.078,
+          0.09,
+          0.08,
+          15646036
+        ],
+        [
+          0.08,
+          0.114,
+          -0.04,
+          0.085,
+          0.095,
+          0.08,
+          8689997
+        ]
+      ],
+      "tileKey": "-42,10"
+    },
+    {
+      "id": "home-571465372-window",
+      "kind": "interior-plant-sill",
+      "x": -2638.576,
+      "z": 648.223,
+      "yaw": 0.985,
+      "seed": 45975362,
+      "supportId": "osm-building-571465372",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 2,
+      "potColour": "#44716c",
+      "tileKey": "-42,10"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-571465372-bicycle",
+      "x": -2635.225,
+      "z": 640.965,
+      "yaw": 2.556,
+      "seed": 8921541,
+      "tileKey": "-42,10"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-571465372-wheelie-bin",
+      "x": -2633.2,
+      "z": 642.164,
+      "yaw": 2.556,
+      "seed": 499474,
+      "tileKey": "-42,10"
+    },
+    {
+      "kind": "planter",
+      "id": "home-571465372-planter",
+      "x": -2634.33,
+      "z": 644.427,
+      "yaw": 0.985,
+      "seed": 6031718,
+      "tileKey": "-42,10"
+    }
+  ],
+  "features": []
+}

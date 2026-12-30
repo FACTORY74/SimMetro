@@ -1,0 +1,29 @@
+{
+  "records": [
+    {
+      "kind": "garden-shed",
+      "id": "home-434323701-garden-shed",
+      "x": -61.63,
+      "z": -63.605,
+      "yaw": -1.018,
+      "seed": 6064031,
+      "commercialPlan": "apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "dark-wood"
+      },
+      "tileKey": "-1,-1"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-434323656-picnic-table",
+      "x": -0.489,
+      "z": -48.221,
+      "yaw": -1.35,
+      "seed": 1793805,
+      "tileKey": "-1,-1"
+    }
+  ],
+  "features": []
+}

@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "id": "golf-01-right-rake",
+      "kind": "golf-rake",
+      "x": 1165.657,
+      "z": -317.295,
+      "yaw": -1.9,
+      "seed": 1,
+      "tileKey": "18,-5"
+    }
+  ],
+  "features": []
+}

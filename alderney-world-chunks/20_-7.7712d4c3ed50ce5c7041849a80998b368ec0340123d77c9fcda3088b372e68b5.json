@@ -1,0 +1,199 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:161:-48",
+      "kind": "tree",
+      "x": 1305.003,
+      "z": -392.454,
+      "yaw": 2.635,
+      "seed": 3219803195,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "20,-7"
+    },
+    {
+      "id": "edited-tree:160:-47",
+      "kind": "tree",
+      "x": 1305.061,
+      "z": -387.992,
+      "yaw": 4.259,
+      "seed": 1746169085,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "20,-7"
+    },
+    {
+      "id": "home-441901161-dining-pot",
+      "kind": "interior-plant-table",
+      "x": 1290.104,
+      "z": -384.539,
+      "yaw": 1.718,
+      "seed": 40144649,
+      "supportId": "osm-building-441901161",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 7,
+      "potColour": "#888f69",
+      "tileKey": "20,-7"
+    },
+    {
+      "id": "home-441901161-breakfast",
+      "kind": "interior-custom",
+      "x": 1285.08,
+      "z": -384.744,
+      "yaw": 0.147,
+      "seed": 69915957,
+      "supportId": "osm-building-441901161",
+      "floorLevel": 0,
+      "interiorElevation": 0.926,
+      "name": "Toaster and bread board",
+      "interiorPieces": [
+        [
+          0,
+          0.014,
+          0,
+          0.41,
+          0.028,
+          0.36,
+          9985849
+        ],
+        [
+          0,
+          0.132,
+          0,
+          0.28,
+          0.21,
+          0.195,
+          10244670
+        ],
+        [
+          0,
+          0.247,
+          0,
+          0.284,
+          0.02,
+          0.2,
+          12370880
+        ],
+        [
+          0,
+          0.26,
+          -0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0,
+          0.26,
+          0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0.146,
+          0.135,
+          0,
+          0.024,
+          0.035,
+          0.125,
+          2437177
+        ]
+      ],
+      "tileKey": "20,-7"
+    },
+    {
+      "id": "home-441901161-lamp",
+      "kind": "interior-table-lamp",
+      "x": 1291.126,
+      "z": -385.59,
+      "yaw": 1.718,
+      "seed": 44457030,
+      "supportId": "osm-building-441901161",
+      "floorLevel": 1,
+      "interiorElevation": 0.795,
+      "tileKey": "20,-7"
+    },
+    {
+      "kind": "garden-shed",
+      "id": "home-441901161-garden-shed",
+      "x": 1283.708,
+      "z": -387.453,
+      "yaw": 1.718,
+      "seed": 475503,
+      "commercialPlan": "apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "light-wood"
+      },
+      "tileKey": "20,-7"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-441901161-bicycle",
+      "x": 1290.544,
+      "z": -387.031,
+      "yaw": 3.289,
+      "seed": 9955510,
+      "tileKey": "20,-7"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-441901161-wheelie-bin",
+      "x": 1292.851,
+      "z": -387.494,
+      "yaw": 3.289,
+      "seed": 5994746,
+      "tileKey": "20,-7"
+    },
+    {
+      "kind": "planter",
+      "id": "home-441901161-planter",
+      "x": 1293.526,
+      "z": -385.057,
+      "yaw": 1.718,
+      "seed": 5470568,
+      "tileKey": "20,-7"
+    }
+  ],
+  "features": [
+    {
+      "kind": "tall-hedge",
+      "id": "home-441901161-boundary",
+      "points": [
+        {
+          "x": 1291.351,
+          "z": -390.79
+        },
+        {
+          "x": 1278.294,
+          "z": -388.854
+        },
+        {
+          "x": 1280.817,
+          "z": -371.84
+        },
+        {
+          "x": 1292.885,
+          "z": -373.629
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "20,-7"
+    }
+  ]
+}

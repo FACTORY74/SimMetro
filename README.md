@@ -2,7 +2,7 @@
 
 SimMetro is a browser-based 3D world and exploration project, including Alderney and a starter town. Walk, drive or fly through procedurally rendered landscapes with roads, buildings, vehicles, traffic and changing weather; Alderney also has boats.
 
-![A view along a SimMetro street](progress/2026-12-21.png)
+![Walking among placed people on an Alderney footpath](progress/2026-12-28.png)
 
 ![Animated view of traffic in Starter town](progress/2026-12-21.gif)
 
@@ -15,6 +15,12 @@ The hosted version is view-only. To edit the world, run SimMetro locally; the lo
 Choose **Alderney** or **Starter town** on the loading screen. Starter town is a separate, view-only prototype with a small road grid, buildings, parking and resident traffic; it cannot edit or overwrite the Alderney world. Reload the page to choose another world.
 
 Weather, automatic day/night and the selected time are saved in this browser and restored after reloading. These settings are shared between the two worlds, not saved in the world file.
+
+Visit **Golf course - first tee** on Alderney at X 1049, Z ?300. The first fairway runs east-northeast to a putting green at X 1174, Z ?335. In **TerrainPatch ? Surface patches**, draw a golf fairway, putting green, tee box or sand bunker. Each uses the existing terrain shape. Golf balls roll furthest on a green, slow down on fairways and tee boxes, and stop quickly in rough and sand. Unmarked ground plays as rough.
+
+In **Golf course** in the object picker, choose a tee marker, golf ball, flagstick, cup, combined flag and hole, bag of clubs, ball washer or bunker rake. The first tee has a ball between the two red markers. Face the target near a resting ball. Hold **P** to power a putt or **Shift + P** for a lofted shot, then release **P** to swing. The on-screen buttons work the same way. Full power takes 1.8 seconds. Lofted shots drift slightly with the wind shown on the minimap. The meter estimates carry using the current wind and shows measured carry on first landing. Wind leaves putts and ground roll unchanged. Putts show an estimate for level ground. Press **Esc** to cancel a charge. Use **G** to pick up or place a ball, including retrieving it from a cup. A short swing view shows contact. Follow the yellow arrow and distance label to the ball. The cyan trail records its flight, bounces and roll. Press **U** or select **Reset last shot** to return the ball to its position before the most recent stroke, even during flight.
+
+Place a **Football** under **Gardens** in the object editor. Walk into it for a soft kick or run into it with **Shift** for a harder shot. Press **G** nearby to pick it up, aim with the mouse and press **G** again to throw. The ball rolls down steep slopes and settles on flatter ground. Returning to the editor restores its placed position.
 
 Press **1** for first person or **3** for third person on foot or while driving a road vehicle or forklift. On foot, **W A S D** walks, **Shift** runs, **Space** jumps and the mouse turns the view. The third-person walking camera moves closer when a wall or object is behind you. Press **E** near an interactive door to reach out and open or close it.
 
@@ -39,6 +45,8 @@ Under **Gardens**, choose **Gazebo** for a solid roof or **Pergola** for open ra
 Under **Gardens**, choose **Tree (varied)** or a named tree. Change **Species** and **Seed** to preview it before placement. **From seed** chooses from ten species. Landscape trees share a world tree seed for species and shape. Cleared tree locations and trees edited individually retain their saved identities.
 
 Choose **Interiors > Rug** to place a rug. Edit **Seed** or click **New pattern** to preview different borders, checks, stripes and woven patterns. Each design uses two close shades of one muted colour. Select an existing living-room rug to edit it, then click **Apply changes**. Copying a rug keeps its seed.
+
+Under **Interiors**, choose **Sofa** to generate a one-, two- or three-seat design. Set the **Colour seed** and **Style seed** independently; both settings are saved with the sofa and can be changed with **Apply changes**.
 
 In walking mode, face a nearby door and press **E** or use the on-screen button. Press again to reverse the movement. Wait for the opening to clear before walking or driving through. House and room doors swing, glazed entrances slide, and loading shutters roll up. Open each industrial shutter on foot before driving a forklift through it. Workshop bays start open. Local saves remember the chosen door positions.
 
@@ -108,7 +116,7 @@ A placed person is assembled from swappable head, torso, legs and shoes parts in
 
 Run `npm run generate:town` to create `alderney-town.json` from the saved Alderney world. The generator assigns fictional residents to houses and available workplaces, and gives households and businesses initial inventories. Residents without an assigned workplace are recorded as unassigned, not presumed unemployed. It reads all referenced object chunks and does not change the world. The export is separate from the game: traffic generates the same seeded residents from the current buildings, rather than loading this file. The export's clock is an initial saved value, not a running clock.
 
-Ambient cars represent residents travelling between their homes and reachable workplaces or shops. Light trucks and vans also circulate on the roads, but do not use the car-sized parking bays. Nearby vehicles have drivers at the wheel, including when stopped in traffic; parked cars are empty. Cars reserve a destination bay before setting off and wait if it is full. Buildings without linked bays retain off-screen parking at a nearby road. The existing Alderney staff parking near x=-576, z=-983 also has cars that leave and return, with visitors using available bays. Journey and parking state lasts only for the current session; people are not yet visible as pedestrians, and daily schedules, inventories and trade are not simulated.
+Ambient cars represent residents travelling between their homes and reachable workplaces or shops. Light trucks and vans also circulate on the roads, but do not use the car-sized parking bays. Nearby vehicles have drivers at the wheel, including when stopped in traffic; parked cars are empty. Cars reserve a destination bay before setting off and wait if it is full. Buildings without linked bays retain off-screen parking at a nearby road. The existing Alderney staff parking near x=-576, z=-983 also has cars that leave and return, with visitors using available bays. Journey and parking state lasts only for the current session. People can be placed as animated walkers and assigned a road or footpath, but they are not yet generated as an autonomous pedestrian population; daily schedules, inventories and trade are not simulated.
 
 Petrol stations and EV chargers automatically attract car journeys. Face the open forecourt towards a connected road. Cars reserve a space between the pump islands or in a marked charging bay, stop briefly and return home. These sites need no separate parking patch.
 

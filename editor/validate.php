@@ -65,7 +65,7 @@ function world_features_valid($features) {
                 } else $length += $span;
             }
             if ($length > 1000) return false;
-        } elseif (in_array($feature->kind, ['tarmac-drive', 'flower-bed', 'patch-sand', 'patch-gravel', 'patch-tarmac', 'patch-parking', 'patch-concrete', 'patch-loading', 'patch-oil'], true)) {
+        } elseif (in_array($feature->kind, ['tarmac-drive', 'flower-bed', 'patch-sand', 'patch-gravel', 'patch-tarmac', 'patch-parking', 'patch-concrete', 'patch-loading', 'patch-oil', 'patch-fairway','patch-green','patch-tee-box','patch-bunker'], true)) {
             if ($count < 3) return false;
             $xs = array_column($points, 'x'); $zs = array_column($points, 'z');
             if (max($xs) - min($xs) > 200 || max($zs) - min($zs) > 200) return false;
@@ -272,7 +272,7 @@ function world_person_valid($person) {
 }
 
 function world_interior_kind($kind) {
-    return in_array($kind, ['interior-custom', 'interior-rug', 'interior-bedside-table', 'interior-table-lamp', 'interior-drawers', 'interior-coffee-table', 'interior-tv-stand', 'interior-cooker', 'interior-monitor', 'interior-screen', 'interior-ceiling-light', 'interior-growing-bench', 'interior-supply', 'interior-pallet', 'interior-plant-floor', 'interior-plant-table', 'interior-plant-sill', 'interior-chair', 'interior-desk', 'interior-table', 'interior-sofa', 'interior-shelf', 'interior-toilet', 'interior-sink', 'interior-prep', 'interior-counter', 'interior-reception', 'interior-rack', 'interior-conveyor', 'interior-machine', 'interior-workbench', 'interior-locker', 'interior-gondola', 'interior-chiller', 'interior-checkout', 'interior-display', 'interior-rail', 'interior-mirror', 'interior-lamp', 'interior-bed', 'interior-wardrobe', 'interior-bath', 'interior-fridge'], true);
+    return in_array($kind, ['interior-custom', 'interior-rug', 'interior-bedside-table', 'interior-table-lamp', 'interior-drawers', 'interior-coffee-table', 'interior-tv-stand', 'interior-cooker', 'interior-monitor', 'interior-screen', 'interior-ceiling-light', 'interior-growing-bench', 'interior-supply', 'interior-pallet', 'interior-plant-floor', 'interior-plant-table', 'interior-plant-sill', 'interior-chair', 'interior-desk', 'interior-table', 'interior-sofa', 'interior-shelf', 'interior-toilet', 'interior-sink', 'interior-prep', 'interior-counter', 'interior-reception', 'interior-rack', 'interior-conveyor', 'interior-machine', 'interior-workbench', 'interior-locker', 'interior-gondola', 'interior-chiller', 'interior-checkout', 'interior-security-gates', 'interior-waste-paper-bin', 'interior-display', 'interior-rail', 'interior-mirror', 'interior-lamp', 'interior-bed', 'interior-wardrobe', 'interior-bath', 'interior-fridge'], true);
 }
 
 function world_interior_options_valid($record) {
@@ -337,7 +337,7 @@ function valid_world($world) {
     foreach ($world->records as $record) {
         if (!is_object($record) || !isset($record->id, $record->kind, $record->x, $record->z, $record->yaw, $record->seed) ||
             !is_string($record->id) || isset($ids[$record->id]) ||
-            (!in_array($record->kind, ['iso-container','car-workshop','petrol-station','sewage-treatment','water-pumping-station','waste-disposal', 'person', 'house', 'office', 'warehouse', 'factory', 'garden-shed', 'garage', 'greenhouse', 'industrial-hall', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', 'forklift', 'light-truck', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'gazebo', 'pergola', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel', 'skip'], true) &&
+            (!in_array($record->kind, ['iso-container','car-workshop','petrol-station','sewage-treatment','water-pumping-station','waste-disposal', 'person', 'house', 'office', 'warehouse', 'factory', 'garden-shed', 'garage', 'greenhouse', 'industrial-hall', 'retail', 'cafe', 'tree', 'car', 'saloon', 'hatchback', 'sports-car','f40', 'forklift', 'light-truck', '4x4-truck', 'cessna', 'a320','harbour12','harbour18','harbour24', 'bench', 'crate', 'lamppost', 'litter-bin', 'traffic-cone', 'football', 'golf-tee-marker', 'golf-pin', 'golf-flag', 'golf-hole', 'golf-ball', 'golf-bag', 'golf-washer', 'golf-rake', 'postbox', 'road-sign', 'shrub', 'planter', 'picnic-table', 'gazebo', 'pergola', 'van', 'lorry', 'bicycle', 'dumpster', 'pallet', 'barrel', 'skip'], true) &&
                 !world_interior_kind($record->kind)) ||
             !world_interior_options_valid($record) || !world_open_doors_valid($record) ||
             (property_exists($record, 'containerSize') && ($record->kind !== 'iso-container' ||

@@ -1,55 +1,12 @@
-import {tinted} from '../../rendering/tinted.js';
+import {assembly} from '../shared/assembly.js';
 import * as T from 'three';
 import {doorMotion} from '../../world/doors.js';
 import {containerColliders,industrialSpec} from '../../world/industrial.js';
 import {skipJunk} from './skip-junk.js';
 
 const dark=0x283138,metal=0x89969e,light=0xd7ddda,red=0xc43d26,yellow=0xf5ae20,concrete=0xb6b5a9;
-const sides=[-1,1],up=new T.Vector3(0,1,0);
-const cube=new T.BoxGeometry(),tube=new T.CylinderGeometry(1,1,1,24);
-const finish=tinted(new T.MeshLambertNodeMaterial({side:T.DoubleSide}));
+const sides=[-1,1],cube=new T.BoxGeometry();
 const baseMaterial=new T.MeshLambertMaterial({color:0x999b93});
-const vec=a=>new T.Vector3(...a);
-
-// Bake small parts into one coloured mesh per rigid assembly.
-function assembly(){
- const positions=[],colours=[],p=new T.Vector3(),paint=new T.Color();
- let frame=new T.Matrix4();
- function part(geo,x,y,z,w,h,d,c,q=new T.Quaternion()){
-  const matrix=new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(w,h,d)).premultiply(frame);
-  const attr=geo.attributes.position;paint.set(c);
-  for(let i=0;i<(geo.index?.count??attr.count);i++){
-   p.fromBufferAttribute(attr,geo.index?geo.index.getX(i):i).applyMatrix4(matrix);
-   positions.push(p.x,p.y,p.z);colours.push(paint.r,paint.g,paint.b);
-  }
- }
- function box(x,y,z,w,h,d,c){part(cube,x,y,z,w,h,d,c);}
- function cylinder(x,y,z,r,h,c,top=r){
-  if(top===r)part(tube,x,y,z,r,h,r,c);
-  else part(new T.CylinderGeometry(top,r,h,24),x,y,z,1,1,1,c);
- }
- function beam(a,b,w,c,d=w){
-  const start=vec(a),delta=vec(b).sub(start),mid=start.addScaledVector(delta,.5);
-  part(cube,mid.x,mid.y,mid.z,w,delta.length(),d,c,new T.Quaternion().setFromUnitVectors(up,delta.normalize()));
- }
- function local(x,y,z,rx,ry,rz,build){
-  const old=frame;
-  frame=old.clone().multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz)).setPosition(x,y,z));
-  build();frame=old;
- }
- function profile(points,depth,z,c){
-  const outline=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
-  const geo=new T.ExtrudeGeometry(outline,{depth,bevelEnabled:false});
-  part(geo,0,0,z-depth/2,1,1,1,c);
- }
- function mesh(){
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));geo.computeVertexNormals();
-  const m=new T.Mesh(geo,finish);m.userData.owned=[geo];return m;
- }
- return {part,box,cylinder,beam,local,mesh,profile};
-}
 function containerDoor(w,d,h,paint,side){
  const door=assembly(),center=-side*w/4,trim=new T.Color(paint).multiplyScalar(.64).getHex();
  door.box(center,h/2,.035,w/2-.035,h-.1,.07,paint);
@@ -288,6 +245,19 @@ export function turbineProxyGeometry(){
 }
 // Each prop uses one batched mesh. Local +Z is the public or working face.
 const yard={
+ 'traffic-cone'({box,cylinder,part}){
+  const orange=0xff510b;
+  box(0,.026,0,.44,.052,.44,0x242628);
+  cylinder(0,.063,0,.183,.022,orange,.17);
+  // Continue the taper across the reflective sleeve without internal caps.
+  const radius=y=>.17-(y-.074)*.2;
+  for(const [bottom,top,colour] of [[.074,.31,orange],[.31,.53,0xf8f8ee],[.53,.75,orange]]){
+   part(new T.CylinderGeometry(radius(top),radius(bottom),top-bottom,24,1,true),
+    0,(top+bottom)/2,0,1,1,1,colour);
+  }
+  cylinder(0,.745,0,.036,.01,orange);
+  cylinder(0,.75,0,.024,.001,dark);
+ },
  bollard({cylinder}){
   cylinder(0,.045,0,.14,.09,dark);cylinder(0,.52,0,.092,1,yellow);
   for(const y of [.42,.76])cylinder(0,y,0,.094,.135,dark);

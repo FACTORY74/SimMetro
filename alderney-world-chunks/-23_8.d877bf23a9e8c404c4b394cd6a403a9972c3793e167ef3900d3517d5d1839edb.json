@@ -1,0 +1,327 @@
+{
+  "records": [
+    {
+      "id": "osm-building-330085238",
+      "kind": "house",
+      "x": -1459.805,
+      "z": 522.488,
+      "yaw": -1.274,
+      "seed": 330085238,
+      "housePlan": "family",
+      "tileKey": "-23,8"
+    },
+    {
+      "id": "home-330085238-tv",
+      "kind": "interior-custom",
+      "x": -1460.618,
+      "z": 524.105,
+      "yaw": 0.297,
+      "seed": 79810326,
+      "supportId": "osm-building-330085238",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "-23,8"
+    },
+    {
+      "id": "home-330085238-dining-pot",
+      "kind": "interior-plant-table",
+      "x": -1462.702,
+      "z": 520.708,
+      "yaw": -1.274,
+      "seed": 43269289,
+      "supportId": "osm-building-330085238",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 2,
+      "potColour": "#486e8d",
+      "tileKey": "-23,8"
+    },
+    {
+      "id": "home-330085238-breakfast",
+      "kind": "interior-custom",
+      "x": -1458.047,
+      "z": 518.353,
+      "yaw": 0.297,
+      "seed": 39232144,
+      "supportId": "osm-building-330085238",
+      "floorLevel": 0,
+      "interiorElevation": 0.926,
+      "name": "Toaster and bread board",
+      "interiorPieces": [
+        [
+          0,
+          0.014,
+          0,
+          0.41,
+          0.028,
+          0.36,
+          6768440
+        ],
+        [
+          0,
+          0.132,
+          0,
+          0.28,
+          0.21,
+          0.195,
+          4159354
+        ],
+        [
+          0,
+          0.247,
+          0,
+          0.284,
+          0.02,
+          0.2,
+          12370880
+        ],
+        [
+          0,
+          0.26,
+          -0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0,
+          0.26,
+          0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0.146,
+          0.135,
+          0,
+          0.024,
+          0.035,
+          0.125,
+          2437177
+        ]
+      ],
+      "tileKey": "-23,8"
+    },
+    {
+      "id": "home-330085238-window",
+      "kind": "interior-plant-sill",
+      "x": -1464.817,
+      "z": 521.041,
+      "yaw": -1.274,
+      "seed": 46354154,
+      "supportId": "osm-building-330085238",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 1,
+      "potColour": "#486e8d",
+      "tileKey": "-23,8"
+    },
+    {
+      "id": "home-330085238-console",
+      "kind": "interior-custom",
+      "x": -1455.808,
+      "z": 521.266,
+      "yaw": -1.274,
+      "seed": 83820809,
+      "supportId": "osm-building-330085238",
+      "floorLevel": 0,
+      "interiorElevation": 0,
+      "name": "Hall console and mail",
+      "interiorPieces": [
+        [
+          0,
+          0.76,
+          0,
+          1.04,
+          0.065,
+          0.34,
+          6768440
+        ],
+        [
+          0,
+          0.638,
+          0,
+          0.97,
+          0.18,
+          0.3,
+          4159354
+        ],
+        [
+          -0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          6768440
+        ],
+        [
+          -0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          6768440
+        ],
+        [
+          0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.19,
+          0.801,
+          0,
+          0.26,
+          0.016,
+          0.17,
+          16182488
+        ],
+        [
+          0.22,
+          0.817,
+          0.012,
+          0.22,
+          0.016,
+          0.14,
+          11977670
+        ]
+      ],
+      "tileKey": "-23,8"
+    },
+    {
+      "kind": "garden-shed",
+      "id": "home-330085238-garden-shed",
+      "x": -1454.179,
+      "z": 527.376,
+      "yaw": -1.274,
+      "seed": 7222762,
+      "commercialPlan": "offset-apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "light-wood"
+      },
+      "tileKey": "-23,8"
+    },
+    {
+      "kind": "bench",
+      "id": "home-330085238-bench",
+      "x": -1452.909,
+      "z": 522.47,
+      "yaw": 1.868,
+      "seed": 1810605,
+      "tileKey": "-23,8"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-330085238-bicycle",
+      "x": -1461.384,
+      "z": 528.095,
+      "yaw": 0.297,
+      "seed": 2102783,
+      "tileKey": "-23,8"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-330085238-wheelie-bin",
+      "x": -1463.596,
+      "z": 528.897,
+      "yaw": 0.297,
+      "seed": 6562778,
+      "tileKey": "-23,8"
+    },
+    {
+      "kind": "planter",
+      "id": "home-330085238-planter",
+      "x": -1464.598,
+      "z": 526.683,
+      "yaw": -1.274,
+      "seed": 6231301,
+      "tileKey": "-23,8"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-330085238-boundary",
+      "points": [
+        {
+          "x": -1461.622,
+          "z": 531.932
+        },
+        {
+          "x": -1448.617,
+          "z": 527.955
+        },
+        {
+          "x": -1453.589,
+          "z": 511.698
+        },
+        {
+          "x": -1465.638,
+          "z": 515.383
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-23,8"
+    }
+  ]
+}

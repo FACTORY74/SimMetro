@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createCells,featureBounds} from '../src/streaming/cells.js';
 import {barriers,withBarriers,propColliders,lowObstacle,furnitureCollider,trunkBlocked} from '../src/world/obstacles.js';
 import {stepDriving} from '../src/world/driving.js';
+import {validObjectRecords} from '../src/world/objects.js';
 import {treeForm,treeTrunk} from '../src/world/trees.js';
 import {sitePlan} from '../src/assets/buildings/service-plan.js';
 import {hooks} from './three-loader.js';
@@ -64,6 +65,22 @@ test('the 50 cm boundary applies to measured props and generated furniture',()=>
  }
  const container=generate('iso-container',1);
  assert.equal(propColliders(new T.Box3().setFromObject(container.group),container.colliders),container.colliders);
+});
+
+test('cones, waste paper bins and security gates save and stand on the floor',()=>{
+ for(const [kind,height,count] of [['traffic-cone',.751,1],['interior-waste-paper-bin',.336,0],['interior-security-gates',1.565,2]]){
+  assert.ok(validObjectRecords([{kind,id:kind,x:0,z:0,yaw:0,seed:1}]),kind);
+  const model=generate(kind,1),bounds=new T.Box3().setFromObject(model.group);
+  assert.ok(Math.abs(bounds.min.y)<.001&&Math.abs(bounds.max.y-height)<.001,kind);
+  const boxes=propColliders(bounds,model.colliders);
+  assert.equal(boxes.length,count,kind);
+  if(kind==='interior-security-gates'){
+   assert.ok(boxes.some(b=>b.x+b.w/2<=-.5));
+   assert.ok(boxes.some(b=>b.x-b.w/2>=.5));
+   const ray=new T.Raycaster(new T.Vector3(0,1,1),new T.Vector3(0,0,-1));
+   assert.equal(ray.intersectObject(model.group).length,0);
+  }
+ }
 });
 
 test('placed trees match the natural trunk after conversion, including the flared base',()=>{

@@ -1,0 +1,133 @@
+{
+  "records": [
+    {
+      "id": "osm-building-273729840",
+      "kind": "house",
+      "x": -1707.805,
+      "z": -429.804,
+      "yaw": 2.793,
+      "seed": 273729840,
+      "housePlan": "bungalow",
+      "tileKey": "-27,-7"
+    },
+    {
+      "id": "home-273729840-tv",
+      "kind": "interior-custom",
+      "x": -1706.571,
+      "z": -430.685,
+      "yaw": 1.222,
+      "seed": 68054554,
+      "supportId": "osm-building-273729840",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "-27,-7"
+    },
+    {
+      "id": "home-273729840-kitchen-pot",
+      "kind": "interior-plant-table",
+      "x": -1706.44,
+      "z": -426.914,
+      "yaw": 2.793,
+      "seed": 37450006,
+      "supportId": "osm-building-273729840",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 1,
+      "potColour": "#ccb08d",
+      "tileKey": "-27,-7"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-273729840-picnic-table",
+      "x": -1711.939,
+      "z": -424.284,
+      "yaw": 5.935,
+      "seed": 6357376,
+      "tileKey": "-27,-7"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-273729840-wheelie-bin",
+      "x": -1711.261,
+      "z": -435.284,
+      "yaw": 4.364,
+      "seed": 437123,
+      "tileKey": "-27,-7"
+    },
+    {
+      "kind": "planter",
+      "id": "home-273729840-planter",
+      "x": -1708.273,
+      "z": -436.156,
+      "yaw": 2.793,
+      "seed": 6350089,
+      "tileKey": "-27,-7"
+    }
+  ],
+  "features": [
+    {
+      "kind": "tall-fence",
+      "id": "home-273729840-boundary",
+      "points": [
+        {
+          "x": -1714.351,
+          "z": -436.971
+        },
+        {
+          "x": -1718.996,
+          "z": -424.189
+        },
+        {
+          "x": -1702.831,
+          "z": -418.314
+        },
+        {
+          "x": -1698.527,
+          "z": -430.156
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-27,-7"
+    }
+  ]
+}

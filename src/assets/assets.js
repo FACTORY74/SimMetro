@@ -29,6 +29,9 @@ import {house} from './buildings/house.js';
 import {tree} from './outdoor/trees.js';
 import {person} from './people/person.js';
 import {industrial} from './outdoor/industrial.js';
+import {golfItems} from '../world/golf.js';
+import {golfItem} from './outdoor/golf.js';
+import {football} from './outdoor/football.js';
 import {isIndustrial} from '../world/industrial.js';
 import {isInteriorItem,isRug} from '../world/interior-items.js';
 import {interiorItem,customInteriorItem} from './indoor/interior-items.js';
@@ -458,6 +461,8 @@ export function commercialBuilding(kind,seed,layout,hall,options){
 }
 export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
  if(isServiceSite(kind))return fitDoors(serviceSite(kind,seed,buildingSign),options);
+ if(Object.hasOwn(golfItems,kind))return golfItem(kind,seed);
+ if(kind==='football')return football();
  if(isInteriorItem(kind))return interiorItem(kind,seed,options);
  if(kind==='interior-custom'&&isRug(options))return interiorItem('interior-rug',seed);
  if(kind==='interior-custom')return customInteriorItem(options.interiorPieces,options.interiorLight);

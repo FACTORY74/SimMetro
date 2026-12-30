@@ -1,0 +1,57 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-122:3",
+      "kind": "tree",
+      "x": -969.063,
+      "z": 23.102,
+      "yaw": 0.33,
+      "seed": 93987973,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-16,0"
+    },
+    {
+      "id": "edited-tree:-123:3",
+      "kind": "tree",
+      "x": -974.755,
+      "z": 28.038,
+      "yaw": 3.368,
+      "seed": 2702050487,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-16,0"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-604407012-wheelie-bin",
+      "x": -960.557,
+      "z": 38.349,
+      "yaw": 4.407,
+      "seed": 9702129,
+      "tileKey": "-16,0"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-604407012-boundary",
+      "points": [
+        {
+          "x": -964.036,
+          "z": 37.809
+        },
+        {
+          "x": -961.331,
+          "z": 29.225
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-16,0"
+    }
+  ]
+}

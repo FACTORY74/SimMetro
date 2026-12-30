@@ -1,0 +1,97 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-160:7",
+      "kind": "tree",
+      "x": -1213.711,
+      "z": 25.689,
+      "yaw": 1.873,
+      "seed": 2310770670,
+      "treeSpecies": "birch",
+      "treeStyle": "landscape",
+      "tileKey": "-19,0"
+    },
+    {
+      "id": "home-484430606-window",
+      "kind": "interior-plant-sill",
+      "x": -1200.318,
+      "z": 1.754,
+      "yaw": 0.129,
+      "seed": 17660253,
+      "supportId": "osm-building-484430606",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 6,
+      "potColour": "#44716c",
+      "tileKey": "-19,0"
+    },
+    {
+      "id": "home-484430606-bedroom",
+      "kind": "interior-plant-sill",
+      "x": -1199.763,
+      "z": 1.682,
+      "yaw": 0.129,
+      "seed": 66500712,
+      "supportId": "osm-building-484430606",
+      "floorLevel": 1,
+      "interiorElevation": 0.892,
+      "potSeed": 3,
+      "potColour": "#a26048",
+      "tileKey": "-19,0"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-484430606-wheelie-bin",
+      "x": -1192.565,
+      "z": 0.345,
+      "yaw": 1.7,
+      "seed": 2731953,
+      "tileKey": "-19,0"
+    },
+    {
+      "kind": "planter",
+      "id": "home-484430606-planter",
+      "x": -1194.718,
+      "z": 2.48,
+      "yaw": 0.129,
+      "seed": 3190189,
+      "tileKey": "-19,0"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-484430606-boundary",
+      "points": [
+        {
+          "x": -1189.046,
+          "z": 0.423
+        },
+        {
+          "x": -1190.795,
+          "z": -13.064
+        },
+        {
+          "x": -1207.654,
+          "z": -10.877
+        },
+        {
+          "x": -1206.033,
+          "z": 1.618
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-19,0"
+    }
+  ]
+}

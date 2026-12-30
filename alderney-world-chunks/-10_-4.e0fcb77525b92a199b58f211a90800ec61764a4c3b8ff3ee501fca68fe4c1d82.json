@@ -1,0 +1,152 @@
+{
+  "records": [
+    {
+      "id": "osm-building-978564750",
+      "kind": "house",
+      "x": -619.741,
+      "z": -232.242,
+      "yaw": 4.18,
+      "seed": 978564750,
+      "housePlan": "bungalow",
+      "tileKey": "-10,-4"
+    },
+    {
+      "id": "home-978564750-tv",
+      "kind": "interior-custom",
+      "x": -620.382,
+      "z": -233.617,
+      "yaw": 2.609,
+      "seed": 79072280,
+      "supportId": "osm-building-978564750",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "-10,-4"
+    },
+    {
+      "id": "home-978564750-kitchen-pot",
+      "kind": "interior-plant-table",
+      "x": -616.65,
+      "z": -233.056,
+      "yaw": 4.18,
+      "seed": 19410570,
+      "supportId": "osm-building-978564750",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 6,
+      "potColour": "#888f69",
+      "tileKey": "-10,-4"
+    },
+    {
+      "id": "home-978564750-window",
+      "kind": "interior-plant-sill",
+      "x": -622.148,
+      "z": -236.765,
+      "yaw": 4.18,
+      "seed": 69833329,
+      "supportId": "osm-building-978564750",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 1,
+      "potColour": "#a26048",
+      "tileKey": "-10,-4"
+    },
+    {
+      "id": "home-978564750-bedroom",
+      "kind": "interior-plant-sill",
+      "x": -617.313,
+      "z": -227.754,
+      "yaw": 4.18,
+      "seed": 68693559,
+      "supportId": "osm-building-978564750",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 3,
+      "potColour": "#d4c8a0",
+      "tileKey": "-10,-4"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-978564750-picnic-table",
+      "x": -622.04,
+      "z": -241.047,
+      "yaw": 5.751,
+      "seed": 3435444,
+      "tileKey": "-10,-4"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-978564750-wheelie-bin",
+      "x": -613.696,
+      "z": -234.623,
+      "yaw": 2.609,
+      "seed": 1757875,
+      "tileKey": "-10,-4"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-978564750-boundary",
+      "points": [
+        {
+          "x": -619.253,
+          "z": -241.936
+        },
+        {
+          "x": -607.535,
+          "z": -235.033
+        },
+        {
+          "x": -616.266,
+          "z": -220.213
+        },
+        {
+          "x": -627.122,
+          "z": -226.609
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-10,-4"
+    }
+  ]
+}

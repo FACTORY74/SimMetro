@@ -1,0 +1,20 @@
+{
+  "records": [
+    {
+      "kind": "greenhouse",
+      "id": "home-577441684-greenhouse",
+      "x": 2245.024,
+      "z": -1649.625,
+      "yaw": -0.406,
+      "seed": 6208970,
+      "commercialPlan": "glass",
+      "greenhouse": {
+        "width": 2.6,
+        "length": 3.6,
+        "height": 2.8
+      },
+      "tileKey": "35,-26"
+    }
+  ],
+  "features": []
+}

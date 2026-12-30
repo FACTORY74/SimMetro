@@ -42,6 +42,7 @@ export const industrialItems={
  dumpster:['Dumpster',1.7,.95],
  'wheelie-bin':['Wheelie bin',.59,.74],
  crate:['Wooden crate',.8,.8],
+ 'traffic-cone':['Traffic cone',.44,.44],
  bollard:['Striped bollard',.28,.28],
  'wheel-stop':['Wheel stop',1.65,.18],
  'bike-rack':['Cycle rack',2.4,.85],

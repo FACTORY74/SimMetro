@@ -1,0 +1,351 @@
+{
+  "records": [
+    {
+      "id": "osm-building-434323696",
+      "kind": "house",
+      "x": -78.535,
+      "z": -218.053,
+      "yaw": 4.092,
+      "seed": 434323696,
+      "housePlan": "detached",
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "edited-tree:-10:-27",
+      "kind": "tree",
+      "x": -74.767,
+      "z": -194.816,
+      "yaw": 2.056,
+      "seed": 16273557,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "edited-tree:-11:-28",
+      "kind": "tree",
+      "x": -74.938,
+      "z": -245.072,
+      "yaw": 2.173,
+      "seed": 1398628236,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "edited-tree:-11:-29",
+      "kind": "tree",
+      "x": -90.357,
+      "z": -221.769,
+      "yaw": 2.983,
+      "seed": 2860250051,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "edited-tree:-12:-29",
+      "kind": "tree",
+      "x": -97.682,
+      "z": -222.884,
+      "yaw": 5.881,
+      "seed": 571782696,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "edited-tree:-12:-32",
+      "kind": "tree",
+      "x": -92.06,
+      "z": -243.486,
+      "yaw": 5.172,
+      "seed": 3210893741,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "home-434323696-tv",
+      "kind": "interior-custom",
+      "x": -79.093,
+      "z": -216.843,
+      "yaw": 5.663,
+      "seed": 42365047,
+      "supportId": "osm-building-434323696",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "home-434323696-dining-pot",
+      "kind": "interior-plant-table",
+      "x": -78.854,
+      "z": -221.477,
+      "yaw": 4.092,
+      "seed": 75992311,
+      "supportId": "osm-building-434323696",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 5,
+      "potColour": "#ccb08d",
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "home-434323696-breakfast",
+      "kind": "interior-custom",
+      "x": -74.126,
+      "z": -219.253,
+      "yaw": 5.663,
+      "seed": 30887039,
+      "supportId": "osm-building-434323696",
+      "floorLevel": 0,
+      "interiorElevation": 0.926,
+      "name": "Toaster and bread board",
+      "interiorPieces": [
+        [
+          0,
+          0.014,
+          0,
+          0.41,
+          0.028,
+          0.36,
+          10385752
+        ],
+        [
+          0,
+          0.132,
+          0,
+          0.28,
+          0.21,
+          0.195,
+          10244670
+        ],
+        [
+          0,
+          0.247,
+          0,
+          0.284,
+          0.02,
+          0.2,
+          12370880
+        ],
+        [
+          0,
+          0.26,
+          -0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0,
+          0.26,
+          0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0.146,
+          0.135,
+          0,
+          0.024,
+          0.035,
+          0.125,
+          2437177
+        ]
+      ],
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "home-434323696-window",
+      "kind": "interior-plant-sill",
+      "x": -80.405,
+      "z": -222.953,
+      "yaw": 4.092,
+      "seed": 24477605,
+      "supportId": "osm-building-434323696",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 7,
+      "potColour": "#a26048",
+      "tileKey": "-2,-4"
+    },
+    {
+      "id": "home-434323696-bedroom",
+      "kind": "interior-custom",
+      "x": -76.24,
+      "z": -220.654,
+      "yaw": 4.092,
+      "seed": 25420168,
+      "supportId": "osm-building-434323696",
+      "floorLevel": 1,
+      "interiorElevation": 0,
+      "name": "Bedroom storage chest",
+      "interiorPieces": [
+        [
+          0,
+          0.2,
+          0,
+          0.69,
+          0.4,
+          0.35,
+          10385752
+        ],
+        [
+          0,
+          0.435,
+          0,
+          0.73,
+          0.07,
+          0.38,
+          10244670
+        ],
+        [
+          0,
+          0.28,
+          -0.178,
+          0.095,
+          0.032,
+          0.02,
+          16182488
+        ]
+      ],
+      "tileKey": "-2,-4"
+    },
+    {
+      "kind": "garden-shed",
+      "id": "home-434323696-garden-shed",
+      "x": -71.589,
+      "z": -220.98,
+      "yaw": 4.092,
+      "seed": 8237557,
+      "commercialPlan": "pent",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "light-wood"
+      },
+      "tileKey": "-2,-4"
+    },
+    {
+      "kind": "bench",
+      "id": "home-434323696-bench",
+      "x": -72.002,
+      "z": -215.843,
+      "yaw": 7.234,
+      "seed": 6600637,
+      "tileKey": "-2,-4"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-434323696-wheelie-bin",
+      "x": -78.789,
+      "z": -224.527,
+      "yaw": 2.521,
+      "seed": 7867928,
+      "tileKey": "-2,-4"
+    },
+    {
+      "kind": "planter",
+      "id": "home-434323696-planter",
+      "x": -81.745,
+      "z": -223.554,
+      "yaw": 4.092,
+      "seed": 700447,
+      "tileKey": "-2,-4"
+    }
+  ],
+  "features": [
+    {
+      "kind": "flower-bed",
+      "id": "home-434323696-flower-bed",
+      "points": [
+        {
+          "x": -83.686,
+          "z": -219.668
+        },
+        {
+          "x": -84.848,
+          "z": -218.041
+        },
+        {
+          "x": -85.532,
+          "z": -218.529
+        },
+        {
+          "x": -84.369,
+          "z": -220.157
+        }
+      ],
+      "tileKey": "-2,-4"
+    },
+    {
+      "kind": "picket-fence",
+      "id": "home-434323696-boundary",
+      "points": [
+        {
+          "x": -77.197,
+          "z": -227.666
+        },
+        {
+          "x": -66.131,
+          "z": -219.76
+        },
+        {
+          "x": -76.13,
+          "z": -205.765
+        },
+        {
+          "x": -86.382,
+          "z": -213.09
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-2,-4"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "kind": "planter",
+      "id": "home-577437086-planter",
+      "x": -941.58,
+      "z": 447.73,
+      "yaw": -2.967,
+      "seed": 3248815,
+      "tileKey": "-15,6"
+    }
+  ],
+  "features": []
+}

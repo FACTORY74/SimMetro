@@ -1,0 +1,25 @@
+{
+  "records": [],
+  "features": [
+    {
+      "kind": "short-hedge",
+      "id": "home-434323722-boundary",
+      "points": [
+        {
+          "x": 54.875,
+          "z": -71.709
+        },
+        {
+          "x": 46.403,
+          "z": -68.672
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "0,-2"
+    }
+  ]
+}

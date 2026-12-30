@@ -1,0 +1,107 @@
+{
+  "records": [
+    {
+      "id": "home-604406854-window",
+      "kind": "interior-plant-sill",
+      "x": -574.464,
+      "z": -76.356,
+      "yaw": -4.191,
+      "seed": 99428014,
+      "supportId": "osm-building-604406854",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 2,
+      "potColour": "#44716c",
+      "tileKey": "-9,-2"
+    },
+    {
+      "id": "home-604406854-lamp",
+      "kind": "interior-table-lamp",
+      "x": -575.762,
+      "z": -75.161,
+      "yaw": -4.191,
+      "seed": 23201675,
+      "supportId": "osm-building-604406854",
+      "floorLevel": 1,
+      "interiorElevation": 0.795,
+      "tileKey": "-9,-2"
+    },
+    {
+      "kind": "bench",
+      "id": "home-604406854-bench",
+      "x": -571.007,
+      "z": -74.513,
+      "yaw": -2.62,
+      "seed": 9199387,
+      "tileKey": "-9,-2"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-604406854-bicycle",
+      "x": -574.576,
+      "z": -74.101,
+      "yaw": -2.62,
+      "seed": 7488680,
+      "tileKey": "-9,-2"
+    },
+    {
+      "kind": "shrub",
+      "id": "home-604406854-shrub",
+      "x": -573.261,
+      "z": -77.152,
+      "yaw": -4.191,
+      "seed": 9506975,
+      "tileKey": "-9,-2"
+    }
+  ],
+  "features": [
+    {
+      "kind": "patch-parking",
+      "id": "home-604406854-patch-parking",
+      "points": [
+        {
+          "x": -572.964,
+          "z": -68.933
+        },
+        {
+          "x": -575.346,
+          "z": -67.499
+        },
+        {
+          "x": -577.977,
+          "z": -71.868
+        },
+        {
+          "x": -575.595,
+          "z": -73.302
+        }
+      ],
+      "buildingId": "osm-building-604406854",
+      "tileKey": "-9,-2"
+    },
+    {
+      "kind": "patch-parking",
+      "id": "home-604406850-patch-parking",
+      "points": [
+        {
+          "x": -561.809,
+          "z": -65.938
+        },
+        {
+          "x": -559.428,
+          "z": -67.372
+        },
+        {
+          "x": -556.797,
+          "z": -63.003
+        },
+        {
+          "x": -559.179,
+          "z": -61.569
+        }
+      ],
+      "buildingId": "osm-building-604406850",
+      "tileKey": "-9,-2"
+    }
+  ]
+}

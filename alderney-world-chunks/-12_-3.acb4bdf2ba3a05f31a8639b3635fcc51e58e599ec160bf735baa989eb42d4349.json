@@ -1,0 +1,72 @@
+{
+  "records": [
+    {
+      "id": "home-441895755-bedroom",
+      "kind": "interior-custom",
+      "x": -718.008,
+      "z": -190.894,
+      "yaw": 1.446,
+      "seed": 21397174,
+      "supportId": "osm-building-441895755",
+      "floorLevel": 1,
+      "interiorElevation": 0,
+      "name": "Bedroom storage chest",
+      "interiorPieces": [
+        [
+          0,
+          0.2,
+          0,
+          0.69,
+          0.4,
+          0.35,
+          6768440
+        ],
+        [
+          0,
+          0.435,
+          0,
+          0.73,
+          0.07,
+          0.38,
+          9859143
+        ],
+        [
+          0,
+          0.28,
+          -0.178,
+          0.095,
+          0.032,
+          0.02,
+          16182488
+        ]
+      ],
+      "tileKey": "-12,-3"
+    }
+  ],
+  "features": [
+    {
+      "kind": "patch-parking",
+      "id": "home-441895755-patch-parking",
+      "points": [
+        {
+          "x": -709.024,
+          "z": -187.161
+        },
+        {
+          "x": -710.05,
+          "z": -184.577
+        },
+        {
+          "x": -714.79,
+          "z": -186.459
+        },
+        {
+          "x": -713.765,
+          "z": -189.043
+        }
+      ],
+      "buildingId": "osm-building-441895755",
+      "tileKey": "-12,-3"
+    }
+  ]
+}

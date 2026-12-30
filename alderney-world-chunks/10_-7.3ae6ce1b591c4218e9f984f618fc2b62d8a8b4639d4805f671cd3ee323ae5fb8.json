@@ -1,0 +1,14 @@
+{
+  "records": [
+    {
+      "kind": "picnic-table",
+      "id": "home-1235311641-picnic-table",
+      "x": 700.262,
+      "z": -384.702,
+      "yaw": 3.629,
+      "seed": 560935,
+      "tileKey": "10,-7"
+    }
+  ],
+  "features": []
+}

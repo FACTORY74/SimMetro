@@ -1,0 +1,84 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-56:18",
+      "kind": "tree",
+      "x": -434.626,
+      "z": 146.815,
+      "yaw": 1.827,
+      "seed": 2151864124,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-7,2"
+    },
+    {
+      "kind": "garden-shed",
+      "id": "home-395630493-garden-shed",
+      "x": -445.752,
+      "z": 143.599,
+      "yaw": 0,
+      "seed": 1607734,
+      "commercialPlan": "apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "grey-metal"
+      },
+      "tileKey": "-7,2"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-395630493-bicycle",
+      "x": -447.172,
+      "z": 150.299,
+      "yaw": 1.571,
+      "seed": 9519689,
+      "tileKey": "-7,2"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-395630493-wheelie-bin",
+      "x": -447.052,
+      "z": 152.649,
+      "yaw": 1.571,
+      "seed": 6537785,
+      "tileKey": "-7,2"
+    }
+  ],
+  "features": [
+    {
+      "kind": "tall-fence",
+      "id": "home-395630493-boundary",
+      "points": [
+        {
+          "x": -443.572,
+          "z": 151.649
+        },
+        {
+          "x": -443.572,
+          "z": 138.449
+        },
+        {
+          "x": -460.772,
+          "z": 138.449
+        },
+        {
+          "x": -460.772,
+          "z": 150.649
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-7,2"
+    }
+  ]
+}

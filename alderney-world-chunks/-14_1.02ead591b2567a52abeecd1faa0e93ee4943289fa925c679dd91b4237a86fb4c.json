@@ -1,0 +1,102 @@
+{
+  "records": [
+    {
+      "id": "home-604406981-dining-pot",
+      "kind": "interior-plant-table",
+      "x": -894.466,
+      "z": 105.994,
+      "yaw": 0.366,
+      "seed": 91339319,
+      "supportId": "osm-building-604406981",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 1,
+      "potColour": "#888f69",
+      "tileKey": "-14,1"
+    },
+    {
+      "id": "home-604406981-breakfast",
+      "kind": "interior-custom",
+      "x": -895.428,
+      "z": 100.859,
+      "yaw": -1.205,
+      "seed": 95871153,
+      "supportId": "osm-building-604406981",
+      "floorLevel": 0,
+      "interiorElevation": 0.926,
+      "name": "Toaster and bread board",
+      "interiorPieces": [
+        [
+          0,
+          0.014,
+          0,
+          0.41,
+          0.028,
+          0.36,
+          6768440
+        ],
+        [
+          0,
+          0.132,
+          0,
+          0.28,
+          0.21,
+          0.195,
+          6575481
+        ],
+        [
+          0,
+          0.247,
+          0,
+          0.284,
+          0.02,
+          0.2,
+          12370880
+        ],
+        [
+          0,
+          0.26,
+          -0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0,
+          0.26,
+          0.041,
+          0.208,
+          0.009,
+          0.024,
+          2437177
+        ],
+        [
+          0.146,
+          0.135,
+          0,
+          0.024,
+          0.035,
+          0.125,
+          2437177
+        ]
+      ],
+      "tileKey": "-14,1"
+    },
+    {
+      "id": "home-604406981-window",
+      "kind": "interior-plant-sill",
+      "x": -893.427,
+      "z": 107.867,
+      "yaw": 0.366,
+      "seed": 99210370,
+      "supportId": "osm-building-604406981",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 6,
+      "potColour": "#ccb08d",
+      "tileKey": "-14,1"
+    }
+  ],
+  "features": []
+}

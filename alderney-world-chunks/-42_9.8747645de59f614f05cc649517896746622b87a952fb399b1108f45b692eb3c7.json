@@ -1,0 +1,64 @@
+{
+  "records": [
+    {
+      "kind": "garden-shed",
+      "id": "home-571465372-garden-shed",
+      "x": -2640.356,
+      "z": 635.857,
+      "yaw": 0.985,
+      "seed": 8498623,
+      "commercialPlan": "apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "grey-metal"
+      },
+      "tileKey": "-42,9"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-571465372-picnic-table",
+      "x": -2645.008,
+      "z": 638.075,
+      "yaw": 4.127,
+      "seed": 7047118,
+      "tileKey": "-42,9"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-571465372-boundary",
+      "points": [
+        {
+          "x": -2632.11,
+          "z": 638.712
+        },
+        {
+          "x": -2643.442,
+          "z": 631.193
+        },
+        {
+          "x": -2652.951,
+          "z": 645.525
+        },
+        {
+          "x": -2642.452,
+          "z": 652.491
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "-42,9"
+    }
+  ]
+}

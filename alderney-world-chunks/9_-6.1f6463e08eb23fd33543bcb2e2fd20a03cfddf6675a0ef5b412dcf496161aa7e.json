@@ -1,0 +1,200 @@
+{
+  "records": [
+    {
+      "id": "osm-building-1235311642",
+      "kind": "house",
+      "x": 606.855,
+      "z": -367.483,
+      "yaw": 3.766,
+      "seed": 1235311642,
+      "housePlan": "detached",
+      "tileKey": "9,-6"
+    },
+    {
+      "id": "edited-tree:74:-47",
+      "kind": "tree",
+      "x": 616.414,
+      "z": -358.143,
+      "yaw": 2.366,
+      "seed": 1830564246,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "9,-6"
+    },
+    {
+      "id": "home-1235311642-tv",
+      "kind": "interior-custom",
+      "x": 605.939,
+      "z": -366.515,
+      "yaw": 5.337,
+      "seed": 23905868,
+      "supportId": "osm-building-1235311642",
+      "floorLevel": 0,
+      "interiorElevation": 1.086,
+      "name": "Wall television",
+      "interiorPieces": [
+        [
+          0,
+          0.28,
+          0,
+          0.96,
+          0.56,
+          0.075,
+          2437177
+        ],
+        [
+          0,
+          0.28,
+          0.04,
+          0.91,
+          0.51,
+          0.012,
+          4215907
+        ],
+        [
+          0.41,
+          0.016,
+          0.04,
+          0.014,
+          0.008,
+          0.012,
+          6739606
+        ]
+      ],
+      "tileKey": "9,-6"
+    },
+    {
+      "id": "home-1235311642-dining-pot",
+      "kind": "interior-plant-table",
+      "x": 607.649,
+      "z": -370.828,
+      "yaw": 3.766,
+      "seed": 46957792,
+      "supportId": "osm-building-1235311642",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 2,
+      "potColour": "#486e8d",
+      "tileKey": "9,-6"
+    },
+    {
+      "id": "home-1235311642-window",
+      "kind": "interior-plant-sill",
+      "x": 606.653,
+      "z": -372.724,
+      "yaw": 3.766,
+      "seed": 90687515,
+      "supportId": "osm-building-1235311642",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 0,
+      "potColour": "#44716c",
+      "tileKey": "9,-6"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-1235311643-picnic-table",
+      "x": 576.607,
+      "z": -326.775,
+      "yaw": 0.791,
+      "seed": 9522541,
+      "tileKey": "9,-6"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-1235311643-wheelie-bin",
+      "x": 576.954,
+      "z": -330.821,
+      "yaw": -3.922,
+      "seed": 392900,
+      "tileKey": "9,-6"
+    },
+    {
+      "kind": "greenhouse",
+      "id": "home-1235311642-greenhouse",
+      "x": 612.128,
+      "z": -363.074,
+      "yaw": 5.337,
+      "seed": 5493594,
+      "commercialPlan": "glass",
+      "greenhouse": {
+        "width": 2.6,
+        "length": 3.6,
+        "height": 2.8
+      },
+      "tileKey": "9,-6"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-1235311642-picnic-table",
+      "x": 608.293,
+      "z": -376.469,
+      "yaw": 5.337,
+      "seed": 8328936,
+      "tileKey": "9,-6"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-1235311642-bicycle",
+      "x": 609.07,
+      "z": -372.962,
+      "yaw": 5.337,
+      "seed": 2799508,
+      "tileKey": "9,-6"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-1235311642-wheelie-bin",
+      "x": 613.347,
+      "z": -367.231,
+      "yaw": 2.195,
+      "seed": 1222334,
+      "tileKey": "9,-6"
+    },
+    {
+      "kind": "planter",
+      "id": "home-1235311642-planter",
+      "x": 605.576,
+      "z": -373.723,
+      "yaw": 3.766,
+      "seed": 9072058,
+      "tileKey": "9,-6"
+    }
+  ],
+  "features": [
+    {
+      "kind": "tall-fence",
+      "id": "home-1235311642-boundary",
+      "points": [
+        {
+          "x": 611.201,
+          "z": -376.162
+        },
+        {
+          "x": 619.152,
+          "z": -365.128
+        },
+        {
+          "x": 605.198,
+          "z": -355.072
+        },
+        {
+          "x": 597.832,
+          "z": -365.295
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "9,-6"
+    }
+  ]
+}

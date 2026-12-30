@@ -1,0 +1,183 @@
+{
+  "records": [
+    {
+      "id": "home-434323721-console",
+      "kind": "interior-custom",
+      "x": 264.887,
+      "z": 0.95,
+      "yaw": -4.159,
+      "seed": 39749983,
+      "supportId": "osm-building-434323721",
+      "floorLevel": 0,
+      "interiorElevation": 0,
+      "name": "Hall console and mail",
+      "interiorPieces": [
+        [
+          0,
+          0.76,
+          0,
+          1.04,
+          0.065,
+          0.34,
+          9985849
+        ],
+        [
+          0,
+          0.638,
+          0,
+          0.97,
+          0.18,
+          0.3,
+          4159354
+        ],
+        [
+          -0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          9985849
+        ],
+        [
+          -0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.43,
+          0.275,
+          0,
+          0.068,
+          0.55,
+          0.26,
+          9985849
+        ],
+        [
+          0.25,
+          0.64,
+          0.165,
+          0.085,
+          0.028,
+          0.04,
+          16182488
+        ],
+        [
+          0.19,
+          0.801,
+          0,
+          0.26,
+          0.016,
+          0.17,
+          16182488
+        ],
+        [
+          0.22,
+          0.817,
+          0.012,
+          0.22,
+          0.016,
+          0.14,
+          11977670
+        ]
+      ],
+      "tileKey": "4,0"
+    },
+    {
+      "id": "home-434323721-bedroom",
+      "kind": "interior-plant-sill",
+      "x": 265.955,
+      "z": 3.041,
+      "yaw": -4.159,
+      "seed": 3657605,
+      "supportId": "osm-building-434323721",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 4,
+      "potColour": "#a26048",
+      "tileKey": "4,0"
+    },
+    {
+      "kind": "garden-shed",
+      "id": "home-434323721-garden-shed",
+      "x": 268.457,
+      "z": 6.291,
+      "yaw": -4.159,
+      "seed": 904688,
+      "commercialPlan": "offset-apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "mid-wood"
+      },
+      "tileKey": "4,0"
+    },
+    {
+      "kind": "picnic-table",
+      "id": "home-434323721-picnic-table",
+      "x": 263.879,
+      "z": 3.923,
+      "yaw": -1.017,
+      "seed": 6462711,
+      "tileKey": "4,0"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-434323721-bicycle",
+      "x": 273.751,
+      "z": 1.351,
+      "yaw": -2.588,
+      "seed": 7883606,
+      "tileKey": "4,0"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-434323721-wheelie-bin",
+      "x": 275.813,
+      "z": 0.218,
+      "yaw": -5.73,
+      "seed": 2774217,
+      "tileKey": "4,0"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-434323721-boundary",
+      "points": [
+        {
+          "x": 276.791,
+          "z": 3.704
+        },
+        {
+          "x": 265.221,
+          "z": 10.852
+        },
+        {
+          "x": 256.181,
+          "z": -3.781
+        },
+        {
+          "x": 266.901,
+          "z": -10.403
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "4,0"
+    }
+  ]
+}

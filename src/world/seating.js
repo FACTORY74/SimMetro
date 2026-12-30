@@ -1,5 +1,7 @@
 // Seat locations are model-local, so the same descriptions can be used by
 // player interactions and future NPC behaviour.
+import {sofaSeatSpacing,sofaSettings} from './sofa.js';
+
 function row(x,z,y,yaw,length){
  const count=Math.max(1,Math.floor(length/.6));
  return Array.from({length:count},(_,i)=>{
@@ -31,7 +33,10 @@ export function objectSeats(record){
   case 'bench':return row(0,0,.56,0,1.7);
   case 'picnic-table':return [...row(0,-.65,.51,Math.PI,1.7),...row(0,.65,.51,0,1.7)];
   case 'interior-chair':return [{x:0,z:0,y:.51,yaw:Math.PI}];
-  case 'interior-sofa':return row(0,0,.5,-Math.PI/2,2.1);
+  case 'interior-sofa':{
+   const count=sofaSettings(record).sofaSeats;
+   return Array.from({length:count},(_,i)=>({x:0,z:(i-(count-1)/2)*sofaSeatSpacing,y:.5,yaw:-Math.PI/2}));
+  }
   case 'interior-custom':return furnitureSeats(record.name,record.interiorPieces);
   default:return [];
  }

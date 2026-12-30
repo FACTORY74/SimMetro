@@ -1,0 +1,71 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-149:31",
+      "kind": "tree",
+      "x": -1208.18,
+      "z": 264.793,
+      "yaw": 3.378,
+      "seed": 2055346384,
+      "treeSpecies": "oak",
+      "treeStyle": "landscape",
+      "tileKey": "-19,4"
+    },
+    {
+      "id": "edited-tree:-149:30",
+      "kind": "tree",
+      "x": -1200.622,
+      "z": 263.866,
+      "yaw": 5.11,
+      "seed": 674386572,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-19,4"
+    },
+    {
+      "id": "home-604406957-dining-pot",
+      "kind": "interior-plant-table",
+      "x": -1185.036,
+      "z": 256.724,
+      "yaw": 0.442,
+      "seed": 99537968,
+      "supportId": "osm-building-604406957",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "potSeed": 0,
+      "potColour": "#ccb08d",
+      "tileKey": "-19,4"
+    },
+    {
+      "id": "home-604406957-lamp",
+      "kind": "interior-table-lamp",
+      "x": -1185.595,
+      "z": 257.155,
+      "yaw": 0.442,
+      "seed": 45741307,
+      "supportId": "osm-building-604406957",
+      "floorLevel": 1,
+      "interiorElevation": 0.795,
+      "tileKey": "-19,4"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-604406957-wheelie-bin",
+      "x": -1177.317,
+      "z": 256.391,
+      "yaw": 2.013,
+      "seed": 1915777,
+      "tileKey": "-19,4"
+    },
+    {
+      "kind": "shrub",
+      "id": "home-604406957-shrub",
+      "x": -1179.091,
+      "z": 257.573,
+      "yaw": 0.442,
+      "seed": 6288819,
+      "tileKey": "-19,4"
+    }
+  ],
+  "features": []
+}

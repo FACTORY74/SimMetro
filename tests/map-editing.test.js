@@ -207,7 +207,7 @@ test('terrain patches validate and survive island and chunk round trips',async t
  const {islandFile,initialIslandWorld,validIslandWorld}=await import('../src/world/alderney-world.js');
  const {splitObjectChunks,mergeObjectChunks,objectChunksNear}=await import('../src/world/object-chunks.js');
  const points=[{x:0,z:0},{x:120,z:0},{x:120,z:20},{x:0,z:20}];
- const patches=['patch-sand','patch-gravel','patch-tarmac','patch-concrete','patch-parking','patch-loading','patch-oil'].map(kind=>({
+ const patches=['patch-sand','patch-gravel','patch-tarmac','patch-concrete','patch-parking','patch-loading','patch-oil','patch-fairway','patch-green','patch-tee-box','patch-bunker'].map(kind=>({
   id:kind,kind,points,...(kind==='patch-parking'?{buildingId:'building:1'}:{})
  }));
  const world=islandFile({...initialIslandWorld(),features:patches});

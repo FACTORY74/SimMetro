@@ -1,0 +1,35 @@
+{
+  "records": [
+    {
+      "kind": "bench",
+      "id": "home-1555865334-bench",
+      "x": 1666.448,
+      "z": -1655.548,
+      "yaw": 7.698,
+      "seed": 1922998,
+      "tileKey": "26,-26"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-1555865334-boundary",
+      "points": [
+        {
+          "x": 1669.167,
+          "z": -1656.739
+        },
+        {
+          "x": 1668.045,
+          "z": -1649.626
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "26,-26"
+    }
+  ]
+}

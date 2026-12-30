@@ -1,0 +1,153 @@
+{
+  "records": [
+    {
+      "id": "home-1235311641-fruit",
+      "kind": "interior-custom",
+      "x": 704.794,
+      "z": -377.427,
+      "yaw": 0.487,
+      "seed": 12719172,
+      "supportId": "osm-building-1235311641",
+      "floorLevel": 0,
+      "interiorElevation": 0.791,
+      "name": "Ceramic fruit bowl",
+      "interiorPieces": [
+        [
+          0,
+          0.02,
+          0,
+          0.28,
+          0.04,
+          0.21,
+          16182488
+        ],
+        [
+          0,
+          0.06,
+          0,
+          0.32,
+          0.045,
+          0.24,
+          6651544
+        ],
+        [
+          -0.07,
+          0.11,
+          -0.03,
+          0.09,
+          0.085,
+          0.08,
+          12471094
+        ],
+        [
+          0.014,
+          0.118,
+          0.044,
+          0.078,
+          0.09,
+          0.08,
+          15646036
+        ],
+        [
+          0.08,
+          0.114,
+          -0.04,
+          0.085,
+          0.095,
+          0.08,
+          8689997
+        ]
+      ],
+      "tileKey": "11,-6"
+    },
+    {
+      "id": "home-1235311641-window",
+      "kind": "interior-plant-sill",
+      "x": 706.004,
+      "z": -375.782,
+      "yaw": 0.487,
+      "seed": 3799022,
+      "supportId": "osm-building-1235311641",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 1,
+      "potColour": "#d4c8a0",
+      "tileKey": "11,-6"
+    },
+    {
+      "id": "home-1235311641-lamp",
+      "kind": "interior-table-lamp",
+      "x": 706.126,
+      "z": -376.814,
+      "yaw": 0.487,
+      "seed": 6041027,
+      "supportId": "osm-building-1235311641",
+      "floorLevel": 1,
+      "interiorElevation": 0.795,
+      "tileKey": "11,-6"
+    },
+    {
+      "kind": "bicycle",
+      "id": "home-1235311641-bicycle",
+      "x": 707.289,
+      "z": -377.843,
+      "yaw": 2.058,
+      "seed": 2316292,
+      "tileKey": "11,-6"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-1235311641-wheelie-bin",
+      "x": 704.236,
+      "z": -383.864,
+      "yaw": 2.058,
+      "seed": 1041528,
+      "tileKey": "11,-6"
+    },
+    {
+      "kind": "planter",
+      "id": "home-1235311641-planter",
+      "x": 706.422,
+      "z": -374.374,
+      "yaw": 0.487,
+      "seed": 6850676,
+      "tileKey": "11,-6"
+    }
+  ],
+  "features": [
+    {
+      "kind": "picket-fence",
+      "id": "home-1235311641-boundary",
+      "points": [
+        {
+          "x": 711.102,
+          "z": -378.335
+        },
+        {
+          "x": 704.925,
+          "z": -390
+        },
+        {
+          "x": 689.725,
+          "z": -381.951
+        },
+        {
+          "x": 695.434,
+          "z": -371.169
+        }
+      ],
+      "segments": [
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        },
+        {
+          "kind": "line"
+        }
+      ],
+      "tileKey": "11,-6"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "records": [
+    {
+      "id": "home-315878580-window",
+      "kind": "interior-plant-sill",
+      "x": 1096.437,
+      "z": -895.593,
+      "yaw": -0.42,
+      "seed": 83783210,
+      "supportId": "osm-building-315878580",
+      "floorLevel": 0,
+      "interiorElevation": 0.888,
+      "potSeed": 7,
+      "potColour": "#44716c",
+      "tileKey": "17,-14"
+    },
+    {
+      "kind": "garden-shed",
+      "id": "home-315878580-garden-shed",
+      "x": 1106.368,
+      "z": -895.943,
+      "yaw": -0.42,
+      "seed": 5340559,
+      "commercialPlan": "offset-apex",
+      "shed": {
+        "width": 2.44,
+        "length": 1.83,
+        "material": "light-wood"
+      },
+      "tileKey": "17,-14"
+    },
+    {
+      "kind": "wheelie-bin",
+      "id": "home-315878580-wheelie-bin",
+      "x": 1103.717,
+      "z": -892.779,
+      "yaw": 1.151,
+      "seed": 8270591,
+      "tileKey": "17,-14"
+    },
+    {
+      "kind": "planter",
+      "id": "home-315878580-planter",
+      "x": 1100.675,
+      "z": -892.123,
+      "yaw": -0.42,
+      "seed": 2328281,
+      "tileKey": "17,-14"
+    }
+  ],
+  "features": []
+}
