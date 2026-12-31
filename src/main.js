@@ -2986,16 +2986,24 @@ $('benchmark').onclick=()=>{
  if(mode!=='walk'&&mode!=='fly')return;
  if(driving&&!exitVehicle())return;
  if(mode==='walk')toggleFlight();
+ if(mode!=='fly')return;
  $('benchmark').blur();
+ $('benchmark').disabled=true;
+ $('benchmark-status').hidden=false;
+ $('benchmark-status').textContent='Town flight benchmark: loading…';
+ delete window.simmetroBenchmark;
  benchmark=createFlightBenchmark();
 };
 function flyBenchmark(now){
- const pending=modelQueue.pending+tileStream.pending+vegetationStream.pending;
+ const pending=modelQueue.pending+tileStream.pending+vegetationStream.pending+(objectChunkStream?.pending??0);
  Object.assign(eye,benchmark.step(now,pending));
- yaw=benchmark.yaw;pitch=0;
+ yaw=benchmark.yaw;pitch=benchmark.pitch;
  const {report}=benchmark;
- $('message').textContent=report?'Benchmark: '+JSON.stringify(report):'Benchmark: '+benchmark.phase+'…';
- if(report){window.simmetroBenchmark=report;console.log('Flight benchmark',report);benchmark=null;}
+ const status=report
+  ?`Town flight: ${report.flight.fps} FPS · p95 ${report.flight.p95} ms · p99 ${report.flight.p99} ms · ${report.flight.over10}/${report.flight.frames} frames over 10 ms${report.loadTimedOut?' · start loading timed out':''}${report.fullDetailSeconds===null?' · arrival loading timed out':''}`
+  :`Town flight benchmark: ${{load:'loading',fly:'flying',arrive:'settling'}[benchmark.phase]}…`;
+ if($('benchmark-status').textContent!==status)$('benchmark-status').textContent=status;
+ if(report){window.simmetroBenchmark=report;console.log('Flight benchmark',report);benchmark=null;$('benchmark').disabled=false;}
 }
 function timings(){
  if(!showTimings)return '';
@@ -3142,7 +3150,10 @@ function tick(now){
    }
   }
  }
- if(benchmark&&mode==='fly')flyBenchmark(now);
+ if(benchmark){
+  if(mode==='fly')flyBenchmark(now);
+  else{benchmark=null;$('benchmark').disabled=false;$('benchmark-status').textContent='Town flight benchmark cancelled.';}
+ }
  rebase();
  if(showTimings)costs.motion+=performance.now()-start;
  const deferModels=mode!=='editor';

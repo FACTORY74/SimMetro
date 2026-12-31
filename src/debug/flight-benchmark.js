@@ -1,5 +1,5 @@
-// A fixed route, driven by the wall clock so slow frames do not shorten it.
-export const flightRoute={start:{x:0,y:40,z:-622},waypoints:[-477,-987],yaw:Math.PI/2,speed:65};
+// A fixed westbound route over St Anne, driven by the wall clock.
+export const flightRoute={name:'St Anne town',start:{x:-200,y:120,z:-25},waypoints:[-824,-1400],yaw:Math.PI/2,pitch:-.2,speed:65};
 
 const SETTLED_MS=1000,TIMEOUT_MS=120000;
 
@@ -8,15 +8,16 @@ function summarise(intervals){
  const at=share=>+(sorted[Math.floor(share*(sorted.length-1))]??0).toFixed(1);
  return {frames:sorted.length,fps:total?+(sorted.length*1000/total).toFixed(1):0,
   p50:at(.5),p95:at(.95),p99:at(.99),max:at(1),
+  over10:sorted.filter(ms=>ms>10).length,over16_7:sorted.filter(ms=>ms>1000/60).length,
   over25:sorted.filter(ms=>ms>25).length,over50:sorted.filter(ms=>ms>50).length};
 }
 
 export function createFlightBenchmark(route=flightRoute){
- const {start,waypoints,yaw,speed}=route,end=waypoints.at(-1);
+ const {start,waypoints,yaw,pitch,speed}=route,end=waypoints.at(-1);
  const flight=[],arrival=[],passed=[];
- let phase='load',phaseStart=null,last=null,quietSince=null,x=start.x,loadSeconds=null,report=null;
+ let phase='load',phaseStart=null,last=null,quietSince=null,x=start.x,loadSeconds=null,loadTimedOut=false,report=null;
  return {
-  yaw,
+  yaw,pitch,
   // Call once per frame with the number of outstanding streaming jobs.
   // Returns where the camera belongs; report is set when the run ends.
   step(now,pending){
@@ -27,6 +28,7 @@ export function createFlightBenchmark(route=flightRoute){
    const timedOut=now-phaseStart>TIMEOUT_MS;
    if(phase==='load'&&(settled||timedOut)){
     loadSeconds=+((now-phaseStart)/1000).toFixed(1);
+    loadTimedOut=timedOut&&!settled;
     phase='fly';phaseStart=now;
    }else if(phase==='fly'){
     flight.push(interval);
@@ -37,7 +39,7 @@ export function createFlightBenchmark(route=flightRoute){
     arrival.push(interval);
     if(settled||timedOut){
      phase='done';
-     report={loadSeconds,waypoints:passed,fullDetailSeconds:timedOut?null:+((quietSince-phaseStart)/1000).toFixed(1),
+     report={route:route.name,loadSeconds,loadTimedOut,waypoints:passed,fullDetailSeconds:settled?+((quietSince-phaseStart)/1000).toFixed(1):null,
       flight:summarise(flight),arrival:summarise(arrival)};
     }
    }

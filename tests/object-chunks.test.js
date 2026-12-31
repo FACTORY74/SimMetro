@@ -116,14 +116,18 @@ test('late chunk responses do not restore chunks after the player has moved away
  const pending=[];
  const stream=createObjectChunkStream({objectChunks:['0,0','6,0']},keys=>new Promise(resolve=>pending.push({keys,resolve})));
  const first=stream.update({x:0,z:0},32);
+ assert.equal(stream.pending,1);
  const second=stream.update({x:384,z:0},32);
+ assert.equal(stream.pending,1);
  await Promise.resolve();
  pending[0].resolve(new Map([['0,0',{records:[{id:'old'}],features:[]}]]));
  await first;
  assert.equal(stream.active.has('0,0'),false);
+ assert.equal(stream.pending,1);
  pending[1].resolve(new Map([['6,0',{records:[{id:'current'}],features:[]}]]));
  await second;
  assert.deepEqual([...stream.active.keys()],['6,0']);
+ assert.equal(stream.pending,0);
 });
 
 test('a failed chunk load can be retried without moving',async()=>{
@@ -133,6 +137,8 @@ test('a failed chunk load can be retried without moving',async()=>{
   return new Map([['0,0',{records:[{id:'one'}],features:[]}]]);
  });
  await assert.rejects(stream.update({x:0,z:0},32),/offline/);
+ assert.equal(stream.pending,1);
  await stream.update({x:0,z:0},32);
+ assert.equal(stream.pending,0);
  assert.deepEqual(stream.records.map(record=>record.id),['one']);
 });

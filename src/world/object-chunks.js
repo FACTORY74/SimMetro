@@ -165,6 +165,7 @@ export function createObjectChunkStream(manifest,loadChunks,{onLoad=()=>{},onUnl
  return {
   update,
   active,
+  get pending(){return wanted.size-active.size;},
   get records(){return supportedRecords(active);},
   get features(){return [...active.values()].flatMap(chunk=>chunk.features);}
  };

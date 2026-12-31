@@ -129,7 +129,7 @@ During free flight and aircraft operation, nearby models are built nearest and a
 
 When object chunks change, affected grass tiles refresh one at a time within the same budget; grass around newly loaded or removed objects can briefly be out of date. Editor changes still update grass immediately.
 
-Open [the local performance display](http://127.0.0.1:8001/?perf) for the longest frame in the reporting interval, queued models, CPU timings (including scene updates and scheduled work), and GPU time when supported. Compare steady views after streaming and shader compilation settle. Its **Flight benchmark** button flies a fixed route west across Alderney and reports load times and frame times, also as `window.simmetroBenchmark`.
+Open [the local performance display](http://127.0.0.1:8001/?perf) for the longest frame in the reporting interval, queued models, CPU timings (including scene updates and scheduled work), and GPU time when supported. Its **Town flight benchmark** flies a fixed route west over St Anne and Victoria Street. The HUD reports FPS, p95 and p99 frame times, and frames over the 10 ms budget for 100 FPS. Load and arrival times and the full results are also available as `window.simmetroBenchmark` in the browser console. Keep the tab visible and use the same graphics, weather, time of day and display settings when comparing runs; browser and display refresh limits can cap the reported FPS.
 
 ## People
 
