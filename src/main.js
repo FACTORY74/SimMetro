@@ -1,3 +1,4 @@
+import {designControls} from './editor/design-fields.js';
 import {createObjectFields,personValueError,sofaValueError} from './editor/object-fields.js';
 import {createTerrainPool,workerCount} from './streaming/terrain-pool.js';
 import {createVegetationStream,treeCell,VEGETATION_CELL} from './streaming/vegetation-cells.js';
@@ -60,7 +61,9 @@ import {createPlacementPreview} from './editor/placement-preview.js';
 import {createInteriorLighting} from './rendering/interior-lighting.js';
 import {createInteriorFade} from './rendering/interior-fade.js';
 import {buildingInteriorState,interiorOwners} from './world/interior-streaming.js';
+import {createTyreSpray} from './rendering/tyre-spray.js';
 import {createWorldView} from './rendering/world-view.js';
+import {boundaryControls} from './editor/boundary-fields.js';
 import {createFeature,createFeatureHandles} from './rendering/features.js';
 import {createTrafficStream,createJourneySelector} from './streaming/traffic-stream.js';
 import {trafficVehicleSize} from './world/traffic-rules.js';
@@ -116,6 +119,7 @@ const textureReady=Promise.all([loadTextureMaps(),prepareVanTextures()]).then(([
  setInteriorTextures(interiors);
  return prepareWater(water);
 });
+const tyreSpray=createTyreSpray(scene);
 const worldView=await createWorldView(scene,camera,showTimings);
 const {renderer}=worldView,canvas=renderer.domElement;
 $('viewport').append(canvas);
@@ -502,11 +506,12 @@ async function resumeLocalStreaming(){
 }
 // Every model passes through here before it enters the scene.
 function enableObjectShadows(group){group.traverse(object=>{if(object.isMesh&&!object.userData.noShadow){object.castShadow=true;object.receiveShadow=true;}});}
-const vehicleKinds=new Set(['car','saloon','hatchback','sports-car','f40','forklift','light-truck','van','4x4-truck','lorry']);
+const vehicleKinds=new Set(['car','saloon','hatchback','sports-car','f40','forklift','light-truck','van','4x4-truck','lorry','bicycle']);
 const slopeMatrix=new T.Matrix4(),slopeX=new T.Vector3(),slopeY=new T.Vector3(),slopeZ=new T.Vector3();
 const activeSites=new Set();
 function alignVehicle(group,x,z,yaw,w,d,offset=0){let frame=surfaceFrame(x,z,yaw,w,d,drivingGround);
  applyTerrainFrame(group,frame);
+ if(Math.hypot(x-eye.x,z-eye.z)<42)group.userData.driver?.suspension?.(frame,x,z,drivingGround);
  return frame.y+(island||onAirfield(airfield,x,z)?0:offset);
 }
 function applyTerrainFrame(group,frame){
@@ -572,7 +577,7 @@ function personGround(e,x,z){
 function positionPerson(e,pose,animate=true){
  e.y=pose.position.y;e.renderPosition=pose.position;
  e.group.rotation.y=pose.yaw;at(e.group,pose.position.x,e.y,pose.position.z);
- if(animate)e.character.applyPose(pose);
+ if(animate)e.character.applyPose(pose,performance.now()*.001);
  e.character.status=pose.status;
 }
 function updatePersons(dt){
@@ -655,7 +660,7 @@ function moveEntity(e,next,items=stackAbove(records,e.r.id)){
  positionEntity(e);
  repositionStack(items);
  if(items.length||e.plan||e.serviceSite||isIndustrial(e.r.kind)||e.r.kind==='pallet')refreshGrass([],[e.r,...items]);
- selectionFields(e.r);
+ design.show(e.r);selectionFields(e.r);
  transformDirty=true;
  return true;
 }
@@ -674,7 +679,7 @@ function buildEntity(r){
  return e;
 }
 const modelQueue=createModelQueue({release:model=>dispose(model.group)});
-const scheduler=createFrameScheduler([grassRefresh,modelQueue,vegetationStream],{frame:frameTime});
+const scheduler=createFrameScheduler([grassRefresh,vegetationStream,modelQueue],{frame:frameTime});
 // Flight and aircraft never build inline. On the ground, anything close enough
 // to collide with must exist in the same frame.
 const COLLISION_RANGE=60;
@@ -859,6 +864,7 @@ function updateTraffic(dt,p,defer){
   updateTrafficDriver(e,!vehicle.parked&&distance<TRAFFIC_DRIVER_RADIUS,()=>
    modelQueue.request('traffic-driver:'+id+':'+vehicle.seed,buildPriority(x,z,p,yaw),()=>createTrafficDriver(vehicle.seed)));
   // Snapshot world coordinates: traffic reuses poses and the render origin moves.
+  e.spraySpeed=vehicle.parked?0:vehicle.speed;
   e.r.x=x;e.r.z=z;e.r.yaw=vehicleYaw;
   const y=alignTraffic(e.group,vehicle);
   at(e.group,x,y,z);
@@ -1023,7 +1029,7 @@ function streamGlazedInterior(e,distance,dt,defer){
   e.group.remove(e.inside);dispose(e.inside);e.inside=null;e.fadeInterior=null;
  }
 }
-const costs={terrain:0,objects:0,motion:0,render:0};
+const costs={terrain:0,objects:0,motion:0,scene:0,render:0,queued:0};
 function stream(force=false,dt=0,defer=false){
  const p=mode==='walk'?player:eye;
  if(objectChunkStream&&performance.now()>=objectChunkRetryAt){
@@ -1394,9 +1400,10 @@ function updateDriverView(){
   Object.assign(player,{x:a.x,y:a.y,z:a.z});
   return;
  }
- yaw=e.r.yaw+Math.PI+Math.max(-1.4,Math.min(1.4,wrappedAngle(yaw-e.r.yaw-Math.PI)));
+ const forward=e.r.kind==='bicycle'?-Math.PI/2:Math.PI;
+ yaw=e.r.yaw+forward+Math.max(-1.4,Math.min(1.4,wrappedAngle(yaw-e.r.yaw-forward)));
  pitch=Math.max(-.65,Math.min(.5,pitch));
- driverSeat.copy(e.driver.seat).applyQuaternion(e.group.quaternion);
+ driverSeat.copy(e.driver.eye??e.driver.seat).applyQuaternion(e.group.quaternion);
  Object.assign(eye,{x:e.r.x+driverSeat.x,y:e.y+(e.bob??0)+driverSeat.y,z:e.r.z+driverSeat.z});
  Object.assign(player,{x:e.r.x,y:e.y,z:e.r.z});
 }
@@ -1417,7 +1424,7 @@ async function enterVehicle(e){
    samples:e.aircraft.profile.gear};
   e.r={...e.r};
  }else driving={entity:e,bounds,samples:vehicleSamples(bounds),state:{x:e.r.x,z:e.r.z,yaw:e.r.yaw,speed:0,steering:0,wheelbase:e.driver.wheelbase,frontAxleOffset:e.driver.frontAxleOffset,kind:e.r.kind}};
- mode='drive';vy=0;yaw=e.r.yaw+Math.PI;pitch=e.boat?-.19:-.05;driveNotice='';
+ mode='drive';vy=0;yaw=e.r.yaw+(e.r.kind==='bicycle'?-Math.PI/2:Math.PI);pitch=e.boat?-.19:-.05;driveNotice='';
  e.driver.setOccupied?.(true);updateDriverView();updateDrivingHud();
 }
 function exitVehicle(){
@@ -1457,7 +1464,7 @@ function updateDrivingHud(){
  }
  const car=mode==='walk'&&$('loading').hidden?nearbyVehicle():null;
  $('drive-action').hidden=!driving&&!car;
- $('drive-action').textContent=driving?'Get out [Esc]':car?.boat?`Board ${car.boat.name} [F]`:car?.aircraft?`Fly ${car.aircraft.name} [F]`:`Drive ${car?.r.kind==='f40'?'Ferrari F40':car?.r.kind.replaceAll('-',' ')??'car'} [F]`;
+ $('drive-action').textContent=driving?'Get out [Esc]':car?.boat?`Board ${car.boat.name} [F]`:car?.aircraft?`Fly ${car.aircraft.name} [F]`:car?.r.kind==='bicycle'?'Ride bicycle [F]':`Drive ${car?.r.kind==='f40'?'Ferrari F40':car?.r.kind.replaceAll('-',' ')??'car'} [F]`;
  $('drive-status').hidden=!driving&&!driveNotice;
  $('drive-status').textContent=driveNotice||(driving?`${Math.round(Math.abs(driving.state.speed)*3.6)} km/h · W accelerate · S brake / reverse · A/D steer · Esc get out`:'');
  if(driving?.entity.aircraft){
@@ -2139,7 +2146,7 @@ function changeEditKind(){
  $('feature-kind-row').hidden=kind==='patches';$('patch-kind-row').hidden=kind!=='patches';
  $('feature-draw-shape-row').hidden=kind==='patches'||!isLinearFeature($('feature-kind').value);
  const patch=kind==='patches';
- $('feature-help').textContent=patch?'Click corners to draw a ground-following patch, then finish. Select it to drag or move its corners.':'Draw on terrain, then finish. For fences and hedges, choose the shape before each endpoint. Select a feature to drag its points or curve controls.';
+ $('feature-help').textContent=patch?'Click corners to draw a ground-following patch, then finish. Select it to drag or move its corners.':'Draw on terrain, then finish. For fences, hedges and walls, choose the shape before each endpoint. Select a feature to drag its points or curve controls.';
  $('feature-list-label').textContent=patch?'Patches':'Features';
  for(const [id,featureText,patchText] of [['feature-draw','Draw feature','Draw patch'],['feature-finish','Finish feature','Finish patch'],['feature-cancel','Cancel feature','Cancel patch'],['feature-apply','Move feature point','Move patch corner'],['feature-delete','Delete feature','Delete patch']])$(id).textContent=patch?patchText:featureText;
  featureList();
@@ -2166,6 +2173,12 @@ function currentFeaturePoint(){
  let index=Number(selectedFeaturePoint.slice(1));
  return selectedFeaturePoint[0]==='p'?selectedFeature.points[index]:selectedFeature.segments[index]?.control;
 }
+const boundaryFields=boundaryControls($,()=>{
+ const target=featureDraft??selectedFeature;
+ if(!target)return;
+ boundaryFields.read(target);
+ if(!featureDraft){refreshFeature();persist();}
+});
 function featureFields(){
  let feature=selectedFeature,fence=!!feature?.segments;
  if(!featureDraft)$('feature-status').textContent=feature?.kind==='patch-parking'?
@@ -2182,7 +2195,7 @@ function featureFields(){
  }
  let input=$('feature-point');input.replaceChildren(new Option('Choose a point',''));
  if(feature){
-  feature.points.forEach((p,i)=>input.add(new Option(fence?`${feature.kind.endsWith('hedge')?'Hedge point':'Post'} ${i+1}`:`Corner ${i+1}`,`p${i}`)));
+  feature.points.forEach((p,i)=>input.add(new Option(fence?`${feature.kind.endsWith('hedge')?'Hedge point':feature.kind.endsWith('wall')?'Wall point':'Post'} ${i+1}`:`Corner ${i+1}`,`p${i}`)));
   if(fence)feature.segments.forEach((s,i)=>{if(s.kind==='quadratic')input.add(new Option(`Curve control ${i+1}`,`c${i}`));});
  }
  input.value=selectedFeaturePoint||'';
@@ -2192,6 +2205,11 @@ function featureFields(){
 function selectFeature(feature){
  flushTransform();if(feature&&selected)select(null);
  selectedFeature=feature;selectedFeaturePoint=null;featureSegment=0;featureFields();
+ if(feature&&!isTerrainPatch(feature.kind))$('feature-kind').value=feature.kind;
+ if(!featureDraft){
+  $('feature-draw-shape-row').hidden=editKind()==='patches'||!isLinearFeature($('feature-kind').value);
+  boundaryFields.show(editKind()==='patches'?null:$('feature-kind').value,feature);
+ }
  if(feature&&isTerrainPatch(feature.kind))$('patch-kind').value=feature.kind;
 }
 function selectFeaturePoint(key){flushTransform();selectedFeaturePoint=key;featureFields();}
@@ -2233,7 +2251,7 @@ function addFeatureDrawingPoint(ray){
   ?' · '+parkingBays(featureDraft).length+' bays':'';
  $('feature-status').textContent=`${featureDraft.points.length} points${count}. Click to continue or finish.`;$('message').textContent='';
 }
-$('feature-kind').onchange=()=>{$('feature-draw-shape-row').hidden=!isLinearFeature($('feature-kind').value);};
+$('feature-kind').onchange=()=>selectFeature(null);
 $('patch-kind').onchange=()=>{
  if(!selectedFeature||!isTerrainPatch(selectedFeature.kind))return;
  selectedFeature.kind=$('patch-kind').value;
@@ -2247,16 +2265,21 @@ $('parking-building').onchange=e=>{
  featureFields();persist();
 };
 $('feature-draw').onclick=()=>{
+ const design=boundaryFields.read({kind:$('feature-kind').value});
  select(null);selectFeature(null);
  let kind=editKind()==='patches'?$('patch-kind').value:$('feature-kind').value,id=`feature-${Date.now()}-${serial++}`;
  featureDraft={id,kind,points:[],...(isLinearFeature(kind)?{segments:[]}:{})};
+ if(kind===design.kind){
+  Object.assign(featureDraft,design);
+  boundaryFields.show(kind,featureDraft);
+ }
  fillOutline.update([]);fillOutline.group.visible=true;$('feature-kind').disabled=true;$('patch-kind').disabled=true;$('feature-draw').disabled=true;$('feature-finish').disabled=true;$('feature-cancel').disabled=false;
  $('feature-status').textContent=kind==='patch-parking'?'Draw the first edge along the row. Allow 2.5 × 5 m per bay.':'Click terrain to add points.';
 };
 $('feature-cancel').onclick=()=>{cancelFeatureDrawing();$('message').textContent='Feature drawing canceled.';};
 $('feature-finish').onclick=()=>{
  if(!featureDraft)return;
- if(features.length>=1000||features.some(feature=>feature.id===featureDraft.id)||!validFeature(featureDraft,roadData.roadLimit)){$('message').textContent='Invalid feature: check for crossing edges, distinct points, and the 200 m area or 1 km fence/hedge size limits.';return;}
+ if(features.length>=1000||features.some(feature=>feature.id===featureDraft.id)||!validFeature(featureDraft,roadData.roadLimit)){$('message').textContent='Invalid feature: check for crossing edges, distinct points, and the 200 m area or 1 km boundary size limits.';return;}
  let feature=featureDraft;features.push(feature);featureCells.put(feature);refreshGrass([grassExclusionArea(feature)]);
  if(isTerrainPatch(feature.kind))refreshPatches([grassExclusionArea(feature)]);
  cancelFeatureDrawing();selectFeature(feature);streamFeatures(eye);persist();
@@ -2268,7 +2291,7 @@ $('feature-shape').onchange=e=>{
  if(!selectedFeature?.segments)return;
  let segment=selectedFeature.segments[featureSegment],kind=e.target.value,a=selectedFeature.points[featureSegment],b=selectedFeature.points[featureSegment+1];
  let candidate={...selectedFeature,segments:selectedFeature.segments.map((s,i)=>i===featureSegment?{kind,...(kind==='quadratic'?{control:s.control||{x:(a.x+b.x)/2,z:(a.z+b.z)/2}}:{})}:s)};
- if(!validFeature(candidate,roadData.roadLimit)){$('message').textContent='Segment change exceeds the fence/hedge size limit.';featureFields();return;}
+ if(!validFeature(candidate,roadData.roadLimit)){$('message').textContent='Segment change exceeds the boundary size limit.';featureFields();return;}
  selectedFeature.segments=candidate.segments;
  if(selectedFeaturePoint===`c${featureSegment}`&&kind==='line')selectedFeaturePoint=null;
  refreshFeature();flushTransform();
@@ -2369,6 +2392,7 @@ $('road-delete').onclick=()=>{
  transformDirty=true;flushTransform();
 };
 const showBuildingPreview=setupBuildingPreview($);
+const design=designControls($);
 const {selectionFields,containerFields,applyContainerOptions,rugFields,skipFields,readSkipFields,plantFields,readPlantFields,sofaFields,readSofaFields,personControls}=createObjectFields({$,selectedRecord:()=>objectCells.get(selected),recordById:id=>objectCells.get(id)});
 $('stack-detach').onclick=()=>{
  const e=entities.get(selected);
@@ -2387,7 +2411,7 @@ function select(id){
  flushTransform();if(id&&selectedFeature)selectFeature(null);selected=id;selectedDefaultTree=null;
  for(const field of ['px','pz','yaw','seed','apply','tree-species'])$(field).disabled=false;
  if(selectionBox){scene.remove(selectionBox);selectionBox.geometry.dispose();selectionBox.material.dispose();selectionBox=null;}
- let r=objectCells.get(id);$('selection').textContent=r?`${r.name?r.name+' / ':''}${r.kind} / ${r.id}`:'No selection';selectionFields(r);showObjectTile(r);
+ let r=objectCells.get(id);$('selection').textContent=r?`${r.name?r.name+' / ':''}${r.kind} / ${r.id}`:'No selection';design.show(r);selectionFields(r);showObjectTile(r);
  $('tree-options').hidden=r?.kind!=='tree';
  $('tree-species').value=r?.treeSpecies??'';
  showBuildingPreview(r);
@@ -2402,7 +2426,7 @@ function selectDefaultTree({tree,mesh,index}){
  selectedDefaultTree={...tree,bounds};
  selectionBox=new T.Box3Helper(bounds.clone(),0x64ffe1);updateDefaultTreeSelection();scene.add(selectionBox);
  $('selection').textContent=`Default ${tree.species} / ${tree.id}`;showObjectTile(tree);
- selectionFields(defaultTreeObject(tree));
+ selectionFields(defaultTreeObject(tree));design.show(defaultTreeObject(tree));
  $('tree-options').hidden=false;$('tree-species').value=tree.species;
 }
 function updateDefaultTreeSelection(){
@@ -2446,7 +2470,8 @@ function placementRecord(position,id){
   if(isRug(copy))copy.seed=Number($('seed').value);
   if(isHouseplant(kind))readPlantFields(copy);
   if(kind==='interior-sofa')readSofaFields(copy);
-  return copy;
+  if($('seed').value!=='')copy.seed=$('seed').valueAsNumber;
+  return design.read(copy);
  }
  const [kind,layout]=$('kind').value.split(':');
  const attribute=kind==='tree'?'treeSpecies':kind==='house'?'housePlan':'commercialPlan';
@@ -2486,7 +2511,8 @@ function placementRecord(position,id){
  }
  if(kind==='interior-sofa')readSofaFields(r);
  if(kind==='person')r.person=personControls();
- return r;
+ if(placing&&$('seed').value!=='')r.seed=$('seed').valueAsNumber;
+ return placing?design.read(r):r;
 }
 function placeObject(position){
  if(isGroupPlacement())return placeGroup(position);
@@ -2564,7 +2590,9 @@ function startPlacement(){
  placementPreview.clear();placementDirty=true;placementCursor.set(0,0);lastSnapAngle=null;
  $('placement-angle').value=0;$('placement-angle-row').hidden=isGroupPlacement();
  canvas.style.cursor='crosshair';
- select(null);placing=true;$('place-on-map').disabled=true;$('cancel-placement').hidden=false;
+ select(null);placing=true;
+ $('seed').value=serial+1;
+ design.show({kind});$('place-on-map').disabled=true;$('cancel-placement').hidden=false;
  if(kind==='garage'){
   $('seed').value=serial+1;
   showBuildingPreview({kind});
@@ -2653,7 +2681,7 @@ $('interior-copy').onclick=()=>{
  const r=objectCells.get(selected);
  if(!r||r.kind!=='interior-custom'&&!isInteriorItem(r.kind))return;
  $('kind').value=isInteriorItem(r.kind)?r.kind:'interior-chair';
- startPlacement();interiorCopy={...r};plantFields(r);rugFields(r);sofaFields(r);
+ startPlacement();interiorCopy={...r};$('seed').value=r.seed;design.show(r);plantFields(r);rugFields(r);sofaFields(r);
  if(r.kind==='interior-custom')objectPicker.setPlacement(false);
  $('place-status').textContent=`Move to preview a copy of ${r.name||r.kind}. Use [ / ] or R to rotate. Click to place.`;
 };
@@ -2668,6 +2696,7 @@ $('apply').onclick=()=>{
  const r=selectedDefaultTree?defaultTreeObject(selectedDefaultTree):records.find(r=>r.id===selected);
  if(!r)return;
  const a={...r,x:Number($('px').value),z:Number($('pz').value),yaw:Number($('yaw').value)*Math.PI/180,seed:Number($('seed').value)};
+ design.read(a);
  const name=$('object-name').value.trim();
  if(name)a.name=name;else delete a.name;
  if(r.kind==='garden-shed'){
@@ -2971,7 +3000,7 @@ function flyBenchmark(now){
 function timings(){
  if(!showTimings)return '';
  const average=key=>(costs[key]/frames).toFixed(1);
- const summary=`\nTerrain workers ${terrainPool.count} / queued ${tileStream.pending}\nTraffic ${traffic.threaded?'worker':'local'} / ${trafficEntities.size} active / ${trafficModels.size} cached\nCPU ms/frame\nTerrain ${average('terrain')}  Objects ${average('objects')}\nMotion ${average('motion')}  Render ${average('render')}`;
+ const summary=`\nTerrain workers ${terrainPool.count} / queued ${tileStream.pending}\nTraffic ${traffic.threaded?'worker':'local'} / ${trafficEntities.size} active / ${trafficModels.size} cached\nCPU ms/frame\nTerrain ${average('terrain')}  Objects ${average('objects')}\nMotion ${average('motion')}  Scene ${average('scene')}  Render ${average('render')}\nScheduled work ${average('queued')}`;
  for(const key in costs)costs[key]=0;
  const peak=longestFrame;
  longestFrame=0;
@@ -3151,6 +3180,7 @@ function tick(now){
   if(selectionBox.visible)selectionBox.update();
  }
  updateDefaultTreeSelection();
+ const sceneStart=showTimings?performance.now():0;
  let occupied=[...entities.values()].find(e=>{
   if(e.sheltered)return e.sheltered(e.r,eye,e.y);
   if(e.r.kind==='iso-container'){
@@ -3168,20 +3198,28 @@ function tick(now){
  vegetationView.update(eye,origin,weather,now/1000,now);
  turbineView.update(dt,weather,eye,origin,objectCells.turbines,entities);
  for(const e of entities.values()){
+  if(e.group.userData.updatePropDetail){
+   const distance=e.r.id===selected?0:Math.hypot(e.r.x-eye.x,e.r.z-eye.z,e.y-eye.y);
+   e.group.userData.updatePropDetail(distance);
+  }
   if(e.r.kind!=='tree')continue;
   const point={x:e.r.x,y:e.y,z:e.r.z};
   e.group.userData.updateTreeWind(weather,now/1000,effectWeight(eye,point,TREE_EFFECT_RADIUS),e.r.yaw);
  }
  updateDoorAction();
  updateSeatAction();
- moveWater(dt,weather,eye);
+ moveWater(dt,weather,eye,driving?.entity.boat?driving.state:null);
  updateSky(elapsed,weather);streetlights.update(weather.time,eye,entities.values());interiorLighting.update(entities.values(),eye,origin,weather,dt);
- updateVehicleLights(weather.time,camera.position,trafficEntities.values(),driving?.entity.group);
+ tyreSpray(now*.001,camera.position,trafficEntities.values(),driving);
+ updateVehicleLights(weather.time,camera.position,trafficEntities.values(),driving?.entity.group,weather.rain);
  const renderStart=showTimings?performance.now():0;
+ if(showTimings)costs.scene+=renderStart-sceneStart;
  worldView.render();
  if(showTimings)costs.render+=performance.now()-renderStart;
  // After submitting the frame, so queued work does not delay it.
+ const queuedStart=showTimings?performance.now():0;
  scheduler.run(elapsed*1000);
+ if(showTimings)costs.queued+=performance.now()-queuedStart;
  minimap.hidden=!$('loading').hidden;
  windIndicator.hidden=minimap.hidden;
  if(!minimap.hidden&&now-lastMinimap>=250){

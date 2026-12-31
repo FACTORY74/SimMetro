@@ -91,10 +91,19 @@
   <p>Esc cancels a stroke or pauses the brush. Use Level to prepare runways and taxiways.</p>
  </section>
  <div id="features-edit" hidden>
-   <p id="feature-help">Draw on terrain, then finish. For fences and hedges, choose the shape before each endpoint. Select a feature to drag its points or curve controls.</p>
-   <label id="feature-kind-row">Feature <select id="feature-kind"><option value="picket-fence">Picket fence</option><option value="tall-fence">Tall fence</option><option value="short-hedge">Short hedge</option><option value="tall-hedge">Tall hedge</option><option value="tarmac-drive">Tarmac drive</option><option value="flower-bed">Flower bed</option></select></label>
+   <p id="feature-help">Draw on terrain, then finish. For fences, hedges and walls, choose the shape before each endpoint. Select a feature to drag its points or curve controls.</p>
+   <label id="feature-kind-row">Feature <select id="feature-kind"><option value="picket-fence">Picket fence</option><option value="tall-fence">Tall fence</option><option value="short-hedge">Short hedge</option><option value="tall-hedge">Tall hedge</option><option value="low-wall">Low wall (0.9 m)</option><option value="high-wall">High wall (2 m)</option><option value="tarmac-drive">Tarmac drive</option><option value="flower-bed">Flower bed</option></select></label>
    <label id="patch-kind-row" hidden>Patch material <select id="patch-kind"><option value="patch-sand">Sand</option><option value="patch-gravel">Gravel</option><option value="patch-tarmac">Tarmac</option><option value="patch-parking">Parking bays</option><option value="patch-concrete">Concrete slabs</option><option value="patch-loading">Loading zone (yellow hatch)</option><option value="patch-oil">Oil stain</option><option value="patch-fairway">Golf fairway</option><option value="patch-green">Putting green</option><option value="patch-tee-box">Tee box</option><option value="patch-bunker">Sand bunker</option></select></label>
-   <label id="feature-draw-shape-row">Fence / hedge segment <select id="feature-draw-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
+   <div id="boundary-options" hidden>
+    <label><span id="boundary-finish-label">Finish</span> <select id="boundary-finish"></select></label>
+    <label id="bed-edging-row" hidden>Edging <select id="bed-edging"></select></label>
+    <label>Seed <input type="number" min="0" max="2147483647" step="1" id="boundary-seed" value="1"></label>
+    <label><span id="boundary-body-label">Body</span><input type="color" id="boundary-body"><input type="checkbox" id="boundary-body-lock"> Lock</label>
+    <label><span id="boundary-accent-label">Accent</span><input type="color" id="boundary-accent"><input type="checkbox" id="boundary-accent-lock"> Lock</label>
+    <button type="button" id="boundary-reroll">Another seed</button>
+    <button type="button" id="boundary-reset">Default colours</button>
+   </div>
+   <label id="feature-draw-shape-row">Path segment <select id="feature-draw-shape"><option value="line">Straight</option><option value="quadratic">Bézier</option></select></label>
    <button id="feature-draw">Draw feature</button><button id="feature-finish" disabled>Finish feature</button><button id="feature-cancel" disabled>Cancel feature</button>
    <div id="feature-status"></div>
    <label><span id="feature-list-label">Features</span> <select id="feature-list"></select></label>
@@ -277,6 +286,16 @@
   <div id="person-status" role="status" aria-live="polite"></div>
  </div>
  <label>Yaw ° <input id="yaw" type="number" step="15"></label><label id="object-seed-row">Seed <input id="seed" type="number" step="1"></label>
+ <div id="design-options" hidden>
+  <label id="planter-style-row" hidden>Trough style <select id="planter-style"><option value="">From seed</option><option value="timber">Timber</option><option value="terracotta">Terracotta</option><option value="stone">Stone</option><option value="metal">Metal</option></select></label>
+  <label id="planting-row" hidden>Planting <select id="planting"><option value="">From seed</option><option value="daisies">Daisies</option><option value="lavender">Lavender</option><option value="grasses">Ornamental grasses</option><option value="rosettes">Succulents</option></select></label>
+  <label id="foliage-row" hidden><input type="checkbox" id="foliage-colour-lock"><span id="foliage-colour-label">Foliage</span><input type="color" id="foliage-colour" aria-label="Foliage colour"></label>
+  <label><input type="checkbox" id="object-colour-lock"><span id="object-colour-label">Primary</span><input type="color" id="object-colour" aria-label="Primary colour"></label>
+  <label><input type="checkbox" id="accent-colour-lock"><span id="accent-colour-label">Accent</span><input type="color" id="accent-colour" aria-label="Accent colour"></label>
+  <button type="button" id="design-reroll">Another seed</button>
+  <button type="button" id="design-reset">Default colours</button>
+  <p>Pick a colour to keep it across seeds. Uncheck it to use the generated finish. Apply changes to update the selection.</p>
+ </div>
  <div id="sofa-options" hidden>
   <label>Seats <select id="sofa-seats"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
   <label>Colour seed <input id="sofa-colour-seed" type="number" min="0" max="2147483647" step="1" value="0"></label>
@@ -352,7 +371,9 @@
   </div>
  </div>
 </div>
-<div id="loading"><div><small>FACTORY74</small><h1>SIMMETRO</h1><div id="world-choice"><p>Choose a world</p><button type="button" data-landscape="alderney">Alderney</button> <button type="button" data-landscape="starter-town">Starter town · view-only prototype</button></div><p id="status" hidden>Loading renderer…</p><progress id="progress" max="4" value="0" hidden></progress><p class="muted"></p></div></div>
+<div id="loading"><div><small>FACTORY74</small><h1>SIMMETRO</h1><div id="world-choice"><p>Choose a world</p>
+<div class="visual-options"><label>Graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+<label>Season <select id="season"><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option><option value="spring">Spring</option></select></label></div><button type="button" data-landscape="alderney">Alderney</button> <button type="button" data-landscape="starter-town">Starter town · view-only prototype</button></div><p id="status" hidden>Loading renderer…</p><progress id="progress" max="4" value="0" hidden></progress><p class="muted"></p></div></div>
 <script type="importmap">
 {"imports":{
  "three":"./src/vendor/three-0.188.0/build/three.webgpu.js",
@@ -362,6 +383,14 @@
 }}
 </script>
 <script type="module">
+for(const id of ['graphics','season']){
+ const input=document.getElementById(id);
+ try{
+  const saved=localStorage.getItem('simmetro.'+id);
+  if([...input.options].some(o=>o.value===saved))input.value=saved;
+ }catch{}
+ input.onchange=()=>{try{localStorage.setItem('simmetro.'+id,input.value);}catch{}};
+}
 for(const button of document.querySelectorAll('#world-choice button'))button.addEventListener('click',()=>{
  document.body.dataset.landscape=button.dataset.landscape;
  document.querySelector('#world-choice').hidden=true;

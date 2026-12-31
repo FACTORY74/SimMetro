@@ -1,3 +1,4 @@
+import {validBoundaryDesign} from './boundary-design.js';
 import {isServiceSite,siteSize,siteBevel} from './service-sites.js';
 import {sampleRoadCurve} from './roads.js';
 import {commercialSize,isCommercialPlan} from './commercial-plans.js';
@@ -8,7 +9,7 @@ import {isIndustrial,industrialSpec} from './industrial.js';
 import {golfSurfaces} from './golf.js';
 
 const patches=[...Object.keys(golfSurfaces),'patch-sand','patch-gravel','patch-tarmac','patch-parking','patch-concrete','patch-loading','patch-oil'];
-const linearKinds=['picket-fence','tall-fence','short-hedge','tall-hedge'],areaKinds=['tarmac-drive','flower-bed',...patches];
+const linearKinds=['picket-fence','tall-fence','short-hedge','tall-hedge','low-wall','high-wall'],areaKinds=['tarmac-drive','flower-bed',...patches];
 export const isLinearFeature=kind=>linearKinds.includes(kind);
 export const isTerrainPatch=kind=>patches.includes(kind);
 const pointValid=(p,limit)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&Math.abs(p.x)<=limit&&Math.abs(p.z)<=limit;
@@ -56,6 +57,7 @@ export function validFeature(feature,limit=500){
  if(feature.buildingId!==undefined&&(feature.kind!=='patch-parking'||typeof feature.buildingId!=='string'||!feature.buildingId))return false;
  let points=feature.points;
  if(!points.every(p=>pointValid(p,limit)))return false;
+ if((isLinearFeature(feature.kind)||feature.kind==='flower-bed')&&!validBoundaryDesign(feature))return false;
  if(isLinearFeature(feature.kind)){
   if(points.length<2||!Array.isArray(feature.segments)||feature.segments.length!==points.length-1)return false;
   let length=0;

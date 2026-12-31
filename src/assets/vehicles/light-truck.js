@@ -1,3 +1,4 @@
+import {coachwork} from '../../rendering/finishes.js';
 import * as T from 'three';
 import {batch} from './vehicle-mesh.js';
 import {bakedVehicleGeometry} from './baked-mesh.js';
@@ -27,13 +28,15 @@ for(const x of [-.43,.43]){
 }
 const cabinMesh=cabin.mesh();
 
-export function lightTruck(_seed,colour=defaultLightTruckColour){
+export function lightTruck(seed,colour=defaultLightTruckColour){
  const group=new T.Group();
- const paint=new T.MeshPhongMaterial({color:colour,side:T.DoubleSide,shininess:35});
- const body=new T.Mesh(geometry.body,paint),trim=new T.Mesh(geometry.trim,dark),glass=new T.Mesh(geometry.glass,windows);
+ const paint=coachwork({color:colour});
+ const trimPaint=dark.clone();
+ trimPaint.color.setHex([0x303636,0x394954,0x484741,0x242b2e][(seed>>>0)%4]);
+ const body=new T.Mesh(geometry.body,paint),trim=new T.Mesh(geometry.trim,trimPaint),glass=new T.Mesh(geometry.glass,windows);
  glass.name='truck-windows';glass.userData.noShadow=true;
  group.add(body,trim,glass,new T.Mesh(geometry.grille,dark),cabinMesh.clone());
- group.userData.owned=[paint];
+ group.userData.owned=[paint,trimPaint];
  const front=truckMesh.wheels.filter(wheel=>wheel.position[2]>0);
  const rear=truckMesh.wheels.filter(wheel=>wheel.position[2]<0);
  const axle=wheels=>wheels.reduce((sum,wheel)=>sum+wheel.position[2],0)/wheels.length;

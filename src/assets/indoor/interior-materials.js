@@ -1,3 +1,4 @@
+import {surfaceMaterial} from '../../rendering/finishes.js';
 import {tinted} from '../../rendering/tinted.js';
 import * as T from 'three';
 import {paintInterior} from './interior-texture.js';
@@ -20,7 +21,7 @@ export function interiorMaterial(kind){
  const map=new T.CanvasTexture(canvas);map.wrapS=map.wrapT=T.RepeatWrapping;
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  if(kind==='concrete')map.repeat.set(.25,.25);
- const material=tinted(new T.MeshLambertNodeMaterial({map,bumpMap:map,bumpScale:kind==='plaster'?.003:.012}));
+ const material=surfaceMaterial(kind,map);
  materials.set(kind,material);return material;
 }
 

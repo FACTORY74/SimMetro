@@ -19,7 +19,6 @@ export function serviceSite(kind,seed,buildingSign){
   const geometry=new T.BufferGeometry(),edge=new T.Mesh(geometry,pavement);
   edge.userData.owned=[geometry];
   edge.receiveShadow=true;
-  edge.onBeforeRender=()=>{}; // The edge is refitted when the site moves.
   fitAccess=(record,top,surface)=>{
    const {positions,indices,height}=fitSiteBevel(record,w,d,top,surface);
    if(!geometry.index){

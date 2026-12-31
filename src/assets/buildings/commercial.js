@@ -31,9 +31,11 @@ export function plannedCommercial(kind,seed,id,dimensions,options={}){
  const plan=buildCommercialPlan(kind,seed,id,dimensions),{w,d,levels,rise,variant}=plan;
  const hall=kind==='industrial-hall';
  const office=kind==='office',front=d/2,top=rise*levels;
- const [facade,accent]=commercialColours(plan);
- const group=new T.Group(),{add,surface,finish}=parts(group,hall?hallMaterial:undefined);
- const wall=hall?surface.bind(null,plan.architecture.steel?'metal':'brick'):add;
+ const palette=commercialColours(plan);
+ const facade=options.objectColour?parseInt(options.objectColour.slice(1),16):palette[0];
+ const accent=options.accentColour?parseInt(options.accentColour.slice(1),16):palette[1];
+ const group=new T.Group(),{add,surface,finish}=parts(group,hallMaterial);
+ const wall=surface.bind(null,hall?(plan.architecture.steel?'metal':'brick'):'render');
  if(plan.industrial)for(const bay of cutLoadingBays(plan)){
   wall(bay.x,(rise+bay.height)/2,bay.z,bay.width,rise-bay.height,.18,facade);
  }
@@ -76,7 +78,7 @@ export function plannedCommercial(kind,seed,id,dimensions,options={}){
   add(sign*(w/2+.09),i*rise-.05,0,.12,.15,d,accent);
  }
  if(hall)hallExterior(group,add,surface,plan);
- else if(office)officeExterior(add,plan);
+ else if(office)officeExterior(add,plan,{...plan.architecture.colours,wall:facade,accent});
  else add(0,top+.09,0,w+.16,.13,d+.16,metal);
  if(plan.industrial&&!hall)industrialExterior(add,plan,accent);
  else if(kind==='retail'){

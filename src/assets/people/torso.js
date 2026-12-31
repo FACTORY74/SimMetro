@@ -16,20 +16,22 @@ export function buildTorso(mesh,rig,look,skinHex,detail){
  const skinAt=y=>y>=chestY-h*.02?bind(bones.chest):y>=spineY?blend(bones.spine,bones.chest,(y-spineY)/(chestY-h*.02-spineY)):
   blend(bones.hips,bones.spine,Math.max(0,1-(spineY-y)/(h*.11)));
  const table=detail<2?builds[gender]:builds[gender].filter((_,i)=>i!==1&&i!==5);
- const loops=table.map(([rise,width,front,back],i)=>{
-  const y=chestY+rise*h,neck=i===table.length-1,fit=neck?1:i?loose:Math.max(1,loose);
+ // Paired fabric ridges above the belt, skinned to the same joints as the waist.
+ const rows=detail===0?[table[0],[-.218,.097,.065,.068],[-.208,.094,.061,.064],...table.slice(1)]:table;
+ const loops=rows.map(([rise,width,front,back],i)=>{
+  const y=chestY+rise*h,neck=i===rows.length-1,fit=neck?1:i?loose:Math.max(1,loose);
   const loop=ring(n,[0,y,0],width*h*fit,front*h*fit,back*h*fit,skinAt(y),{square:.81,wrinkle:detail<2&&i&&!neck?.02:0});
   // Break up the straight waist with a shallow diagonal fold above the hem.
   if(detail<2)for(const {p} of loop){
    if(i===0)p[1]-=h*.006*(1-Math.abs(p[0])/(width*h*fit));
-   if(i===1)p[1]+=p[0]*.18-h*.018;
+   if(i===(detail===0?3:1))p[1]+=p[0]*.18-h*.018;
    if(neck&&p[2]>0)p[1]-=p[2]*.22;
   }
   return loop;
  });
  // An open jacket is the front-most segments in a second colour, widening towards the neck.
  const front=(row,i)=>style==='jacket'&&(i===0||i===n-1)?accent:
-  style==='polo'&&row>=table.length-2&&(i===0||i===n-1)?skin:shirt;
+  style==='polo'&&row>=rows.length-2&&(i===0||i===n-1)?skin:shirt;
  mesh.loft(loops,front,{start:true,end:true,endPaint:colour(skinHex,.85)});
 
  if(detail<2){
@@ -77,8 +79,29 @@ export function buildTorso(mesh,rig,look,skinHex,detail){
    if(sleeve<2)mesh.loft([loop([sleeve-.08,.029,edge[2]]),...stations.slice(last).map(s=>loop(s))],skin);
    else if(detail<2)mesh.loft([loop([1.88,.0235,bind(lower)],.006),loop([2,.022,blend(lower,hand,.4)],.006)],colour(look.colour,.8));
   }
-  buildHand(mesh,{h,elbow,wrist,sign,bone:bind(hand),skin,male,detail});
+  if(rig.gripping)buildGrip(mesh,wrist,sign,bind(hand),skin);
+  else buildHand(mesh,{h,elbow,wrist,sign,bone:bind(hand),skin,male,detail});
  }
+}
+
+// Wrist-local palm over a horizontal grip, with fingers wrapping the front.
+function buildGrip(mesh,wrist,sign,bone,skin){
+ function section(x,y,z,w,r,angle=0){
+  return Array.from({length:8},(_,i)=>{
+   const a=i*Math.PI/4,t=r*Math.sin(a);
+   return {p:[wrist.x+x+w*Math.cos(a),wrist.y+y+t*Math.cos(angle),wrist.z+z+t*Math.sin(angle)],skin:bone};
+  });
+ }
+ const loft=loops=>mesh.loft(loops,skin,{start:true,end:true});
+ loft([section(0,0,-.009,.03,.029),section(0,-.002,.036,.047,.022),section(0,-.008,.08,.047,.016)]);
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*.022;
+  loft([section(x,-.006,.067,.012,.014),section(x,-.014,.094,.012,.013,.6),
+   section(x,-.044,.108,.011,.012,1.57),section(x,-.069,.094,.01,.011,2.5),
+   section(x,-.078,.076,.009,.009,3.14)]);
+ }
+ loft([section(-sign*.025,0,.018,.017,.017),section(-sign*.046,-.037,.04,.015,.014,1.4),
+  section(-sign*.038,-.067,.062,.013,.012,2.6)]);
 }
 
 function buildHand(mesh,{h,elbow,wrist,sign,bone,skin,male,detail}){

@@ -1,3 +1,4 @@
+import {foliage} from './climate.js';
 import * as T from 'three';
 import {treeGeometry,leavesAndBark} from '../assets/outdoor/trees.js';
 import {treeSpecies,treeCrown,treeTrunk} from '../world/trees.js';
@@ -23,7 +24,7 @@ export function createVegetationView(scene,{keep=()=>()=>true}={}){
  function pool(geometry,level){
   const mesh=new T.InstancedMesh(geometry,leavesAndBark,capacity[level]);
   mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity[level]*3),3);
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // WebGPU re-uploads dynamic buffers on every pass; explicit versions keep uploads bounded.
   mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;
   mesh.castShadow=level!=='far';mesh.receiveShadow=level!=='far';
   mesh.userData.defaultTrees=[];
@@ -47,7 +48,7 @@ export function createVegetationView(scene,{keep=()=>()=>true}={}){
   yaw.setFromAxisAngle(up,tree.yaw);
   const body=matrix.compose(position.set(tree.x,tree.y,tree.z),yaw,scale.set(tree.width,tree.height,tree.width)).toArray();
   const top=matrix.compose(position.set(tree.x,tree.y+crown.bottom,tree.z),yaw,scale.set(crown.width,crown.height,crown.width)).toArray();
-  colour.set(crown.colour).multiplyScalar(tree.tint);
+  colour.set(crown.colour).multiply(foliage).multiplyScalar(tree.tint);
   return {tree,trunk:treeTrunk(tree),key,body,top,shade:[tree.tint,tree.tint,tree.tint],leaf:[colour.r,colour.g,colour.b]};
  }
  function filter(key,cell){

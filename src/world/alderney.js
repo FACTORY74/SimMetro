@@ -79,6 +79,8 @@ export const alderney=landscape('alderney','Alderney',field,[
  {label:'Mill pond',x:-1663,z:-300,yaw:1.2,pitch:-.24},
  {label:'Brands Hatch Indy',x:1181,z:-1383,yaw:-2.45,pitch:-.1},
  {label:'Golf course - first tee',x:1049,z:-300,yaw:-1.298,pitch:-.12},
+ {label:'Coastal footpath',x:-175,z:-759,yaw:-1.49,pitch:-.11},
+ {label:'Industrial estate',x:-518,z:-996,yaw:.32,pitch:.03},
  {label:'Island origin',x:0,z:0,yaw:0,pitch:-.1}
 ]);
 alderney.terrainEdits=terrainEdits;

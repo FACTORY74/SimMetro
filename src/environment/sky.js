@@ -37,7 +37,11 @@ export function createSky(scene){
  const fan=smoothstep(-.65,1,facing).pow(.85).mul(warm);
  const glow=(x,scale)=>exp(x.mul(x).mul(-scale));
  const red=vec3(1,.048,.008),orange=vec3(1,.255,.008);
- const upper=mix(sky,red,fan.mul(glow(d.y.sub(.12),3)).mul(.72));
+ const zenith=mix(sky,vec3(.032,.19,.52),smoothstep(.0,.64,d.y).pow(.55).mul(day));
+ const angle=dot(d,sun).max(0);
+ const halo=angle.pow(12).mul(.19).add(angle.pow(420).mul(1.8));
+ const scattered=zenith.add(mix(vec3(1,.89,.65),orange,warm).mul(halo).mul(day));
+ const upper=mix(scattered,red,fan.mul(glow(d.y.sub(.12),3)).mul(.72));
  const sunset=mix(upper,mix(red,orange,smoothstep(.2,1,facing)),fan.mul(glow(d.y.sub(.025),8.65)));
  const latitude=dot(d,rotation.mul(vec3(...galacticPole)));
  const band=vec3(.025,.04,.075).mul(glow(latitude,55)).mul(visibility).mul(smoothstep(.015,.23,d.y));

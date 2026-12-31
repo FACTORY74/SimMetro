@@ -1,4 +1,4 @@
-import {tinted} from '../../rendering/tinted.js';
+import {hallMaterial} from './industrial-hall.js';
 import * as T from 'three';
 import {rng} from '../../world/world.js';
 import {buildHousePlan,houseColours,storey} from '../../world/house-plans.js';
@@ -10,19 +10,25 @@ import {addInteriorItems} from '../indoor/interior-batch.js';
 const cream=0xf4ebd8, zinc=0x42494b, oak=0x966641, plaster=0xe8decd;
 const groundSlab=.06,upperSlab=.15,ceiling=.13;
 const stone=new T.MeshLambertMaterial({color:0x9a927c});
-const roofFinish=tinted(new T.MeshLambertNodeMaterial({side:T.DoubleSide}));
+
 const floorColour=type=>type==='bedroom'?0xc6b7a4:['bathroom','utility'].includes(type)?0xabc0bc:0xc09970;
 
-function roof(group,add,plan,y,colour,wall){
+function roof(group,add,plan,y,colour,wall,masonry){
  const cross=plan.roof==='cross',hip=plan.roof==='hip';
  const half=(cross?plan.d:plan.w)/2+.29, end=(cross?plan.w:plan.d)/2+.29;
  const ridge=hip?end-half*.78:end, rise=hip?1.65:1.95;
- const positions=[],colours=[];
+ const positions=[],colours=[],uv=[],groups=[];
  function triangle(a,b,c,tint,reverse=false){
   const rgb=new T.Color(tint);
+  const gable=a[2]===b[2]&&b[2]===c[2];
+  groups.push({start:positions.length/3,material:gable?1:0});
   // Exchanging X and Z for cross roofs also reverses the winding.
+  const endFace=gable||(hip&&a[2]===b[2]);
+  const run=endFace&&hip?end-ridge:half;
+  const scale=Math.hypot(rise,run)/rise;
   for(const [x,h,z] of reverse!==cross?[a,c,b]:[a,b,c]){
    positions.push(cross?z:x,y+h,cross?x:z);
+   uv.push(endFace?x:z,gable?y+h:h*scale);
    colours.push(rgb.r,rgb.g,rgb.b);
   }
  }
@@ -53,8 +59,17 @@ function roof(group,add,plan,y,colour,wall){
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  geo.computeVertexNormals();
- group.add(new T.Mesh(geo,roofFinish));
+ // Keep gable masonry aligned with the walls. Group adjacent roof faces.
+ const order=[];
+ for(const index of [0,1]){
+  const start=order.length;
+  for(const g of groups)if(g.material===index)order.push(g.start,g.start+1,g.start+2);
+  if(order.length>start)geo.addGroup(start,order.length-start,index);
+ }
+ geo.setIndex(order);
+ group.add(new T.Mesh(geo,[hallMaterial('slate'),hallMaterial(masonry)]));
  (group.userData.owned??=[]).push(geo);
 }
 
@@ -87,8 +102,12 @@ function windowUnit(add,panes,plan,p,shutter){
 
 export function house(seed,id,options={}){
  const plan=buildHousePlan(seed,id),{w,d,floors}=plan,group=new T.Group();
- const {add,finish}=parts(group),panes=glazing(group);
- const {wall,tile,shutter}=houseColours(seed);
+ const {add,surface,finish}=parts(group,hallMaterial),panes=glazing(group);
+ const masonry=['render','stone','render','brick'][(seed>>>0)%4];
+ const colours=houseColours(seed);
+ const wall=options.objectColour?parseInt(options.objectColour.slice(1),16):masonry==='brick'?0xb67859:colours.wall;
+ const tile=options.accentColour?parseInt(options.accentColour.slice(1),16):colours.tile;
+ const shutter=colours.shutter?tile:null;
  const top=floors.length*storey,front=d/2;
  const foundation=new T.Mesh(cube,stone);
  foundation.scale.set(w,1,d);foundation.position.y=-.5-groundSlab;group.add(foundation);
@@ -97,10 +116,32 @@ export function house(seed,id,options={}){
  const groundHeight=floors.length===2?storey-upperSlab:storey;
  for(const b of plan.walls)if(b.outer){
   const bottom=b.level?groundHeight:0,end=b.level?top:groundHeight;
-  outerWall(add,plan,b,bottom,end,wall);
+  outerWall((...args)=>surface(masonry,...args),plan,b,bottom,end,wall);
  }
  for(const p of plan.windows)windowUnit(add,panes,plan,p,shutter);
- roof(group,add,plan,top,tile,wall);
+ roof(group,add,plan,top,tile,wall,masonry);
+ // Keep porch details in the existing instance batch and out of the door opening.
+ const side=seed%2?1:-1;
+ add(side*.84,1.53,front+.16,.24,.32,.13,0x343635);
+ add(side*.84,1.53,front+.234,.17,.21,.025,0xf2d39b);
+ add(-side*.84,1.33,front+.139,.31,.14,.065,0x395363);
+ // Seeded house numbers use seven small bars per digit in the trim batch.
+ const digits=String((seed>>>0)%99+1);
+ for(let i=0;i<digits.length;i++){
+  const x=-side*.84+(i-(digits.length-1)/2)*.09;
+  const mask=[63,6,91,79,102,109,125,7,127,111][Number(digits[i])];
+  [[0,2],[1,1],[1,-1],[0,-2],[-1,-1],[-1,1],[0,0]].forEach(([u,v],j)=>{
+   if(mask&(1<<j))add(x+u*.024,1.33+v*.022,front+.176,u?.01:.047,u?.04:.01,.008,cream);
+  });
+ }
+ for(const x of [-1,1]){
+  add(x*.99,2.47,front+1.16,.24,.105,.24,cream);
+  add(x*.99,.5,front+1.16,.19,.08,.19,cream);
+ }
+ if(seed%3===0){
+  add(side*(w/2-.56),top-.48,-front-.26,.82,.49,.36,0xb7b8b0);
+  for(let i=0;i<6;i++)add(side*(w/2-.56),top-.32-i*.06,-front-.45,.69,.026,.035,zinc);
+ }
  for(const sign of [-1,1]){
   for(const y of floors.length===1?[.18]:[.18,storey]){
    if(sign===1&&y===.18){

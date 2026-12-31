@@ -52,7 +52,19 @@ function world_features_valid($features) {
         $points = $feature->points;
         foreach ($points as $p) if (!world_feature_point($p)) return false;
         $count = count($points);
-        if (in_array($feature->kind, ['picket-fence', 'tall-fence', 'short-hedge', 'tall-hedge'], true)) {
+        $linear = in_array($feature->kind, ['picket-fence', 'tall-fence', 'short-hedge', 'tall-hedge', 'low-wall', 'high-wall'], true);
+        if ($linear || $feature->kind === 'flower-bed') {
+            if (property_exists($feature, 'edging') && ($feature->kind !== 'flower-bed' || !in_array($feature->edging, ['stone','brick','timber','none'], true))) return false;
+            $styles = str_ends_with($feature->kind, 'wall') ? ['brick','sandstone','slate'] :
+                (str_ends_with($feature->kind, 'hedge') ? ['clipped','natural','flowering'] : []);
+            if ($feature->kind === 'flower-bed') $styles = ['daisies','mixed','lavender','tulips'];
+            if (property_exists($feature, 'finish') && !in_array($feature->finish, $styles, true)) return false;
+            if (property_exists($feature, 'seed') && (!is_int($feature->seed) || $feature->seed < 0 || $feature->seed > 2147483647)) return false;
+            foreach (['objectColour','accentColour'] as $key) {
+                if (property_exists($feature, $key) && (!is_string($feature->$key) || !preg_match('/^#[0-9a-f]{6}$/iD', $feature->$key))) return false;
+            }
+        }
+        if ($linear) {
             if ($count < 2 || !isset($feature->segments) || !is_array($feature->segments) || count($feature->segments) !== $count - 1) return false;
             $length = 0;
             foreach ($feature->segments as $i => $segment) {
@@ -276,6 +288,15 @@ function world_interior_kind($kind) {
 }
 
 function world_interior_options_valid($record) {
+    foreach (['objectColour', 'accentColour', 'foliageColour'] as $key) {
+        if (property_exists($record, $key) && (!is_string($record->$key) ||
+            !preg_match('/^#[0-9a-f]{6}$/iD', $record->$key))) return false;
+    }
+    if (property_exists($record, 'foliageColour') && $record->kind !== 'planter') return false;
+    if (property_exists($record, 'planting') && ($record->kind !== 'planter' ||
+        !in_array($record->planting, ['daisies','lavender','grasses','rosettes'], true))) return false;
+    if (property_exists($record, 'planterStyle') && ($record->kind !== 'planter' ||
+        !in_array($record->planterStyle, ['timber','terracotta','stone','metal'], true))) return false;
     if (property_exists($record, 'skipColourSeed') && ($record->kind !== 'skip' ||
         !world_number($record->skipColourSeed) || floor($record->skipColourSeed) != $record->skipColourSeed ||
         abs($record->skipColourSeed) > 9007199254740991)) return false;

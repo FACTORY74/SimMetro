@@ -1,12 +1,13 @@
+import {gardenFinish} from '../../rendering/finishes.js';
 import * as T from 'three';
 import {cube} from '../buildings/building-parts.js';
 import {gardenPlan,postLevels,underGazebo} from '../../world/garden-structures.js';
 import {rng} from '../../world/world.js';
 
-const plain=new T.MeshLambertMaterial(),leaf=new T.IcosahedronGeometry(1,0);
+const timberFinish=gardenFinish(),plain=new T.MeshLambertMaterial(),leaf=new T.IcosahedronGeometry(1,0);
 const along=new T.Vector3(1,0,0),iron=0x353c3d;
 function batch(group,geometry,items){
- const mesh=new T.InstancedMesh(geometry,plain,items.length),colour=new T.Color();
+ const mesh=new T.InstancedMesh(geometry,geometry===cube?timberFinish:plain,items.length),colour=new T.Color();
  items.forEach(({pose,paint},i)=>{
   pose.userData.index=i;pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,colour.setHex(paint));
  });

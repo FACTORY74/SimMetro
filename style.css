@@ -169,3 +169,17 @@ body.objects-active.controller-active #editor,body.terrain-patches-active.contro
  body.objects-active #editor,body.terrain-patches-active #editor{bottom:204px;max-height:calc(100dvh - 390px)}
  body.objects-active.controller-active #editor,body.terrain-patches-active.controller-active #editor{bottom:338px;max-height:calc(100dvh - 524px)}
 }
+
+.visual-options{display:flex;gap:12px;margin:0 0 22px}
+.visual-options label{display:grid;gap:6px;flex:1;color:#b4ceca;font-size:13px}
+.visual-options select{width:100%;padding:8px}
+
+:is(#design-options,#boundary-options){margin:8px 0;padding:8px;border:1px solid #475d5a;border-radius:5px}
+:is(#design-options,#boundary-options) label:not([hidden]){display:flex;align-items:center;gap:8px}
+:is(#design-options,#boundary-options) span{flex:1}
+:is(#design-options,#boundary-options) input[type=color]{width:70px;height:27px;padding:2px;cursor:pointer}
+#design-options input.automatic{background:linear-gradient(120deg,#c97861,#e5c881,#679986,#728bc4)}
+#design-options input.automatic::-webkit-color-swatch{opacity:0}
+#design-options input.automatic::-moz-color-swatch{opacity:0}
+:is(#design-options,#boundary-options) input[type=checkbox]{width:auto}
+#design-options p{font-size:12px;color:#b7cbc8;margin:6px 0 0}

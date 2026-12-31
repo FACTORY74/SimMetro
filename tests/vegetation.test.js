@@ -39,6 +39,21 @@ test('a cell holds the deterministic trees of its square, standing on the ground
  assert.equal(cellsWithin({x:32,z:32},100)[0],'0,0');
 });
 
+test('tree instance buffers upload on changes but not on idle frames',()=>{
+ const view=createVegetationView(new T.Scene());
+ const tree={id:'oak',x:10,y:0,z:0,seed:1,...treeForm(1,'oak')};
+ const eye={x:0,y:2,z:0},origin={x:0,y:0,z:0};
+ view.setCell('0,0',[tree]);
+ view.update(eye,origin,null,0,1000);
+ const mesh=view.meshes.find(part=>part.visible),version=mesh.instanceMatrix.version;
+ assert.equal(mesh.instanceMatrix.usage,T.StaticDrawUsage);
+ view.update(eye,origin,null,0,1050);
+ assert.equal(mesh.instanceMatrix.version,version);
+ view.update(eye,origin,{windX:4,windZ:1},1,1060);
+ assert.ok(mesh.instanceMatrix.version>version);
+ assert.deepEqual(mesh.instanceMatrix.updateRanges,[{start:0,count:16}]);
+});
+
 function fakeWorker(){
  const worker={sent:[],postMessage(message){this.sent.push(message);},terminate(){},
   reply(){const {keys,version}=this.sent.at(-1);this.onmessage({data:{version,cells:keys.map(key=>[key,[]])}});}};
@@ -70,13 +85,18 @@ test('cells stream nearest first, unload behind and regenerate after an edit set
  const edits={get revision(){return revision;},serialize:()=>[revision]};
  const stream=createVegetationStream({state:()=>({roads,edits,quays}),spawn:()=>worker,range:200,now:()=>time,
   onCell:key=>{cells.add(key);arrivals.push(key);},onRemove:key=>cells.delete(key)});
- const drain=()=>{while(stream.pending)worker.reply();};
+ const drain=()=>{
+  while(stream.pending){
+   worker.reply();
+   while(stream.step());
+  }
+ };
  stream.update({x:32,z:32});
  assert.equal(worker.sent[0].keys[0],'0,0');
  assert.equal(worker.sent[0].roads,roads);
  drain();
  assert.deepEqual([...cells].sort(),cellsWithin({x:32,z:32},200).sort());
- assert.equal(stream.step(),false,'the worker owns generation');
+ assert.equal(stream.step(),false,'no completed cells are waiting');
 
  stream.update({x:1056,z:32});drain();
  assert.ok(!cells.has('0,0')&&cells.has('16,0'));
@@ -88,6 +108,48 @@ test('cells stream nearest first, unload behind and regenerate after an edit set
  assert.deepEqual(worker.sent[before].edits,[1]);
  drain();
  assert.ok(arrivals.includes('16,0'));
+});
+
+test('worker results are mounted one cell per step and obsolete results are discarded',()=>{
+ const worker=fakeWorker(),arrivals=[];
+ const stream=createVegetationStream({state:()=>({}),spawn:()=>worker,range:150,local:()=>[],
+  onCell:key=>arrivals.push(key),onRemove(){}});
+ stream.update({x:32,z:32});
+ const first=worker.sent[0];
+ worker.reply();
+ assert.deepEqual(arrivals,[],'the worker callback does not prepare cells');
+ assert.equal(worker.sent.length,1,'the completed batch stays bounded');
+ assert.equal(stream.step(),true);
+ assert.deepEqual(arrivals,[first.keys[0]]);
+ stream.ensureCell(first.keys[1]);
+ while(stream.step());
+ assert.equal(arrivals.filter(key=>key===first.keys[1]).length,1,'a local cell is not replaced');
+ const stale=worker.sent.at(-1);
+ stream.update({x:4096,z:0});
+ worker.onmessage({data:{version:stale.version,cells:stale.keys.map(key=>[key,[]])}});
+ while(stream.step());
+ assert.ok(!arrivals.some(key=>stale.keys.includes(key)),'cells left behind are not mounted');
+ assert.ok(worker.sent.at(-1).keys.every(key=>!stale.keys.includes(key)));
+});
+
+test('queued worker results are discarded on regeneration and retained on worker failure',()=>{
+ let time=0,revision=0;
+ const worker=fakeWorker(),arrivals=[];
+ const edits={get revision(){return revision;},serialize:()=>[revision]};
+ const stream=createVegetationStream({state:()=>({edits}),spawn:()=>worker,range:100,now:()=>time,
+  local:key=>['local',key],onCell:(key,trees)=>arrivals.push([key,trees]),onRemove(){}});
+ stream.update({x:32,z:32});worker.reply();
+ revision++;stream.update({x:32,z:32});
+ time=400;stream.update({x:32,z:32});
+ assert.equal(stream.step(),false,'outdated queued cells are not mounted');
+ worker.reply();
+ worker.onerror();
+ assert.equal(stream.step(),true);
+ assert.deepEqual(arrivals[0][1],[],'completed work survives worker failure');
+ assert.equal(stream.step(),true);
+ assert.deepEqual(arrivals[1][1],[]);
+ while(stream.step());
+ assert.ok(arrivals.some(([,trees])=>trees[0]==='local'),'remaining cells use local fallback');
 });
 
 test('without a worker, or after one fails, cells generate one per step',()=>{

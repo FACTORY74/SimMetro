@@ -1,3 +1,4 @@
+import {coachwork} from '../../rendering/finishes.js';
 import {tinted} from '../../rendering/tinted.js';
 import {batch} from './vehicle-mesh.js';
 import {wheelMotion} from './wheel-motion.js';
@@ -10,7 +11,7 @@ import * as T from 'three';
 const front=1.17,rear=-1.28,signs=[-1,1];
 const red=0xe51e17,shade=0x971712,black=0x131619,rubber=0x202124,grey=0x41474a,
  silver=0xc1c7ca,white=0xf7fcff,amber=0xff9416,glass=0x243947;
-const coat=tinted(new T.MeshPhongNodeMaterial({side:T.DoubleSide,shininess:48,specular:0x353535}));
+const coat=tinted(coachwork());
 const glazing=new T.MeshPhongMaterial({color:glass,side:T.DoubleSide,specular:0x8597a3,shininess:24});
 const clear=new T.MeshPhongMaterial({color:0xaecbd4,transparent:true,opacity:.085,depthWrite:false,side:T.DoubleSide});
 // Cross sections traced from the side and three-quarter references.

@@ -225,11 +225,16 @@ test('terrain patches validate and survive island and chunk round trips',async t
  assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),[true,false,false,false]);
 });
 
-test('short and tall hedges share editable straight and curved paths with host validation',t=>{
- const examples=[],expected=[];
- for(const kind of ['short-hedge','tall-hedge']){
+test('flowerbeds, hedges and walls share editable straight and curved paths with host validation',t=>{
+ const bed={id:'bed',kind:'flower-bed',seed:0,finish:'mixed',edging:'timber',objectColour:'#112233',accentColour:'#ee7788',
+  points:[{x:0,z:0},{x:4,z:0},{x:0,z:4}]};
+ const examples=[bed,{...bed,seed:1.2},{...bed,finish:'brick'},{...bed,edging:'lavender'},{...bed,accentColour:'123'}],expected=[true,false,false,false,false];
+ for(const kind of ['short-hedge','tall-hedge','low-wall','high-wall']){
   const hedge={id:kind,kind,points:[{x:0,z:0},{x:10,z:0}],segments:[{kind:'line'}]};
   const curve={...hedge,segments:[{kind:'quadratic',control:{x:5,z:8}}]};
+  const styled={...curve,seed:42,finish:kind.endsWith('wall')?'slate':'flowering',objectColour:'#bad123',accentColour:'#123ABC'};
+  examples.push(styled,{...styled,seed:-1},{...styled,objectColour:'red'},{...styled,finish:kind.endsWith('wall')?'natural':'brick'});
+  expected.push(true,false,false,false);
   examples.push(hedge,curve,{...hedge,segments:[]},{...hedge,points:[{x:0,z:0}],segments:[]},
    {...curve,segments:[{kind:'quadratic'}]},{...hedge,kind:'unknown'},
    {...hedge,points:[{x:-500,z:0},{x:500,z:0}]},

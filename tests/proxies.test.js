@@ -10,7 +10,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 test('a turbine keeps its moving rotor across distant chunks, close detail and editable worlds',async()=>{
  const {createTurbineView}=await import('../src/rendering/turbine-view.js');
  const {generate}=await import('../src/assets/assets.js');
- const {Scene,Matrix4}=await import('three');
+ const {Scene,Matrix4,StaticDrawUsage}=await import('three');
  const scene=new Scene(),objects=createObjectCells([]),entities=new Map();
  const r={id:'mill',kind:'wind-turbine',seed:9,x:1024,z:-256,yaw:.6};
  const origin={x:768,y:8,z:-128},wind={windX:7,windZ:-3};
@@ -20,6 +20,8 @@ test('a turbine keeps its moving rotor across distant chunks, close detail and e
  view.setCell('16,-4',[r]);
  update(VEGETATION_RANGE-1);
  const [tower,rotor]=scene.children;
+ assert.equal(tower.instanceMatrix.usage,StaticDrawUsage);
+ assert.equal(rotor.instanceMatrix.usage,StaticDrawUsage);
  const transform=()=>{const m=new Matrix4();rotor.getMatrixAt(0,m);return m;};
  assert.equal(tower.count,1);assert.equal(rotor.count,1);
  rotor.geometry.computeBoundingBox();
@@ -77,11 +79,36 @@ test('a proxy shows until its full model mounts and returns when it unloads',asy
  const update=now=>view.update(id=>mounted.has(id),origin,now);
  update(0);
  assert.ok(scale(box)>1&&scale(roof)>1);
+ box.instanceMatrix.clearUpdateRanges();roof.instanceMatrix.clearUpdateRanges();
  mounted.add('home');update(16);
  assert.equal(scale(box),0);
  assert.equal(scale(roof),0);
+ assert.deepEqual(box.instanceMatrix.updateRanges,[{start:0,count:16}]);
+ assert.deepEqual(roof.instanceMatrix.updateRanges,[{start:0,count:16}]);
  mounted.clear();update(32);
  assert.ok(scale(box)>1);
  view.removeCell('0,0');update(200);
  assert.equal(scale(box),0);
+ assert.deepEqual(box.instanceMatrix.updateRanges,[{start:0,count:16}]);
+});
+
+test('proxy visibility changes upload only the changed instance',async()=>{
+ const {createProxyView}=await import('../src/rendering/proxy-view.js');
+ const {Scene,Matrix4,StaticDrawUsage}=await import('three');
+ const scene=new Scene(),view=createProxyView(scene),mounted=new Set(),origin={x:0,y:0,z:0};
+ const [box,roof]=scene.children[0].children,matrix=new Matrix4();
+ view.setCell('0,0',[
+  {id:'first',kind:'house',seed:1,x:10,z:10,yaw:0},
+  {id:'second',kind:'house',seed:1,x:20,z:10,yaw:0}
+ ],()=>0);
+ const update=now=>view.update(id=>mounted.has(id),origin,now);
+ update(0);
+ assert.equal(box.instanceMatrix.usage,StaticDrawUsage);
+ assert.deepEqual(box.instanceMatrix.updateRanges,[{start:0,count:32}]);
+ box.instanceMatrix.clearUpdateRanges();roof.instanceMatrix.clearUpdateRanges();
+ mounted.add('second');update(16);
+ assert.deepEqual(box.instanceMatrix.updateRanges,[{start:16,count:16}]);
+ assert.deepEqual(roof.instanceMatrix.updateRanges,[{start:16,count:16}]);
+ box.getMatrixAt(0,matrix);assert.ok(matrix.getMaxScaleOnAxis()>1);
+ box.getMatrixAt(1,matrix);assert.equal(matrix.getMaxScaleOnAxis(),0);
 });

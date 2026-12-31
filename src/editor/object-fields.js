@@ -128,6 +128,9 @@ export function createObjectFields({$,selectedRecord,recordById}){
  function previewRug(){
   if($('rug-options').hidden)return;
   const design=rugDesign(Number($('seed').value));
+  for(const [id,key] of [['object-colour','light'],['accent-colour','dark']]){
+   if($(id+'-lock').checked)design[key]=parseInt($(id).value.slice(1),16);
+  }
   const pixels=new Uint8ClampedArray(rugPixels(design).buffer);
   $('rug-preview').getContext('2d').putImageData(new ImageData(pixels,rugWidth,rugLength),0,0);
   $('rug-design').textContent=design.name;
@@ -140,6 +143,8 @@ export function createObjectFields({$,selectedRecord,recordById}){
   }
  }
  $('seed').addEventListener('input',previewRug);
+ $('design-options').addEventListener('input',previewRug);
+ $('design-reset').addEventListener('click',()=>queueMicrotask(previewRug));
  $('rug-reroll').onclick=()=>{
   $('seed').value=Math.floor(Math.random()*2147483647);
   $('seed').dispatchEvent(new Event('input',{bubbles:true}));

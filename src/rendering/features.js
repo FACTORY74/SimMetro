@@ -1,19 +1,25 @@
 import * as T from 'three';
 import {material,sharedBox} from '../assets/assets.js';
-import {featurePath,pointInFeatureArea,isLinearFeature} from '../world/features.js';
+import {featurePath,isLinearFeature} from '../world/features.js';
 import {barriers} from '../world/obstacles.js';
 import {hash} from '../world/world.js';
 
-const hedgeFoliage=new T.IcosahedronGeometry(1,1);
+import {boundaryDesign} from '../world/boundary-design.js';
+import {boundaryTexture} from './boundary-textures.js';
+import {buildFlowerBed} from './flower-bed.js';
+import {buildWall} from './boundary-wall.js';
+
+const hedgeFoliage=new T.IcosahedronGeometry(1,0);
+const leafyMaterial=new T.MeshLambertMaterial({map:boundaryTexture('leaves')});
 // Shared so that every drive and flower bed is drawn by one batch each.
 const groundMaterials={
  tarmac:new T.MeshLambertMaterial({color:0x3f4240,side:T.DoubleSide,depthWrite:false}),
- soil:new T.MeshLambertMaterial({color:0x493423,side:T.DoubleSide})
+ soil:new T.MeshLambertMaterial({map:boundaryTexture('soil'),color:0x765035,side:T.DoubleSide})
 };
 
-function boxInstances(group,color,boxes){
+function boxInstances(group,color,boxes,mat=material(color)){
  if(!boxes.length)return;
- let mesh=new T.InstancedMesh(sharedBox,material(color),boxes.length),dummy=new T.Object3D();
+ let mesh=new T.InstancedMesh(sharedBox,mat,boxes.length),dummy=new T.Object3D();
  boxes.forEach((box,i)=>{
   dummy.position.set(box.x,box.y,box.z);dummy.rotation.set(0,box.yaw||0,0);dummy.scale.set(box.w,box.h,box.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
  });
@@ -22,14 +28,43 @@ function boxInstances(group,color,boxes){
 export function createFeature(feature,height){
  let group=new T.Group(),anchor=feature.points[0],base=height(anchor.x,anchor.z),owned=[],updateDetail;
  const pos=p=>({x:p.x-anchor.x,z:p.z-anchor.z,y:height(p.x,p.z)-base});
- if(feature.kind.endsWith('hedge')){
+ if(feature.kind.endsWith('wall')){
+  buildWall(group,owned,featurePath(feature),pos,barriers[feature.kind],feature);
+ }else if(feature.kind.endsWith('hedge')){
+  const {seed,finish,objectColour,accentColour}=boundaryDesign(feature);
+  const clipped=finish==='clipped',flowering=finish==='flowering';
+  const body=new T.Color(objectColour),accent=new T.Color(accentColour);
+  const core=new T.MeshLambertMaterial({color:body,map:boundaryTexture('leaves')});
+  owned.push(core);
   const path=featurePath(feature),{height:h,width}=barriers[feature.kind],boxes=[],crowns=[];
   const distant=[],bounds=new T.Box3();
   function plant(point,yaw,length){
    const p=pos(point);
    bounds.expandByPoint({x:point.x,y:p.y+base,z:point.z});
-   boxes.push({x:p.x,y:p.y+h*.35,z:p.z,w:width*.7,h:h*.7,d:length+.25,yaw});
-   crowns.push({p,yaw,tint:.9+.2*hash(Math.round(point.x*10),Math.round(point.z*10),71)});
+   const random=i=>hash(boxes.length,i,seed);
+   const H=h*(clipped?.965+.035*random(1):.69+.13*random(1));
+   boxes.push({x:p.x,y:p.y+H/2-.025,z:p.z,w:width*(clipped?.93+.05*random(2):.69),h:H+.05,d:length+.16,yaw});
+   const add=(side,y,size,colour,stretch=1,along=0)=>{
+    crowns.push({x:p.x+side*Math.cos(yaw)+along*Math.sin(yaw),y:p.y+y,z:p.z-side*Math.sin(yaw)+along*Math.cos(yaw),yaw:yaw+random(crowns.length)*2,
+     size,stretch,colour});
+   };
+   if(!clipped)add(0,h*.75,width*.49,body.clone().multiplyScalar(1.15+random(3)*.45),h*.62/width,(random(56)-.5)*.13);
+   for(let k=0;k<6;k++){
+    const side=k%2?1:-1,t=random(6+k),top=k>=4;
+    const size=(clipped?.072:.19)*(.75+t*.65)*width;
+    const offset=side*width*(top?.28*random(13+k):clipped?.46:.351);
+    const y=h*(top?(clipped?.952:.85)+.048*t:.15+.3*Math.floor(k/2)+.36*t);
+    const tint=body.clone().lerp(accent,flowering?0:.09+.34*t).multiplyScalar(1.03+random(k+20)*.39);
+    const along=(random(k+60)-.5)*.39;
+    add(offset,y,size,tint,clipped?.75:1.23,along);
+    if(flowering&&random(k+30)>.49){
+     const bloom=accent.clone().multiplyScalar(1.3+random(k+40)*.6);
+     for(let j=0;j<3;j++){
+      const angle=j*2.094+random(k+90)*6.28,dy=.049*Math.sin(angle);
+      add(offset+side*(top?dy:size*.87),y+(top?size*1.06:dy),.022+.024*random(100+k*3+j),bloom,1,along+.048*Math.cos(angle));
+     }
+    }
+   }
   }
   for(let i=1;i<path.length;i++){
    const a=path[i-1],b=path[i],length=Math.hypot(b.x-a.x,b.z-a.z),count=Math.max(1,Math.ceil(length/.4)),step=length/count,yaw=Math.atan2(b.x-a.x,b.z-a.z);
@@ -40,20 +75,20 @@ export function createFeature(feature,height){
     if(n===4||j===count-1){
      const first=boxes[boxes.length-n],last=boxes.at(-1);
      distant.push({x:(first.x+last.x+step*Math.sin(yaw))/2,z:(first.z+last.z+step*Math.cos(yaw))/2,
-      y:(first.y+last.y)/2+h*.13,w:width*.92,h:h*.96,d:n*step+.24,yaw});
+      y:(first.y+last.y)/2+h*(clipped?0:.1),w:width*.92,h:h*.96,d:n*step+.24,yaw});
     }
    }
    if(i===path.length-1)plant(b,yaw,step);
   }
-  boxInstances(group,0x36592d,boxes);
-  const mesh=new T.InstancedMesh(hedgeFoliage,material(0xffffff),crowns.length),pose=new T.Object3D(),colour=new T.Color();
-  for(const [i,{p,yaw,tint}] of crowns.entries()){
-   pose.position.set(p.x,p.y+h*.55,p.z);pose.rotation.y=yaw;pose.scale.set(width/2,h*.45,.4);pose.updateMatrix();
-   mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,colour.setHex(0x527b3d).multiplyScalar(tint));
+  boxInstances(group,objectColour,boxes,core);
+  const mesh=new T.InstancedMesh(hedgeFoliage,leafyMaterial,crowns.length),pose=new T.Object3D();
+  for(const [i,{x,y,z,yaw,size,stretch,colour}] of crowns.entries()){
+   pose.position.set(x,y,z);pose.rotation.y=yaw;pose.scale.set(size,size*stretch,size);pose.updateMatrix();
+   mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,colour);
   }
   mesh.instanceMatrix.needsUpdate=true;group.add(mesh);
   const far=new T.Group();
-  boxInstances(far,0x4b7138,distant);
+  boxInstances(far,objectColour,distant,core);
   for(const part of far.children)part.raycast=()=>{};
   far.visible=false;
   const near=group.children.slice();
@@ -83,8 +118,9 @@ export function createFeature(feature,height){
   boxInstances(group,tall?0x806447:0xe8e5d7,boxes);
  }else{
   let points=feature.points,triangles=T.ShapeUtils.triangulateShape(points.map(p=>new T.Vector2(p.x,p.z)),[]),vertices=[];
+  const bed=feature.kind==='flower-bed',maxDepth=bed?6:9;
   function triangle(a,b,c,depth){
-   if(depth<9&&Math.max(Math.hypot(a.x-b.x,a.z-b.z),Math.hypot(b.x-c.x,b.z-c.z),Math.hypot(c.x-a.x,c.z-a.z))>4){
+   if(depth<maxDepth&&Math.max(Math.hypot(a.x-b.x,a.z-b.z),Math.hypot(b.x-c.x,b.z-c.z),Math.hypot(c.x-a.x,c.z-a.z))>(bed?1.25:4)){
     let ab={x:(a.x+b.x)/2,z:(a.z+b.z)/2},bc={x:(b.x+c.x)/2,z:(b.z+c.z)/2},ca={x:(c.x+a.x)/2,z:(c.z+a.z)/2};
     triangle(a,ab,ca,depth+1);triangle(ab,b,bc,depth+1);triangle(ca,bc,c,depth+1);triangle(ab,bc,ca,depth+1);return;
    }
@@ -98,13 +134,10 @@ export function createFeature(feature,height){
   if(feature.kind==='tarmac-drive')mesh.renderOrder=1;
   group.add(mesh);
   if(feature.kind==='flower-bed'){
-   let xs=points.map(p=>p.x),zs=points.map(p=>p.z),flowers=[[],[],[]],colors=[0xe8b6a7,0xf2d779,0xc4a2d8];
-   let spacing=Math.max(1,Math.sqrt((Math.max(...xs)-Math.min(...xs))*(Math.max(...zs)-Math.min(...zs))/600));
-   for(let x=Math.min(...xs)+spacing/2;x<Math.max(...xs);x+=spacing)for(let z=Math.min(...zs)+spacing/2;z<Math.max(...zs);z+=spacing)if(pointInFeatureArea(x,z,points)){
-    let p=pos({x,z}),color=Math.abs(Math.floor(x*17+z*31))%colors.length;
-    flowers[color].push({x:p.x,y:p.y+.31,z:p.z,w:.18,h:.18,d:.18});
-   }
-   flowers.forEach((boxes,i)=>boxInstances(group,colors[i],boxes));
+   const uv=[];
+   for(let i=0;i<vertices.length;i+=3)uv.push(vertices[i],vertices[i+2]);
+   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   updateDetail=buildFlowerBed(group,owned,feature,pos,base,triangles);
   }
  }
  group.traverse(object=>{if(object.isMesh){object.receiveShadow=true;object.castShadow=isLinearFeature(feature.kind);}});

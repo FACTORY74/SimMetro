@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimMetro ? Alderney graphics comparison</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111b1c;color:#eef5ef;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1024px;margin:4vh auto;padding:0 24px}
+header{color:#91dad1;font-weight:800;letter-spacing:.18em;font-size:13px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.18;letter-spacing:-.04em;margin:10px 0 18px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+button{background:#203031;border:1px solid #476061;color:inherit;font:inherit;font-size:14px;border-radius:5px;padding:7px 13px;cursor:pointer}
+button[aria-pressed=true]{background:#98e1d5;color:#112524}
+figure{margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;background:#223536;--split:43%}
+img{display:block;width:100%;height:100%;position:absolute;inset:0}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+figure:after{content:"";position:absolute;top:0;bottom:0;left:var(--split);width:2px;background:white;pointer-events:none}
+span{position:absolute;top:12px;background:#101919dc;padding:5px 10px;border-radius:3px;font-size:13px}
+span:first-of-type{left:12px}span:last-of-type{right:12px}
+input{width:100%;margin:12px 0;accent-color:#92dbd0;cursor:ew-resize}
+p{max-width:76ch;margin:4px 0 14px}
+footer{color:#a4bdbc;font-size:13px}
+</style>
+<main>
+<header>SIMMETRO &nbsp; / &nbsp; ALDERNEY</header>
+<h1>Graphics comparison</h1>
+<nav aria-label="Viewpoint"></nav>
+<figure>
+<img id="current" alt=""><img id="old" alt="">
+<span>Before</span><span>After</span>
+</figure>
+<input type="range" min="0" max="100" value="43" aria-label="Percentage showing original graphics">
+<p aria-live="polite"></p>
+<footer>Drag the slider to compare. Both views use the same camera, clear weather and 15:30 local simulation time. Captured at 960 ? 540 in Chrome with software WebGPU. The right side shows the High preset during development. Moving objects and streaming detail can vary.</footer>
+</main>
+<script>
+const views=[
+ ['works','Industrial estate','Look at the worn paint and reinforcing ribs on the bin, the streaking on the rendered wall and the light under the eaves.'],
+ ['path','Coastal footpath','Compare the path edges, grass clumps, distant headland and colour of the sea.'],
+ ['harbour','Harbour mooring','The water picks up the sky at shallow viewing angles. The seabed shows through in the foreground.'],
+ ['town','Victoria Street','Look at the paving joints, patches of wear in the asphalt and the fa?ades along the right side of the road.']
+];
+const slider=document.querySelector('input'),frame=document.querySelector('figure');
+slider.oninput=()=>frame.style.setProperty('--split',slider.value+'%');
+for(const [id,label,caption] of views){
+ const button=document.createElement('button');
+ button.textContent=label;
+ button.onclick=()=>{
+  for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));
+  for(const [selector,version] of [['#old','before'],['#current','after']]){
+   const img=document.querySelector(selector);
+   img.src=version+'-'+id+'.png';img.alt=label+' '+version+' graphics changes';
+  }
+  document.querySelector('p').textContent=caption;
+ };
+ document.querySelector('nav').append(button);
+}
+document.querySelector('button').click();
+</script>
+</html>

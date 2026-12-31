@@ -1,3 +1,4 @@
+import {coachwork} from '../../rendering/finishes.js';
 import * as T from 'three';
 import {bakedVehicleGeometry} from './baked-mesh.js';
 import {jeepMesh} from './jeep-mesh.js';
@@ -15,7 +16,7 @@ const geometry=Object.fromEntries(['body','metal','trim','dark','seats','indicat
  'wheel0','wheel1','wheel2','wheel3'].map(key=>[key,bakedVehicleGeometry(jeepMesh[key])]));
 
 export function jeep(paint){
- if(!bodyMaterials.has(paint))bodyMaterials.set(paint,material(paint,{shininess:30}));
+ if(!bodyMaterials.has(paint))bodyMaterials.set(paint,coachwork({color:paint}));
  const group=new T.Group();
  const glass=new T.Mesh(geometry.glass,windows);
  glass.name='jeep-windows';glass.userData.noShadow=true;

@@ -1,3 +1,4 @@
+import {windowGlass} from '../../rendering/finishes.js';
 import * as T from 'three';
 import {buildingAccess,maxTreads,stairHeight} from '../../world/plan-geometry.js';
 import {interiorMaterial} from '../indoor/interior-materials.js';
@@ -8,13 +9,13 @@ export const cube=new T.BoxGeometry();
 const white=new T.MeshLambertMaterial();
 
 // One batch for permanent details and one for the streamed interior.
-export function parts(group,materialFor=interiorMaterial){
+export function parts(group,materialFor=interiorMaterial,trimFinish=white){
  const items=[],surfaces=new Map();
  function add(x,y,z,w,h,d,colour,rz=0,rx=0){
   items.push({x,y,z,w,h,d,colour,rz,rx});
  }
  function finish(){
-  const mesh=new T.InstancedMesh(cube,white,items.length),pose=new T.Object3D(),colour=new T.Color();
+  const mesh=new T.InstancedMesh(cube,trimFinish,items.length),pose=new T.Object3D(),colour=new T.Color();
   items.forEach((b,i)=>{
    pose.position.set(b.x,b.y,b.z);
    pose.rotation.set(b.rx,0,b.rz);
@@ -71,7 +72,7 @@ export function interiorWallFinish(surface,plan,wall,bottom,top,colour){
 
 // All closed panes have identical shading. Only rooms that are fading
 // or visible need their own material; keep the rest in a single GPU batch.
-const closedGlass=new T.MeshPhongMaterial({shininess:90,specular:0});
+const closedGlass=windowGlass();
 export function glazing(group){
  const panes=[],material=new T.MeshPhongMaterial({color:0xc9e2e8,shininess:90,specular:0xffffff});
  (group.userData.owned??=[]).push(material);

@@ -37,9 +37,13 @@ export function createProxyView(scene){
   position.set(part.x,part.y,part.z);scale.set(part.w,part.h,part.d);rotation.setFromAxisAngle(up,part.yaw);
   return {shape:part.shape,colour:part.colour,matrix:new T.Matrix4().compose(position,rotation,scale)};
  }
- function write(slot){
+ function write(slot,track=true){
   for(const {mesh,index,matrix} of slot.instances){
-   mesh.setMatrixAt(index,slot.hidden?hiddenMatrix:matrix);mesh.instanceMatrix.needsUpdate=true;
+   mesh.setMatrixAt(index,slot.hidden?hiddenMatrix:matrix);
+   if(track){
+    mesh.instanceMatrix.addUpdateRange(index*16,16);
+    mesh.instanceMatrix.needsUpdate=true;
+   }
   }
  }
  function rebuild(detailed){
@@ -50,14 +54,22 @@ export function createProxyView(scene){
    for(const {shape,matrix,colour:value} of parts){
     if(used[shape]===capacity)continue;
     const mesh=meshes[shape],index=used[shape]++;
-    mesh.setColorAt(index,colour.set(value));mesh.instanceColor.needsUpdate=true;
+    mesh.setColorAt(index,colour.set(value));
     slot.instances.push({mesh,index,matrix});
    }
-   write(slot);slots.push(slot);
+   write(slot,false);slots.push(slot);
   }
   for(const [shape,mesh] of Object.entries(meshes)){
    if(!used[shape])mesh.setMatrixAt(0,hiddenMatrix);
-   mesh.count=Math.max(1,used[shape]);mesh.instanceMatrix.needsUpdate=true;
+   mesh.count=Math.max(1,used[shape]);
+   mesh.instanceMatrix.clearUpdateRanges();
+   mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);
+   mesh.instanceMatrix.needsUpdate=true;
+   if(used[shape]){
+    mesh.instanceColor.clearUpdateRanges();
+    mesh.instanceColor.addUpdateRange(0,used[shape]*3);
+    mesh.instanceColor.needsUpdate=true;
+   }
   }
  }
  return {

@@ -20,7 +20,7 @@ export function addLandscapeRoads(group,tile,n,data,network,prepared){
  const map=new T.CanvasTexture(canvas);
  map.colorSpace=T.SRGBColorSpace;
  map.anisotropy=4;
- const material=new T.MeshLambertNodeMaterial({
+ const material=new T.MeshStandardNodeMaterial({
   map,alphaTest:.35,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
  });
  textureRoad(material,tile);

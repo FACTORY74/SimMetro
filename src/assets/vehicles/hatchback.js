@@ -1,9 +1,10 @@
+import {coachwork} from '../../rendering/finishes.js';
 import {tinted} from '../../rendering/tinted.js';
 ﻿import * as T from 'three';
 import {batch} from './vehicle-mesh.js';
 import {wheelMotion} from './wheel-motion.js';
 
-const finish=tinted(new T.MeshPhongNodeMaterial({side:T.DoubleSide,shininess:35,specular:0x444b50}));
+const finish=tinted(coachwork());
 const tint=new T.MeshPhongMaterial({color:0x223746,specular:0x819bad,shininess:24,side:T.DoubleSide});
 const clear=new T.MeshPhongMaterial({color:0xb4dcec,transparent:true,opacity:.065,depthWrite:false,side:T.DoubleSide});
 const black=0x141a20,trim=0x303940,chrome=0xc5cbd0,red=0xd42125,white=0xf6fbff;

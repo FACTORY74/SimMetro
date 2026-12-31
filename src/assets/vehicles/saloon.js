@@ -1,3 +1,4 @@
+import {coachwork} from '../../rendering/finishes.js';
 import * as T from 'three';
 import {saloonMesh} from './saloon-mesh.js';
 import {wheelMotion} from './wheel-motion.js';
@@ -22,7 +23,7 @@ const meshes={
 meshes.body.translate(0,0,centre);meshes.windows.translate(0,0,centre);
 
 export function saloon(paint){
- if(!bodyMaterials.has(paint))bodyMaterials.set(paint,new T.MeshPhongMaterial({color:paint,side:T.DoubleSide,shininess:35}));
+ if(!bodyMaterials.has(paint))bodyMaterials.set(paint,coachwork({color:paint}));
  const group=new T.Group();
  const body=new T.Mesh(meshes.body,bodyMaterials.get(paint));
  const windows=new T.Mesh(meshes.windows,glass);windows.userData.noShadow=true;

@@ -14,7 +14,6 @@ export function createTurbineView(scene,surface){
   capacity=Math.max(16,count*2);
   meshes=[geometry.tower,geometry.blades].map(geo=>{
    const mesh=new T.InstancedMesh(geo,material,capacity);
-   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
    mesh.frustumCulled=false;mesh.raycast=()=>{};
    scene.add(mesh);return mesh;
   });

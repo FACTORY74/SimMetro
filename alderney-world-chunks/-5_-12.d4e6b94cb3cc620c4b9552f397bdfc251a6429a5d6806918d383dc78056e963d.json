@@ -1,0 +1,16 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-31:-97",
+      "kind": "tree",
+      "x": -258.464,
+      "z": -726.487,
+      "yaw": 5.393,
+      "seed": 2160787544,
+      "treeSpecies": "poplar",
+      "treeStyle": "landscape",
+      "tileKey": "-5,-12"
+    }
+  ],
+  "features": []
+}

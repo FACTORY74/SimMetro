@@ -37,10 +37,11 @@ export function createPlayerView(scene){
    if(!inCar){
     gait.last=null;inCar=true;
    }
-   previous=null;bodyYaw=vehicle.r.yaw;
+   previous=null;bodyYaw=vehicle.r.yaw+(vehicle.driver.orientation??0);
    const {root,pose,dip}=driverPose(gait,vehicle.driver,dt);
+   group.position.copy(root).applyQuaternion(vehicle.group.quaternion).add(vehicle.group.position);
    group.quaternion.copy(vehicle.group.quaternion);
-   group.position.copy(root).applyQuaternion(group.quaternion).add(vehicle.group.position);
+   if(vehicle.driver.orientation)group.rotateY(vehicle.driver.orientation);
    character.showHead(thirdPerson);
    character.applyPose(pose);
    return dip;

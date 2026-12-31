@@ -1,3 +1,6 @@
+import {treeTypes} from '../../world/tree-types.js';
+import {profile} from '../../rendering/quality.js';
+import {foliage} from '../../rendering/climate.js';
 import {tinted} from '../../rendering/tinted.js';
 import * as T from 'three';
 import {treeMesh} from '../../world/tree-mesh.js';
@@ -21,8 +24,22 @@ export function treeGeometry(form,simple=false){
  if(!geometries.has(key)){
   const data=treeMesh(form.species,form.variant,simple);
   const geo=new T.BufferGeometry(),colors=[],c=new T.Color();
+  const leaves=treeTypes[form.species].leaves;
+  // Add uneven sprays only on near crowns. Keep the same instanced draw.
+  if(!simple&&profile.ao){
+   const count=data.colors.length;
+   for(let i=0;i<count;i+=3){
+    if(!leaves.includes(data.colors[i]))continue;
+    const j=i*9,p=data.positions;
+    const x=p[j],y=p[j+1],z=p[j+2],s=.13+.08*Math.sin(i);
+    const dx=s*Math.sin(i*1.38),dz=s*Math.cos(i*1.38);
+    p.push(x-dx,y,z-dz,x+dz,y+s*1.7,z-dx,x+dx,y+.05,z+dz);
+    data.colors.push(leaves[1+(i%2)]);
+   }
+  }
   for(const hex of data.colors){
    c.setHex(hex);
+   if(leaves.includes(hex))c.multiply(foliage);
    for(let i=0;i<3;i++)colors.push(c.r,c.g,c.b);
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(data.positions,3));

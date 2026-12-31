@@ -1,3 +1,4 @@
+import {coachwork} from '../../rendering/finishes.js';
 import * as T from 'three';
 import {texture,uniform,vec3,dot,max,min,mix,smoothstep} from 'three/tsl';
 import {bakedVehicleGeometry} from './baked-mesh.js';
@@ -35,7 +36,7 @@ const geometry=Object.fromEntries(['body','parts','interior','glass','steering',
 
 export function van(paint){
  const group=new T.Group();
- const bodyMaterial=new T.MeshPhongNodeMaterial({map:textures[0],color:paint,side:T.DoubleSide});
+ const bodyMaterial=coachwork({map:textures[0],color:paint});
  const original=texture(textures[0]).rgb,highest=max(original.r,max(original.g,original.b));
  const lowest=min(original.r,min(original.g,original.b));
  const saturation=highest.sub(lowest).div(max(highest,.001));

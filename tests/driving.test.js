@@ -142,6 +142,18 @@ test('light truck has distinct acceleration and brakes before reversing',()=>{
  assert.equal(truck.speed,-3.5);
 });
 
+test('bicycle rides along its model front with bicycle-scale speed and steering',()=>{
+ const bike={...state(),kind:'bicycle',wheelbase:1.3};
+ run(bike,{throttle:1,steer:0},4);
+ assert.equal(bike.speed,8);
+ assert.ok(bike.x>15);assert.ok(Math.abs(bike.z)<1e-10);
+ const before=bike.x;
+ run(bike,{throttle:1,steer:1},1);
+ assert.ok(bike.yaw>0&&bike.x>before&&bike.z<0);
+ run(bike,{throttle:-1,steer:0},2);
+ assert.ok(bike.speed<8);
+});
+
 test('forklift collision uses industrial walls, furniture and the actual doorway',()=>{
  const plan=buildHallPlan(4,'steel',{width:18,length:28,floors:1});
  plan.furniture=[{x:3,z:0,w:2,d:2,level:0}];

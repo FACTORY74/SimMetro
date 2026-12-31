@@ -1,3 +1,6 @@
+import {streetProp} from './outdoor/street-props.js';
+import {streetDesigns} from '../world/prop-design.js';
+import {applyObjectPalette} from './shared/object-palette.js';
 import {serviceSite} from './buildings/service-site.js';
 import {isServiceSite} from '../world/service-sites.js';
 import {batch} from './vehicles/vehicle-mesh.js';
@@ -32,7 +35,8 @@ import {industrial} from './outdoor/industrial.js';
 import {golfItems} from '../world/golf.js';
 import {golfItem} from './outdoor/golf.js';
 import {football} from './outdoor/football.js';
-import {isIndustrial} from '../world/industrial.js';
+import {isIndustrial,industrialSpec} from '../world/industrial.js';
+import {f40Paint} from '../world/f40-paint.js';
 import {isInteriorItem,isRug} from '../world/interior-items.js';
 import {interiorItem,customInteriorItem} from './indoor/interior-items.js';
 export {house,tree};
@@ -388,54 +392,22 @@ function vehicle(kind,seed){
  return g;
 }
 export function car(seed){let styles=['saloon','hatchback','sports-car','4x4-truck'],r=rng(seed);return vehicle(styles[Math.floor(r()*styles.length)],seed);}
-// One draw per prop, with independent transforms for picking and editing.
-// Only three fixed designs and 27 shrub colour combinations are cached.
-const gardenMeshes=new Map(),gardenFinish=tinted(new T.MeshLambertNodeMaterial());
-function gardenProp(key,build){
- if(!gardenMeshes.has(key)){
-  const parts=batch();
-  build(parts);
-  gardenMeshes.set(key,parts.mesh(gardenFinish));
- }
- return new T.Group().add(gardenMeshes.get(key).clone());
-}
-export function bench(){
- return gardenProp('bench',b=>{
-  b.box(0,.5,0,1.7,.12,.55,0xa18357);
-  b.box(0,.83,-.23,1.7,.42,.10,0xa18357);
-  for(const x of [-.65,.65])b.box(x,.23,0,.12,.46,.4,0x4a5151);
- });
-}
+export function bench(seed=1,options={}){return streetProp('bench',seed,options);}
 export function crate(){return industrial({kind:'crate'}).group;}
-function lamppost(){let g=new T.Group(),solid=new T.Group();g.add(solid);box(solid,0,2.1,0,.12,4.2,.12,0x60696a);box(solid,.32,4.1,0,.75,.1,.12,0x60696a);box(solid,.62,4.02,0,.3,.12,.25,0xffe6a4).material=lampHead;let beam=new T.Mesh(beamGeometry,beamMaterial);beam.position.set(.62,2.015,0);beam.visible=false;beam.userData.noShadow=true;beam.raycast=()=>{};g.add(beam);g.userData.beam=beam;g.userData.selection=solid;return g;}
-function litterBin(){let g=new T.Group();box(g,0,.52,0,.5,1.04,.5,0x4d6359);box(g,0,1.07,0,.6,.1,.6,0x35443d);return g;}
-function postbox(){let g=new T.Group();box(g,0,.6,0,.55,1.2,.48,0xb72d27);box(g,0,1.23,0,.63,.1,.56,0x8e231f);box(g,0,.95,.25,.3,.04,.02,0x242b2c);return g;}
-function roadSign(){let g=new T.Group();box(g,0,1.5,0,.09,3,.09,0x777e7a);box(g,0,2.65,0,.85,.55,.08,0xe4e4dc);box(g,0,2.65,.05,.62,.32,.02,0x466c90);return g;}
-function shrub(seed){
- const r=rng(seed),palette=[0x557848,0x65894c,0x486c48];
- const colours=Array.from({length:3},()=>palette[Math.floor(r()*3)]);
- return gardenProp(colours.join(','),b=>{
-  colours.forEach((c,i)=>b.part(leaf,[(i-1)*.35,.55,0],[.55,.65,.55],c));
- });
+function streetObject(kind,seed,options){
+ const solid=streetProp(kind,seed,options);
+ let group=solid;
+ const driver=solid.userData.driver;
+ if(kind==='lamppost'){
+  group=new T.Group().add(solid);
+  box(solid,.62,4.02,0,.3,.096,.25,0xffe6a4).material=lampHead;
+  const beam=new T.Mesh(beamGeometry,beamMaterial);
+  beam.position.set(.62,2.015,0);beam.visible=false;beam.userData.noShadow=true;beam.raycast=()=>{};
+  group.add(beam);group.userData.beam=beam;group.userData.selection=solid;
+ }
+ const size=kind==='lamppost'?[.16,.16]:kind==='postbox'?[.55,.48]:kind==='bicycle'?[1.45,.62]:null;
+ return {group,driver,colliders:size?[{x:0,z:0,w:size[0],d:size[1]}]:[]};
 }
-function planter(){
- return gardenProp('planter',b=>{
-  b.box(0,.22,0,1.25,.44,.55,0x9a7958);
-  b.box(0,.5,0,1.1,.2,.4,0x527947);
-  for(const x of [-.35,0,.35])b.box(x,.68,0,.15,.17,.15,0xe8c5a5);
- });
-}
-function picnicTable(){
- return gardenProp('picnic-table',b=>{
-  b.box(0,.78,0,1.7,.1,.8,0x997855);
-  for(const z of [-.65,.65]){
-   b.box(0,.46,z,1.7,.1,.3,0x997855);
-   for(const x of [-.6,.6])b.box(x,.23,z,.09,.46,.09,0x6b5945);
-  }
- });
-}
-function bicycle(){let g=new T.Group();for(let x of [-.65,.65]){let m=mesh(g,wheel,0x303636,x,.36,0);m.rotation.x=Math.PI/2;m.scale.set(1,1,.35);}box(g,0,.65,0,1.25,.08,.08,0x537989);box(g,0,.95,0,.08,.65,.08,0x537989);return g;}
-function pallet(){let g=new T.Group();for(let z of [-.35,0,.35])box(g,0,.15,z,1.2,.15,.2,0xa48660);for(let x of [-.45,.45])box(g,x,.06,0,.15,.12,1,0x806848);return g;}
 function buildingSign(group,label,width,y,z,x=0){
  let canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
  let ctx=canvas.getContext('2d');if(!ctx)throw Error('Cannot create building sign.');
@@ -459,19 +431,37 @@ export function commercialBuilding(kind,seed,layout,hall,options){
  buildingSign(building.group,label,width,y,building.d/2+.22);
  return building;
 }
-export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
+export function generate(kind,seed=1,layout,treeStyle,personOptions,options={}){
+ if(Object.hasOwn(streetDesigns,kind))return streetObject(kind,seed,options);
+ const model=buildObject(kind,seed,layout,treeStyle,personOptions,options);
+ const direct=kind==='person'||kind==='house'||isCommercialPlan(kind)&&!['garage','greenhouse','garden-shed'].includes(kind)||
+  kind==='interior-rug'||kind==='interior-custom'&&isRug(options);
+ if(!direct){
+  let paint;
+  if(options.objectColour||options.accentColour){
+   if(['car','saloon','hatchback','sports-car','4x4-truck','lorry'].includes(kind))paint=roadVehiclePaint(seed);
+   else if(kind==='f40')paint=f40Paint(seed).paint;
+   else if(kind==='light-truck'||kind==='van')paint=model.group.children[0].material.color.getHex();
+   else if(isIndustrial(kind))paint=industrialSpec({...options,kind,seed}).paint;
+   else if(kind==='forklift')paint=0xe6a923;
+  }
+  applyObjectPalette(model.group,kind,seed,options,paint);
+ }
+ return model;
+}
+function buildObject(kind,seed,layout,treeStyle,personOptions,options){
  if(isServiceSite(kind))return fitDoors(serviceSite(kind,seed,buildingSign),options);
  if(Object.hasOwn(golfItems,kind))return golfItem(kind,seed);
  if(kind==='football')return football();
  if(isInteriorItem(kind))return interiorItem(kind,seed,options);
- if(kind==='interior-custom'&&isRug(options))return interiorItem('interior-rug',seed);
+ if(kind==='interior-custom'&&isRug(options))return interiorItem('interior-rug',seed,options);
  if(kind==='interior-custom')return customInteriorItem(options.interiorPieces,options.interiorLight);
  if(isIndustrial(kind))return industrial({kind,seed,containerSize:options.containerSize,containerColour:options.containerColour,doorsOpen:options.doorsOpen,skipColourSeed:options.skipColourSeed});
  if(kind==='f40')return f40(seed);
  if(kind==='forklift')return forklift();
  if(kind==='light-truck')return lightTruck(seed,options.lightTruckColour);
  if(kind==='van')return van(options.vanColour??vanSeedColour(seed));
- if(kind==='person')return person(personOptions,seed);
+ if(kind==='person')return person(personOptions,seed,options);
  if(kind==='harbour12')return fitDoors(harbour12(),options);
  if(kind==='harbour18'||kind==='harbour24')return fitDoors(cruiser(kind,seed),options);
  if(kind==='a320')return airbus(seed);
@@ -482,9 +472,9 @@ export function generate(kind,seed,layout,treeStyle,personOptions,options={}){
  if(kind==='garden-shed')return gardenShed(seed,layout,options);
  if(kind==='greenhouse')return fitDoors(greenhouse(seed,layout,options),options);
  if(isCommercialPlan(kind))return fitDoors(commercialBuilding(kind,seed,layout,options.hall,options),options);
- let generators={tree:s=>tree(s,layout,treeStyle),car,saloon:s=>vehicle('saloon',s),hatchback:s=>vehicle('hatchback',s),'sports-car':s=>vehicle('sports-car',s),'4x4-truck':s=>vehicle('4x4-truck',s),lorry:s=>vehicle('lorry',s),bench,lamppost,'litter-bin':litterBin,postbox,'road-sign':roadSign,shrub,planter,'picnic-table':picnicTable,bicycle,pallet},f=generators[kind];
+ let generators={tree:s=>tree(s,layout,treeStyle),car,saloon:s=>vehicle('saloon',s),hatchback:s=>vehicle('hatchback',s),'sports-car':s=>vehicle('sports-car',s),'4x4-truck':s=>vehicle('4x4-truck',s),lorry:s=>vehicle('lorry',s)},f=generators[kind];
  if(!f)throw Error(`Unknown object type: ${kind}`);
- let bounds={car:[2.1,4.45],saloon:[2.1,4.45],hatchback:[2.1,4.1],'sports-car':[2.2,4.25],'4x4-truck':[2.6,4.85],lorry:[2.5,6.7],lamppost:[.16,.16],postbox:[.55,.48],dumpster:[1.6,.85]},size=bounds[kind];
+ let bounds={car:[2.1,4.45],saloon:[2.1,4.45],hatchback:[2.1,4.1],'sports-car':[2.2,4.25],'4x4-truck':[2.6,4.85],lorry:[2.5,6.7]},size=bounds[kind];
  const group=f(seed);
  if(kind==='tree'){
   const {trunk}=group.userData,diameter=2*trunk.radius;

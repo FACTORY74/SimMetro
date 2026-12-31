@@ -1,3 +1,4 @@
+import {validDesign} from './prop-design.js';
 import {golfItems} from './golf.js';
 import {isServiceSite} from './service-sites.js';
 import {treeSpecies,validRemovedTrees} from './trees.js';
@@ -24,7 +25,7 @@ export function validObjectRecords(records,limit=1_000_000){
  if(!Array.isArray(records)||records.length>limit)return false;
  let ids=new Set();
  for(let record of records){
-  if(!record||typeof record.id!=='string'||ids.has(record.id)||!validContainerOptions(record)||!validSkipOptions(record)||!validLightTruckOptions(record)||!validVanOptions(record)||!validInteriorOptions(record)||!isServiceSite(record.kind)&&!isCommercialPlan(record.kind)&&!isIndustrial(record.kind)&&!isInteriorItem(record.kind)&&!Object.hasOwn(golfItems,record.kind)&&!['interior-custom','person','house','tree','car','saloon','hatchback','sports-car','f40','forklift','light-truck','4x4-truck','cessna','a320','harbour12','harbour18','harbour24','bench','lamppost','litter-bin','football','postbox','road-sign','shrub','planter','picnic-table','gazebo','pergola','van','lorry','bicycle','pallet'].includes(record.kind)||
+  if(!record||typeof record.id!=='string'||ids.has(record.id)||!validDesign(record)||!validContainerOptions(record)||!validSkipOptions(record)||!validLightTruckOptions(record)||!validVanOptions(record)||!validInteriorOptions(record)||!isServiceSite(record.kind)&&!isCommercialPlan(record.kind)&&!isIndustrial(record.kind)&&!isInteriorItem(record.kind)&&!Object.hasOwn(golfItems,record.kind)&&!['interior-custom','person','house','tree','car','saloon','hatchback','sports-car','f40','forklift','light-truck','4x4-truck','cessna','a320','harbour12','harbour18','harbour24','bench','lamppost','litter-bin','football','postbox','road-sign','shrub','planter','picnic-table','gazebo','pergola','van','lorry','bicycle','pallet'].includes(record.kind)||
    record.name!==undefined&&(typeof record.name!=='string'||[...record.name].length>80)||
    record.openDoors!==undefined&&!validOpenDoors(record)||
    record.garageDoors!==undefined&&(record.kind!=='garage'||!Number.isInteger(record.garageDoors)||record.garageDoors<0||record.garageDoors>7)||

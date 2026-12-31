@@ -1,4 +1,5 @@
-import {tinted} from '../../rendering/tinted.js';
+import {surfaceMaterial} from '../../rendering/finishes.js';
+
 import * as T from 'three';
 import {rng} from '../../world/world.js';
 
@@ -19,6 +20,19 @@ export function hallMaterial(kind){
    ctx.fillStyle='hsl(0,0%,'+light+'%)';
    ctx.fillRect(col*32+(row%2)*16,16*row,30.7,14.4);
   }
+ }else if(kind==='slate'||kind==='stone'){
+  const rows=kind==='stone'?8:12;
+  ctx.fillStyle='#575452';ctx.fillRect(0,0,256,256);
+  for(let j=0;j<rows;j++)for(let i=-1;i<8;i++){
+   const x=i*32+j%2*16,y=j*256/rows;
+   ctx.fillStyle='hsl(0,0%,'+(76+random()*22)+'%)';
+   ctx.fillRect(x,y,31,256/rows-1.6);
+   ctx.fillStyle='rgba(30,25,18,.19)';ctx.fillRect(x,y,31,2);
+  }
+ }else if(kind==='render'){
+  ctx.fillStyle='#f7f7f7';ctx.fillRect(0,0,256,256);
+  ctx.fillStyle='rgba(83,72,64,.13)';
+  for(let i=0;i<16000;i++)ctx.fillRect(random()*256,random()*256,1,1);
  }else if(kind!=='felt'){
   const rib=ctx.createLinearGradient(0,0,32,0);
   for(const [t,colour] of [[0,'#aaa'],[.12,'#999'],[.22,'#fff'],[.76,'#eee'],[.9,'#bbb'],[1,'#aaa']])rib.addColorStop(t,colour);
@@ -35,8 +49,8 @@ export function hallMaterial(kind){
  }
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
  map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
- map.repeat.set(...({brick:[.55,.8],metal:[.45,1],roof:[.56,.16],felt:[.21,.21]})[kind]);
- const material=tinted(new T.MeshLambertNodeMaterial({map,bumpMap:map,bumpScale:kind==='brick'?.006:.018}));
+ map.repeat.set(...({render:[1,1],stone:[.39,.61],slate:[.45,.5],brick:[.55,.8],metal:[.45,1],roof:[.56,.16],felt:[.21,.21]})[kind]);
+ const material=surfaceMaterial(kind,map,true);
  materials.set(kind,material);return material;
 }
 

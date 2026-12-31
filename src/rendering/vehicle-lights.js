@@ -27,8 +27,8 @@ export function createVehicleLights(scene){
   return {spot,side};
  }));
  let previous=null;
- return function update(time,cameraPosition,traffic,driven){
-  const brightness=streetlightBrightness(time),on=brightness>0;
+ return function update(time,cameraPosition,traffic,driven,rain=0){
+  const brightness=Math.max(streetlightBrightness(time),T.MathUtils.smoothstep(rain,.35,.85)*.57),on=brightness>0;
   head.emissiveIntensity=3*brightness;
   tail.emissiveIntensity=1.05*brightness;
   const player=driven?.userData.lamps?driven:null;

@@ -8,7 +8,7 @@ const dark=0x283138,metal=0x89969e,light=0xd7ddda,red=0xc43d26,yellow=0xf5ae20,c
 const sides=[-1,1],cube=new T.BoxGeometry();
 const baseMaterial=new T.MeshLambertMaterial({color:0x999b93});
 function containerDoor(w,d,h,paint,side){
- const door=assembly(),center=-side*w/4,trim=new T.Color(paint).multiplyScalar(.64).getHex();
+ const door=assembly('paint'),center=-side*w/4,trim=new T.Color(paint).multiplyScalar(.64).getHex();
  door.box(center,h/2,.035,w/2-.035,h-.1,.07,paint);
  for(let i=0;i<5;i++)door.box(center+(i-2)*.12,h/2,.078,.026,h-.22,.02,trim);
  const handle=-side*(w/4-.18);
@@ -23,7 +23,7 @@ function containerDoor(w,d,h,paint,side){
  return pivot;
 }
 function containerInterior({w,d,h,paint}){
- const interior=assembly(),trim=new T.Color(paint).multiplyScalar(.64).getHex();
+ const interior=assembly('timber'),trim=new T.Color(paint).multiplyScalar(.64).getHex();
  const boards=Math.ceil((w-.2)/.13),boardWidth=(w-.2)/boards;
  for(let i=0;i<boards;i++){
   const x=-(w-.2)/2+(i+.5)*boardWidth;
@@ -167,6 +167,13 @@ function bin({box,cylinder,local},wheelie){
  box(0,h+.041,0,w+.04,.09,d+.045,lid);
  for(let i=-2;i<=2;i++)box(i*w*.19,h+.1,0,.032,.035,d*.83,lid);
  box(0,h+.06,-d*.52,w*.91,.056,.074,dark);
+ if(!wheelie){
+  for(const s of sides){
+   for(const x of [-.62,-.42,.42,.62])box(x,.585,s*(d/2-.022),.036,.74,.032,0x417d70);
+   box(0,.18,s*(d/2-.022),1.49,.05,.036,0x264f48);
+   box(s*.635,.91,d/2+.002,.13,.08,.012,0xe3b34e);
+  }
+ }
  box(0,.72,d/2-.021,.28,.18,.023,light);
  box(0,.73,d/2-.007,.2,.038,.012,paint);
 }
@@ -258,33 +265,58 @@ const yard={
   cylinder(0,.745,0,.036,.01,orange);
   cylinder(0,.75,0,.024,.001,dark);
  },
- bollard({cylinder}){
+ bollard({cylinder},{seed}){
   cylinder(0,.045,0,.14,.09,dark);cylinder(0,.52,0,.092,1,yellow);
   for(const y of [.42,.76])cylinder(0,y,0,.094,.135,dark);
   cylinder(0,.95,0,.095,.06,light);
+  cylinder(0,1.027,0,.091,.026,yellow,.067);
+  if(seed%2)for(const y of [.21,.58])cylinder(0,y,0,.094,.028,light);
+  for(const s of sides)for(const t of sides)cylinder(s*.08,.097,t*.08,.014,.019,metal);
  },
- 'wheel-stop'({box}){
+ 'wheel-stop'({box,cylinder},{seed}){
   box(0,.065,0,1.65,.13,.18,dark);
-  for(const x of [-.6,-.2,.2,.6])box(x,.072,0,.21,.13,.184,yellow);
+  const count=seed%2?4:3;
+  for(let i=0;i<count;i++)box((i-(count-1)/2)*1.6/count,.072,0,.21,.13,.184,yellow);
+  for(const x of [-.76,.76])cylinder(x,.133,0,.024,.012,metal);
  },
- 'bike-rack'({box,beam}){
+ 'bike-rack'({box,beam},{seed}){
   for(const s of sides)box(0,.04,s*.36,2.4,.08,.08,metal);
-  for(let i=-2;i<=2;i++){
-   for(const s of sides)beam([i*.54,0,s*.36],[i*.54,.72,s*.28],.045,light);
-   box(i*.54,.72,0,.045,.045,.6,light);
+  const count=4+(seed>>>0)%3;
+  for(let i=0;i<count;i++){
+   const x=(i/(count-1)-.5)*2.16;
+   for(const s of sides){
+    beam([x,0,s*.36],[x,.72,s*.28],.045,light);
+    box(x,.089,s*.354,.087,.044,.078,dark);
+   }
+   box(x,.72,0,.045,.045,.6,light);
   }
  },
- 'tool-chest'({box,cylinder}){
+ 'tool-chest'({box,cylinder,local},{seed}){
   box(0,.52,0,1.06,.78,.55,red);box(0,.94,0,1.1,.07,.58,dark);
-  for(let i=0;i<5;i++)box(0,.27+i*.14,.28,.93,.035,.02,light);
-  for(const s of sides)for(const t of sides)cylinder(s*.44,.07,t*.2,.067,.14,dark);
+  const rows=4+(seed>>>0)%3,step=.69/rows;
+  for(let i=0;i<rows;i++){
+   const y=.18+step*(i+.5);
+   box(0,y,.277,1,step-.008,.018,0xa33123);
+   box(0,y+step*.22,.293,.91,.022,.021,light);
+   box(.39,y-step*.14,.29,.117,.029,.01,dark);
+  }
+  for(const s of sides)for(const t of sides){
+   box(s*.44,.135,t*.2,.037,.076,.092,metal);
+   local(s*.44,.065,t*.2,0,0,Math.PI/2,()=>{
+    cylinder(0,0,0,.065,.05,dark);cylinder(0,0,0,.031,.055,metal);
+   });
+  }
  },
- 'utility-cabinet'({box}){
+ 'utility-cabinet'({box},{seed}){
   box(0,.12,0,1.25,.24,.65,concrete);box(0,.94,0,1.2,1.45,.59,0x485c51);
   for(const s of sides){
    box(s*.29,.95,.3,.56,1.32,.03,0x607266);
    for(let i=0;i<5;i++)box(s*.29,1.25+i*.05,.32,.4,.021,.014,dark);
    box(s*.09,.94,.32,.03,.16,.02,light);
+   for(const y of [.47,1.46])box(s*.559,y,.319,.031,.117,.027,metal);
+   if(seed%2===0)for(let i=0;i<4;i++)box(s*.29,.4+i*.044,.321,.398,.016,.014,dark);
+   box(s*.31,1.04,.322,.17,.099,.008,yellow);
+   box(s*.31,1.04,.328,.111,.019,.006,dark);
   }
  },
  transformer({box,cylinder}){
@@ -355,16 +387,20 @@ const builders={
  barrel,skip,dumpster:a=>bin(a,false),'wheelie-bin':a=>bin(a,true),crate,'solar-array':solar
 };
 export function industrial(record){
- const spec=industrialSpec(record),{w,d,pad}=spec,group=new T.Group(),body=assembly();
+ const spec=industrialSpec(record),{w,d,pad}=spec,group=new T.Group();
+ const finish=['timber-stack','crate','pallet'].includes(record.kind)?'timber':
+  ['k-rail','wheel-stop'].includes(record.kind)?'concrete':'paint';
+ const body=assembly(finish);
+ spec.seed=record.seed??1;
  const result={group,w,d,colliders:[{x:0,z:0,w,d}]};
  if(record.kind==='wind-turbine'){
   const {head,blades}=turbine(body,group);
   result.rotor={head,blades};
-  blades.rotation.z=record.seed%6;
+  blades.rotation.z=spec.seed%6;
   result.spin=(yaw,phase)=>{
    // Wind direction is in world space. The tower can also rotate in the editor.
    head.rotation.y=yaw==null?0:yaw-group.rotation.y;
-   blades.rotation.z=record.seed%6+phase;
+   blades.rotation.z=spec.seed%6+phase;
   };
  }else if(record.kind==='iso-container')Object.assign(result,container(body,spec,group,record,result.colliders));
  else builders[record.kind](body,spec);

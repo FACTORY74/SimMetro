@@ -1,5 +1,5 @@
-export function officeExterior(add,plan){
- const {architecture,w,d,rise,levels}=plan,{wall,accent,frame}=architecture.colours;
+export function officeExterior(add,plan,colours=plan.architecture.colours){
+ const {architecture,w,d,rise,levels}=plan,{wall,accent,frame}=colours;
  const {canopyDepth,canopyWidth,roofLift,bandHeight}=architecture;
  const top=rise*levels,front=d/2;
  for(const r of plan.roofs){

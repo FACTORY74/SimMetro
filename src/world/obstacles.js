@@ -26,6 +26,8 @@ export function furnitureCollider(boxes){
 }
 
 export const barriers={
+ 'low-wall':{width:.36,height:.9,cap:.18},
+ 'high-wall':{width:.42,height:2,cap:.21},
  'short-hedge':{width:.8,height:.9,cap:.4},
  'tall-hedge':{width:1.05,height:1.8,cap:.4},
  'picket-fence':{width:.09,height:1.05,cap:.085},

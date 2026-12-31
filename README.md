@@ -4,6 +4,29 @@
 
 SimMetro is a browser-based 3D world and exploration project, including Alderney and a starter town. Walk, drive or fly through procedurally rendered landscapes with roads, buildings, vehicles, traffic and changing weather; Alderney also has boats.
 
+[Compare four Alderney views before and after the graphics update](progress/graphics/index.html). Open the HTML file locally with the PNGs alongside it.
+
+In the object editor, use **Another seed** to vary the selected design. Choosing a colour locks it across seed changes. **Default colours** releases the colour locks. For planters, set **Trough style** and **Planting** independently or leave either on **From seed**.
+
+Browse the rendered [planter combinations](progress/graphics/planters.png), [street and garden objects](progress/graphics/props.png) and [interior and yard objects](progress/graphics/indoors.png).
+
+Under **Edit > Features**, choose a short or tall hedge, low wall (0.9 m) or high wall (2 m). Select a finish and seed, then use **Draw feature**. Choose straight or curved segments before placing each endpoint. Select an existing boundary to change its colours or finish. [Preview the hedge and wall finishes](progress/graphics/boundaries.png).
+
+For a **Flower bed**, choose daisies, lavender, tulips or mixed planting and select stone, timber, brick or no edging. Draw at least three corners, then finish the bed. Lock foliage and flower colours to keep them while trying other seeds. [Preview all 16 flowerbed combinations](progress/graphics/flowerbeds.png).
+
+Choose **Graphics** and **Season** before entering either world. The browser remembers both choices. Automatic uses Low on coarse-pointer devices and High elsewhere. Reload to change the preset. Seasonal colour affects foliage and ground cover.
+
+| Preset | Shadow map | Shadow width | Pixel ratio cap | WebGPU effects |
+| --- | ---: | ---: | ---: | --- |
+| Low | 1024 | 72 m | 1 | Basic lighting and wet surfaces |
+| Medium | 1536 | 92 m | 1.25 | Adds grass movement, cloud shading and tyre spray |
+| High | 2048 | 112 m | 1.5 | Adds ambient occlusion, bloom, crown detail and exterior weathering |
+| Ultra | 4096 | 160 m | 2 | Adds light shafts and higher resolution ambient occlusion |
+
+Adaptive resolution still applies. WebGL skips the screen-space effects. Water and polished surfaces use an approximation of reflected sky and sun. The seasons are colour treatments. Rain wets surfaces progressively and they dry after the rain stops.
+
+Use **Coastal footpath**, **Victoria Street**, **Industrial estate** and **Harbour 12 mooring** in the Alderney destination menu to revisit the comparison cameras. Set clear weather and 15:30. Add `?perf` to the local URL for timing information. The captures are development snapshots taken during streaming, so moving objects and detail levels can differ.
+
 ![Walking among placed people on an Alderney footpath](progress/2026-12-28.png)
 
 ![Animated view of traffic in Starter town](progress/2026-12-21.gif)
@@ -102,11 +125,11 @@ Both worlds use the Three.js r188 WebGPU renderer with a WebGL fallback. Open th
 
 Vehicles and buildings use a single source model per variant. Scattered landscape trees are independent of terrain tiles: a worker generates them in 64 m cells, nearest first, out to 900 m. Each tree picks its own level by distance: the full model with wind sway to 180 m, a simplified model to 400 m, then a plain crown. Without workers, cells are generated on the main thread within the frame budget. The terrain quadtree controls ground resolution. Object chunks and nearby interiors stream independently. Windows become transparent as the interior appears and write depth as opaque surfaces once it disappears.
 
-During free flight and aircraft operation, nearby models are built nearest and ahead first, within a per-frame time budget that shrinks when frames run long. Flying out of range cancels pending work. Until a model is ready, buildings, trees, containers, tanks and towers show as instanced low-detail massing. Their chunks are prefetched out to 900 m, nearest first. Proxies cast no shadows and are not shown while the full world is loaded for editing. Terrain streaming builds at most one tile per frame outside forced refreshes. Startup prepares representative shaders for the loaded world, including harbour surfaces and vessels.
+During free flight and aircraft operation, nearby models are built nearest and ahead first, within a per-frame time budget that shrinks when frames run long. Completed vegetation cells are also prepared within that budget. Flying out of range cancels pending work. Until a model is ready, buildings, trees, containers, tanks and towers show as instanced low-detail massing. Their chunks are prefetched out to 900 m, nearest first. Proxies cast no shadows and are not shown while the full world is loaded for editing. Vegetation, proxy and turbine instance buffers use explicit update ranges rather than WebGPU's unconditional dynamic-buffer uploads. Terrain streaming builds at most one tile per frame outside forced refreshes. Startup prepares representative shaders for the loaded world, including harbour surfaces and vessels.
 
 When object chunks change, affected grass tiles refresh one at a time within the same budget; grass around newly loaded or removed objects can briefly be out of date. Editor changes still update grass immediately.
 
-Open [the local performance display](http://127.0.0.1:8001/?perf) for the longest frame in the reporting interval, queued models, CPU timings, and GPU time when supported. Compare steady views after streaming and shader compilation settle. Its **Flight benchmark** button flies a fixed route west across Alderney and reports load times and frame times, also as `window.simmetroBenchmark`.
+Open [the local performance display](http://127.0.0.1:8001/?perf) for the longest frame in the reporting interval, queued models, CPU timings (including scene updates and scheduled work), and GPU time when supported. Compare steady views after streaming and shader compilation settle. Its **Flight benchmark** button flies a fixed route west across Alderney and reports load times and frame times, also as `window.simmetroBenchmark`.
 
 ## People
 

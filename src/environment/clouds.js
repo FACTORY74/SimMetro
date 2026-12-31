@@ -1,14 +1,15 @@
+import {profile} from '../rendering/quality.js';
 import * as T from 'three';
 import {rng} from '../world/world.js';
 import {cloudCoverage,cloudPosition,createCloudField,moveCloudField,cloudExtent,cloudDetail} from './cloud-field.js';
 
 export function createClouds(scene){
- const field=createCloudField(),geometry=new T.IcosahedronGeometry(1,0);
+ const field=createCloudField(),geometry=new T.IcosahedronGeometry(1,profile.ao?1:0);
  const positions=geometry.attributes.position,colours=[],a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
  for(let i=0;i<positions.count;i+=3){
   a.fromBufferAttribute(positions,i);b.fromBufferAttribute(positions,i+1);c.fromBufferAttribute(positions,i+2);
   const normal=b.sub(a).cross(c.sub(a)).normalize();
-  const shade=.77+.18*Math.max(0,normal.y)-.13*Math.max(0,-normal.y)+.08*Math.max(0,normal.x);
+  const shade=.74+.32*Math.max(0,normal.y)-.13*Math.max(0,-normal.y)+.08*Math.max(0,normal.x);
   for(let j=0;j<3;j++)colours.push(shade*.96,shade*.98,shade);
  }
  geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3));

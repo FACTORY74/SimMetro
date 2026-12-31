@@ -153,13 +153,17 @@ export function drawRoadSurface(canvas,{runs,junctions},left,top,scale){
   // Build shoulders, then fill the entire class so junctions join cleanly.
   for(const {road:r,line} of group){
    const w=Math.max(r.width,1.25/scale);
-   stroke(ground,line,w+.62,r.surface==='earth'?'#907950':'#877f70');
+   if(detail&&r.surface==='earth'){
+    stroke(ground,line,w+.86,'rgba(126,122,68,.38)');
+    stroke(ground,line,w+.58,'rgba(155,130,85,.68)');
+   }else stroke(ground,line,w+.62,r.surface==='earth'?'#907950':'#877f70');
    stroke(ground,line,w+.24,r.surface==='earth'?'#a58e67':'#514f48');
   }
   for(const {road:r,line} of group){
    const w=Math.max(r.width,1.25/scale);
    const colour=r.surface==='earth'?(rank?'#b79b72':'#c4ae88'):rank<3&&r.surface==='paved'?'#a59f93':rank===3?'#55575a':'#696965';
    stroke(ground,line,w,colour);
+   if(detail&&rank===0&&r.surface==='earth')stroke(ground,line,w*.57,'rgba(235,209,159,.32)');
    if(rank===1&&r.surface==='earth')stroke(ground,line,w*.32,'#918956');
   }
  }

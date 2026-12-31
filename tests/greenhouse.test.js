@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import './three-loader.js';
 import {buildGreenhousePlan,greenhousePlans,greenhouseItems} from '../src/world/greenhouse.js';
+import {buildingInteriorState} from '../src/world/interior-streaming.js';
 import {commercialSize,buildCommercialPlan} from '../src/world/commercial-plans.js';
 import {buildingBlocked,buildingFloor} from '../src/world/plan-geometry.js';
 import {addWorldObject,validObjectRecords} from '../src/world/objects.js';
@@ -13,6 +15,39 @@ import {splitObjectChunks,mergeObjectChunks} from '../src/world/object-chunks.js
 
 const greenhouse={width:12.5,length:30,height:5};
 const record={kind:'greenhouse',id:'g',seed:3,x:58,z:3,yaw:Math.PI/2,greenhouse};
+const {greenhouse:makeGreenhouse}=await import('../src/assets/buildings/greenhouse.js');
+
+test('greenhouse glass stays opaque until the interior fades in',()=>{
+ const ctx=new Proxy({},{get:(target,key)=>target[key]??(()=>ctx)}),previous=globalThis.document;
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  for(const {id} of greenhousePlans){
+   const model=makeGreenhouse(3,id),skin=model.group.children.find(child=>child.userData.owned?.includes(child.material));
+   const material=skin.material,radius=Math.hypot(model.w,model.d)/2;
+   assert.equal(material.transparent,false,id);
+   assert.equal(material.opacity,1,id);
+   assert.equal(material.depthWrite,true,id);
+   const preload=buildingInteriorState(radius+40,model.w,model.d,0,1);
+   assert.equal(preload.load,true,id);
+   assert.equal(preload.visibility,0,id);
+   model.setInteriorVisible(preload.visibility);
+   assert.equal(material.transparent,false,id);
+   const reveal=buildingInteriorState(radius+30,model.w,model.d,preload.visibility,.3);
+   model.setInteriorVisible(reveal.visibility);
+   assert.equal(material.transparent,true,id);
+   assert.ok(material.opacity>0&&material.opacity<1,id);
+   model.setInteriorVisible(1);
+   assert.ok(Math.abs(material.opacity-(id==='tunnel'?.36:.13))<1e-8,id);
+   model.setInteriorVisible(0);
+   assert.equal(material.opacity,1,id);
+   assert.equal(material.transparent,false,id);
+   assert.equal(material.depthWrite,true,id);
+   for(const resource of skin.userData.owned)resource.dispose();
+  }
+ }finally{
+  if(previous===undefined)delete globalThis.document;else globalThis.document=previous;
+ }
+});
 
 test('all greenhouse styles scale to the footprint with a clear entrance and growing aisles',()=>{
  for(const [seed,{id}] of greenhousePlans.entries()){

@@ -1,3 +1,4 @@
+import {wet,cloudLight,reflection,foliage} from './climate.js';
 import * as T from 'three';
 import {attribute,uniform,uniformArray,texture,textureLoad,positionWorld,normalWorldGeometry,
  vec2,vec3,vec4,ivec2,float,mix,smoothstep,fract,select,normalView,positionView,faceDirection} from 'three/tsl';
@@ -94,7 +95,8 @@ export function createGroundMaterial(origin,land,edits){
  weights.forEach((weight,i)=>{
   if(i!==6)tint=tint.add(uniform(palette[i]).sub(base).mul(weight).mul(mask));
  });
- const paint=paintLayer(uniforms.coverPaint.value,palette,point);
+ const fringe=vec2(groundNoise(point.mul(4)),groundNoise(point.mul(5).add(8))).sub(.5).mul(.21);
+ const paint=paintLayer(uniforms.coverPaint.value,palette,point.add(fringe));
  tint=tint.mul(paint.a.oneMinus()).add(paint.rgb);
  const dry=smoothstep(-.3,1.4,p.y).max(mask);
  const mineral=b.x.add(b.y).mul(mask).max(dry.oneMinus());
@@ -102,13 +104,31 @@ export function createGroundMaterial(origin,land,edits){
  const sample=groundSampler(uv);
  const grass=sample(map(detail.color,detail.height)),bed=sample(map(detail.seabedColor,detail.seabedHeight));
  const beach=sample(map(detail.sandColor,detail.sandHeight));
- const surface=mix(mix(grass.rgb,bed.rgb,mineral),beach.rgb,sand);
+ const shortRange=smoothstep(.012,.078,point.fwidth().length()).oneMinus();
+ const grit=groundNoise(point.mul(48)).sub(.5).mul(shortRange);
+ const blades=groundNoise(point.mul(vec2(42,15))).sub(.5).mul(shortRange);
+ const surface=mix(mix(grass.rgb.mul(blades.mul(.45).add(1)),bed.rgb,mineral),beach.rgb,sand)
+  .mul(grit.mul(.38).add(1));
  const relief=mix(mix(grass.a.mul(.055),bed.a.mul(.04),mineral),beach.a.mul(.025),sand);
  const rock=map(detail.rock),slope=normalWorldGeometry.abs();
  const cliff=mix(groundSampler(p.zy.div(6))(rock),groundSampler(p.xy.div(6))(rock),slope.z);
  const steep=smoothstep(.4,.85,slope.y).oneMinus();
  const variation=groundNoise(point.mul(.025)).mul(.2).add(groundNoise(point.mul(.22)).mul(.1)).add(.88);
- material.colorNode=tint.mul(mix(surface,cliff.rgb,steep)).mul(variation);
+ const tidal=smoothstep(-.15,1.3,p.y).oneMinus();
+ const moisture=wet.mul(.76).max(tidal);
+ const strata=p.y.mul(9).add(groundNoise(point.mul(.17)).mul(5)).sin().mul(.075).add(1);
+ const crop=a.w.mul(mask).mul(paint.a.oneMinus());
+ const furrows=point.x.mul(6.3).add(point.y.mul(2)).sin().mul(.105).mul(crop)
+  .mul(smoothstep(.12,.48,point.fwidth().length()).oneMinus()).add(1);
+ const leafCover=a.x.add(a.y).add(a.z).add(a.w).mul(mask).mul(paint.a.oneMinus());
+ const seasonal=mix(vec3(1),uniform(foliage),leafCover.mul(sand.max(steep).oneMinus()));
+ const meadow=a.z.mul(mask).mul(paint.a.oneMinus());
+ const colourShift=mix(vec3(.81,1.08,.94),vec3(1.24,1.12,.86),groundNoise(point.mul(.17)));
+ const pasture=mix(vec3(1),colourShift,meadow);
+ material.colorNode=tint.mul(pasture).mul(furrows).mul(seasonal).mul(mix(surface,cliff.rgb.mul(strata),steep))
+  .mul(variation).mul(cloudLight(point)).mul(moisture.mul(-.31).add(1));
+ material.roughnessNode=moisture.mul(-.51).add(.97);
+ material.emissiveNode=reflection().mul(moisture).mul(sand.max(steep)).mul(.035);
  material.normalNode=reliefNormal(mix(relief,cliff.a.mul(.055),steep));
  return material;
 }

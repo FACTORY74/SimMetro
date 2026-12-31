@@ -1,0 +1,54 @@
+{
+  "records": [
+    {
+      "id": "edited-tree:-53:-97",
+      "kind": "tree",
+      "x": -440.697,
+      "z": -769.422,
+      "yaw": 1.685,
+      "seed": 2887642834,
+      "treeSpecies": "conifer",
+      "treeStyle": "landscape",
+      "tileKey": "-7,-13"
+    },
+    {
+      "id": "user-1798414434924-7",
+      "kind": "charging-station",
+      "x": -430.851,
+      "z": -788.407,
+      "yaw": 2.304,
+      "seed": 8,
+      "tileKey": "-7,-13"
+    },
+    {
+      "id": "user-1798414454970-8",
+      "kind": "car-workshop",
+      "x": -416.924,
+      "z": -769.317,
+      "yaw": -3.957,
+      "seed": 11,
+      "tileKey": "-7,-13"
+    },
+    {
+      "id": "edited-tree:-49:-102",
+      "kind": "tree",
+      "x": -412.888,
+      "z": -805.027,
+      "yaw": 3.784,
+      "seed": 1781486522,
+      "treeSpecies": "poplar",
+      "treeStyle": "landscape",
+      "tileKey": "-7,-13"
+    },
+    {
+      "id": "user-1798738804838-0",
+      "kind": "bicycle",
+      "x": -417.202,
+      "z": -783.205,
+      "yaw": 0.785,
+      "seed": 1,
+      "tileKey": "-7,-13"
+    }
+  ],
+  "features": []
+}

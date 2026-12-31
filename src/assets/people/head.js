@@ -56,7 +56,12 @@ export function buildHead(mesh,rig,look,skinHex,detail){
  };
  if(detail<2){
   for(const side of [-1,1]){
-   patch(side*.166,.485,.043,.071,colour(look.eyeColour,.31),.016);
+   if(detail===0){
+    patch(side*.166,.485,.067,.043,colour(0xece4d7),.013);
+    patch(side*.166,.485,.034,.044,colour(look.eyeColour,.63),.022);
+    patch(side*.166,.485,.018,.03,colour(0x231e1c),.028);
+    patch(side*.166-.01,.499,.009,.009,colour(0xffffff),.033);
+   }else patch(side*.166,.485,.043,.055,colour(look.eyeColour,.31),.016);
    // Follow the temple's changing depth so a straight brow can't disappear into it.
    const brow=colour(look.hairColour,.54),thick=.058*look.brow;
    const strip=[[.073,.592,.95],[.191,.61,1],[.238,.611,.92],[.292,.6,.14]]

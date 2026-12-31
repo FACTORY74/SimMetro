@@ -1,0 +1,32 @@
+{
+  "records": [
+    {
+      "id": "user-1798498356553-walker-17",
+      "kind": "person",
+      "x": -199.281,
+      "z": -765.918,
+      "yaw": 1.283,
+      "seed": 860206848,
+      "person": {
+        "gender": "female",
+        "height": 1.7,
+        "pose": "walk",
+        "walkSpeed": 0.85,
+        "footpath": "user-road-1798498048487"
+      },
+      "tileKey": "-4,-12"
+    },
+    {
+      "id": "edited-tree:-16:-98",
+      "kind": "tree",
+      "x": -199.487,
+      "z": -707.346,
+      "yaw": 3.653,
+      "seed": 4128264974,
+      "treeSpecies": "beech",
+      "treeStyle": "landscape",
+      "tileKey": "-4,-12"
+    }
+  ],
+  "features": []
+}

@@ -1,3 +1,4 @@
+import {gardenFinish} from '../../rendering/finishes.js';
 import * as T from 'three';
 import {doorMotion} from '../../world/doors.js';
 import {buildShedPlan,shedDoorsOpen,shedHingeOffset,shedDoorOffset,setShedDoorCollision} from '../../world/garden-shed.js';
@@ -6,6 +7,7 @@ import {roomLights,ceilingLightItem} from '../../world/interior-lighting.js';
 import {addInteriorItems} from '../indoor/interior-batch.js';
 import {cube,parts,glazing,entranceSteps} from './building-parts.js';
 
+const woodFinish=gardenFinish(),metalFinish=gardenFinish(true);
 const stone=new T.MeshLambertMaterial({color:0x89877e});
 const finishes={
  'light-wood':[0xe2b877,0xc99757,0xa27543],
@@ -19,7 +21,7 @@ export function gardenShed(seed,id,options={}){
  const {w,d,eaves,roof,material}=plan,X=w/2,Z=d/2,door=plan.connections[0].width/2;
  const [face,shade,trim]=finishes[material],metal=material==='grey-metal',iron=0x242b2d;
  const felt=metal?0x48545b:[0x39443d,0x35393b,0x45423c][(seed>>>3)%3];
- const group=new T.Group(),{add,finish}=parts(group),glass=glazing(group);
+ const group=new T.Group(),{add,finish}=parts(group,undefined,metal?metalFinish:woodFinish),glass=glazing(group);
  const foundation=new T.Mesh(cube,stone);
  foundation.scale.set(w,.12,d);foundation.position.y=-.12;group.add(foundation);
  const fitAccess=entranceSteps(group,stone,d);

@@ -77,9 +77,9 @@ export function greenhouse(seed,id,options={}){
  const skin=new T.Mesh(geometry,material);
  skin.userData.noShadow=true;skin.userData.owned=[geometry,material];group.add(skin);
  const fade=createGlazingFade(skin,tunnel?.36:.13);
- // Retain a tint on the distant shell and in the asset picker.
+ // Retain a tint on the shell and in the asset picker.
  const setInteriorVisible=value=>{fade(value);material.color.setHex(tunnel?0xdce6d8:0x9abcc2);};
- setInteriorVisible(.65);
+ setInteriorVisible(0);
  const interior=()=>{
   const items=greenhouseItems(plan,seed,options.removedInterior);
   plan.activeBenches=items.benches.map(({boxes})=>{
