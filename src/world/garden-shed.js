@@ -4,6 +4,12 @@ export const shedPlans=['Apex','Pent','Offset apex'].map(name=>({
  kind:'garden-shed',id:name.toLowerCase().replace(' ','-'),name
 }));
 export const shedMaterials={'light-wood':'Light wood','mid-wood':'Mid wood','dark-wood':'Dark wood','grey-metal':'Grey metal'};
+export const shedFinishes={
+ 'light-wood':[0xe2b877,0xc99757,0xa27543],
+ 'mid-wood':[0xb37b45,0x9f693b,0x734326],
+ 'dark-wood':[0x744932,0x623c29,0x452c21],
+ 'grey-metal':[0x929da1,0x79868c,0x37434b]
+};
 export const defaultShed={width:2.44,length:1.83,material:'mid-wood'};
 // Sheds saved before the doors were operable had an open entrance.
 export const shedDoorsOpen=record=>record.doorsOpen??true;

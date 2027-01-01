@@ -24,14 +24,14 @@ test('the benchmark waits for streaming and reports the 100 FPS frame budget',()
  assert.equal(benchmark.pitch,-.2);
  benchmark.step(2008,1);
  benchmark.step(2020,1);
- benchmark.step(4000,1);
+ benchmark.step(4000,1,()=>({models:17,drawCalls:43}));
  assert.equal(benchmark.phase,'arrive');
  benchmark.step(5000,0);
  benchmark.step(6000,0);
  const report=benchmark.report;
  assert.equal(report.route,'test');
  assert.equal(report.loadTimedOut,false);
- assert.deepEqual(report.waypoints,[{x:-2,pending:1}]);
+ assert.deepEqual(report.waypoints,[{x:-2,pending:1,models:17,drawCalls:43}]);
  assert.equal(report.fullDetailSeconds,1);
  assert.equal(report.flight.frames,3);
  assert.equal(report.flight.over10,2);

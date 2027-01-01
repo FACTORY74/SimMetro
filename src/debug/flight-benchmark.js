@@ -20,7 +20,7 @@ export function createFlightBenchmark(route=flightRoute){
   yaw,pitch,
   // Call once per frame with the number of outstanding streaming jobs.
   // Returns where the camera belongs; report is set when the run ends.
-  step(now,pending){
+  step(now,pending,sample){
    phaseStart??=now;
    const interval=last===null?0:now-last;last=now;
    quietSince=pending?null:quietSince??now;
@@ -33,7 +33,7 @@ export function createFlightBenchmark(route=flightRoute){
    }else if(phase==='fly'){
     flight.push(interval);
     x=Math.max(end,start.x-speed*(now-phaseStart)/1000);
-    while(passed.length<waypoints.length&&x<=waypoints[passed.length])passed.push({x:waypoints[passed.length],pending});
+    while(passed.length<waypoints.length&&x<=waypoints[passed.length])passed.push({x:waypoints[passed.length],pending,...sample?.()});
     if(x===end){phase='arrive';phaseStart=now;quietSince=null;}
    }else if(phase==='arrive'){
     arrival.push(interval);

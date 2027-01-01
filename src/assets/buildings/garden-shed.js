@@ -1,7 +1,7 @@
 import {gardenFinish} from '../../rendering/finishes.js';
 import * as T from 'three';
 import {doorMotion} from '../../world/doors.js';
-import {buildShedPlan,shedDoorsOpen,shedHingeOffset,shedDoorOffset,setShedDoorCollision} from '../../world/garden-shed.js';
+import {buildShedPlan,shedDoorsOpen,shedHingeOffset,shedDoorOffset,setShedDoorCollision,shedFinishes} from '../../world/garden-shed.js';
 import {exteriorWallPanels,windowOpening} from '../../world/building-windows.js';
 import {roomLights,ceilingLightItem} from '../../world/interior-lighting.js';
 import {addInteriorItems} from '../indoor/interior-batch.js';
@@ -9,17 +9,10 @@ import {cube,parts,glazing,entranceSteps} from './building-parts.js';
 
 const woodFinish=gardenFinish(),metalFinish=gardenFinish(true);
 const stone=new T.MeshLambertMaterial({color:0x89877e});
-const finishes={
- 'light-wood':[0xe2b877,0xc99757,0xa27543],
- 'mid-wood':[0xb37b45,0x9f693b,0x734326],
- 'dark-wood':[0x744932,0x623c29,0x452c21],
- 'grey-metal':[0x929da1,0x79868c,0x37434b]
-};
-
 export function gardenShed(seed,id,options={}){
  const plan=buildShedPlan(seed,id,options.shed);
  const {w,d,eaves,roof,material}=plan,X=w/2,Z=d/2,door=plan.connections[0].width/2;
- const [face,shade,trim]=finishes[material],metal=material==='grey-metal',iron=0x242b2d;
+ const [face,shade,trim]=shedFinishes[material],metal=material==='grey-metal',iron=0x242b2d;
  const felt=metal?0x48545b:[0x39443d,0x35393b,0x45423c][(seed>>>3)%3];
  const group=new T.Group(),{add,finish}=parts(group,undefined,metal?metalFinish:woodFinish),glass=glazing(group);
  const foundation=new T.Mesh(cube,stone);

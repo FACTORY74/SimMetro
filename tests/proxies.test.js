@@ -112,3 +112,60 @@ test('proxy visibility changes upload only the changed instance',async()=>{
  box.getMatrixAt(0,matrix);assert.ok(matrix.getMaxScaleOnAxis()>1);
  box.getMatrixAt(1,matrix);assert.equal(matrix.getMaxScaleOnAxis(),0);
 });
+
+test('proxy readiness follows rebuilds, cell changes and complete instance capacity',async()=>{
+ const {createProxyView}=await import('../src/rendering/proxy-view.js');
+ const {Scene}=await import('three');
+ const view=createProxyView(new Scene()),origin={x:0,y:0,z:0};
+ const house={id:'house',kind:'house',seed:1,x:0,z:0,yaw:0};
+ const tanks=Array.from({length:4095},(_,i)=>({id:`tank-${i}`,kind:'fuel-tank',x:i,z:0,yaw:0}));
+ const overflow={...house,id:'overflow'};
+ view.setCell('0,0',[house,...tanks,overflow],()=>0);
+ assert.equal(view.has('house'),false);
+ view.update(()=>false,origin,0);
+ assert.equal(view.has('house'),true);
+ assert.equal(view.has('overflow'),false,'a proxy without enough capacity cannot replace a full model');
+ view.setCell('0,0',[house],()=>0);
+ assert.equal(view.has('house'),false,'the old representation is invalid as soon as its cell changes');
+ view.update(()=>false,origin,50);
+ assert.equal(view.has('house'),false,'debounced rebuilding is not ready yet');
+ view.update(()=>false,origin,100);
+ assert.equal(view.has('house'),true);
+ view.removeCell('0,0');
+ assert.equal(view.has('house'),false);
+ view.setCell('0,0',[house],()=>0);view.update(()=>false,origin,200);
+ view.clear();
+ assert.equal(view.has('house'),false);
+});
+
+test('new proxy cells cannot displace an existing complete proxy at capacity',async()=>{
+ const {createProxyView}=await import('../src/rendering/proxy-view.js');
+ const {Scene}=await import('three');
+ const view=createProxyView(new Scene()),origin={x:0,y:0,z:0};
+ const tank=id=>({id,kind:'fuel-tank',x:0,z:0,yaw:0});
+ view.setCell('first',[],()=>0);
+ view.setCell('second',Array.from({length:4096},(_,i)=>tank(`old-${i}`)),()=>0);
+ view.update(()=>false,origin,0);
+ assert.equal(view.has('old-4095'),true);
+ view.setCell('first',[tank('new')],()=>0);
+ view.update(()=>false,origin,100);
+ assert.equal(view.has('old-4095'),true);
+ assert.equal(view.has('new'),false);
+});
+
+test('building proxies preserve custom colours and opaque greenhouse massing',async()=>{
+ const {objectProxy}=await import('../src/world/object-proxies.js');
+ const {createProxyView}=await import('../src/rendering/proxy-view.js');
+ const {Scene}=await import('three');
+ const home=objectProxy({id:'h',kind:'house',seed:3,x:0,z:0,yaw:0,objectColour:'#123456',accentColour:'#abcdef'},()=>0);
+ assert.equal(home[0].colour,0x123456);assert.equal(home[1].colour,0xabcdef);
+ const shed=objectProxy({id:'s',kind:'garden-shed',seed:1,x:0,z:0,yaw:0,
+  shed:{width:2.44,length:1.83,material:'grey-metal'}},()=>0);
+ assert.equal(shed[0].colour,0x929da1);
+ const greenhouse=objectProxy({id:'g',kind:'greenhouse',seed:1,x:0,z:0,yaw:0},()=>0);
+ assert.ok(greenhouse.length>0&&greenhouse.every(part=>part.shape==='box'||part.shape==='gable'));
+ const scene=new Scene(),view=createProxyView(scene);
+ view.setCell('0,0',[{id:'g',kind:'greenhouse',seed:1,x:0,z:0,yaw:0}],()=>0);
+ view.update(()=>false,{x:0,y:0,z:0},0);
+ assert.ok(scene.children[0].children.every(mesh=>!mesh.material.transparent&&mesh.material.opacity===1));
+});

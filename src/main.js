@@ -9,7 +9,9 @@ import {createFrameScheduler,measureFrameTime} from './streaming/scheduler.js';
 import {buildPriority,distanceToBounds} from './streaming/priority.js';
 import {createFlightBenchmark} from './debug/flight-benchmark.js';
 import {createProxyCells} from './streaming/proxy-cells.js';
+import {reduceFlightDetail} from './streaming/flight-detail.js';
 import {createProxyView} from './rendering/proxy-view.js';
+import {createBuildingBatches} from './rendering/building-batches.js';
 import {createTurbineView} from './rendering/turbine-view.js';
 import {createGrassRefreshQueue} from './streaming/grass-refresh.js';
 import {createCells,createObjectCells,featureBounds} from './streaming/cells.js';
@@ -679,13 +681,15 @@ function buildEntity(r){
  return e;
 }
 const modelQueue=createModelQueue({release:model=>dispose(model.group)});
-const scheduler=createFrameScheduler([grassRefresh,vegetationStream,modelQueue],{frame:frameTime});
+const buildingBatches=createBuildingBatches(scene);
+const scheduler=createFrameScheduler([grassRefresh,vegetationStream,buildingBatches,modelQueue],{frame:frameTime});
 // Flight and aircraft never build inline. On the ground, anything close enough
 // to collide with must exist in the same frame.
 const COLLISION_RANGE=60;
 const defers=distance=>mode!=='editor'&&(mode==='fly'||!!driving?.entity.aircraft||distance>=COLLISION_RANGE);
 function createEntity(r,e=buildEntity(r)){
  enableObjectShadows(e.group);positionEntity(e);scene.add(e.group);entities.set(r.id,e);
+ if(e.plan&&e.foundation)buildingBatches.track(e.group,e.foundation);
  if(e.ball)activeBalls.add(e);
  if(e.cup)golfCups.add(e);
  if(e.serviceSite||r.kind==='garage')activeSites.add(e);
@@ -714,7 +718,7 @@ function addEntity(r){
  while(chain.length)entity=createEntity(chain.pop());
  return entity??entities.get(r.id);
 }
-function removeEntity(id){let e=entities.get(id);if(e){activeSites.delete(e);activeBalls.delete(e);golfPlay.remove(e);golfCups.delete(e);if(heldBall===e)heldBall=null;dispose(e.group);entities.delete(id);}}
+function removeEntity(id){let e=entities.get(id);if(e){buildingBatches.untrack(e.group);activeSites.delete(e);activeBalls.delete(e);golfPlay.remove(e);golfCups.delete(e);if(heldBall===e)heldBall=null;dispose(e.group);entities.delete(id);}}
 function removeFeatureEntity(id){let e=featureEntities.get(id);if(e){dispose(e.group);featureEntities.delete(id);}}
 const residentBuildingKinds=new Set(['house','office','warehouse','factory','industrial-hall','retail','cafe']);
 const residentBuildings=items=>items.filter(item=>residentBuildingKinds.has(item.kind));
@@ -1010,6 +1014,7 @@ function streamFeatures(p,defer=false){
  for(const e of featureEntities.values())e.updateDetail?.(p,range);
 }
 const largeBuildings=new Set(['garage','garden-shed','greenhouse','house','office','warehouse','factory','retail','cafe','industrial-hall']);
+const fastFlightActive=()=>$('fast-flight-detail').checked&&!!objectChunkStream&&mode!=='editor'&&(mode==='fly'||!!driving?.entity.aircraft);
 function streamGlazedInterior(e,distance,dt,defer){
  const flying=mode==='fly'||driving?.entity.aircraft;
  // Glass roofs expose the crops from above. Use normal viewing distance
@@ -1055,6 +1060,13 @@ function stream(force=false,dt=0,defer=false){
   const support=objectCells.get(r.supportId);
   if(!support)throw Error('Missing object support: '+r.supportId);
   nearby.set(support.id,support);
+ }
+ if(fastFlightActive()){
+  const pinned=[driving?.entity?.r?.id,driving?.parked?.id,aboard?.e?.r?.id,heldBall?.r?.id,golfPlay.last?.entity?.r?.id,
+   inspected?.type==='object'?inspected.id:null];
+  for(const e of activeBalls)if(e.renderPosition&&Math.hypot(e.renderPosition.x-p.x,e.renderPosition.z-p.z)<380)pinned.push(e.r.id);
+  reduceFlightDetail(nearby,{position:p,entities,buildingKinds:largeBuildings,
+   hasProxy:id=>proxyView.has(id),getRecord:id=>objectCells.get(id),pinned});
  }
  const owners=interiorOwners(nearby);
  for(const [id,e] of entities)if(e!==driving?.entity&&e!==golfPlay.last?.entity&&!nearby.has(id)&&!(e.ball&&e.renderPosition&&Math.hypot(e.renderPosition.x-p.x,e.renderPosition.z-p.z)<380))removeEntity(id);
@@ -2980,7 +2992,7 @@ if(!sharedMode&&!objectChunkStream)resumeLocalStreaming();
 let last=performance.now(),frames=0,lastStats=last,lastPositionSave=last,longestFrame=0;
 const minimap=$('minimap'),minimapContext=minimap.getContext('2d');
 const windIndicator=$('wind-indicator'),windArrow=$('wind-arrow'),windSpeed=$('wind-speed');
-let benchmark=null;
+let benchmark=null,lastBenchmarkDrawCalls=0,lastBenchmarkTriangles=0;
 $('benchmark').hidden=!showTimings||starterTown;
 $('benchmark').onclick=()=>{
  if(mode!=='walk'&&mode!=='fly')return;
@@ -2995,8 +3007,12 @@ $('benchmark').onclick=()=>{
  benchmark=createFlightBenchmark();
 };
 function flyBenchmark(now){
- const pending=modelQueue.pending+tileStream.pending+vegetationStream.pending+(objectChunkStream?.pending??0);
- Object.assign(eye,benchmark.step(now,pending));
+ const pending=modelQueue.pending+tileStream.pending+vegetationStream.pending+buildingBatches.pending+(objectChunkStream?.pending??0);
+ Object.assign(eye,benchmark.step(now,pending,()=>({
+  fastFlight:fastFlightActive(),models:entities.size,
+  buildings:[...entities.values()].filter(e=>largeBuildings.has(e.r.kind)).length,
+  drawCalls:lastBenchmarkDrawCalls,triangles:lastBenchmarkTriangles
+ })));
  yaw=benchmark.yaw;pitch=benchmark.pitch;
  const {report}=benchmark;
  const status=report
@@ -3008,7 +3024,7 @@ function flyBenchmark(now){
 function timings(){
  if(!showTimings)return '';
  const average=key=>(costs[key]/frames).toFixed(1);
- const summary=`\nTerrain workers ${terrainPool.count} / queued ${tileStream.pending}\nTraffic ${traffic.threaded?'worker':'local'} / ${trafficEntities.size} active / ${trafficModels.size} cached\nCPU ms/frame\nTerrain ${average('terrain')}  Objects ${average('objects')}\nMotion ${average('motion')}  Scene ${average('scene')}  Render ${average('render')}\nScheduled work ${average('queued')}`;
+ const summary=`\n${entities.size} models mounted / ${renderer.info.render.drawCalls} draw calls\nTerrain workers ${terrainPool.count} / queued ${tileStream.pending}\nTraffic ${traffic.threaded?'worker':'local'} / ${trafficEntities.size} active / ${trafficModels.size} cached\nCPU ms/frame\nTerrain ${average('terrain')}  Objects ${average('objects')}\nMotion ${average('motion')}  Scene ${average('scene')}  Render ${average('render')}\nScheduled work ${average('queued')}`;
  for(const key in costs)costs[key]=0;
  const peak=longestFrame;
  longestFrame=0;
@@ -3157,6 +3173,7 @@ function tick(now){
  rebase();
  if(showTimings)costs.motion+=performance.now()-start;
  const deferModels=mode!=='editor';
+ buildingBatches.setActive(mode==='fly'||!!driving?.entity.aircraft);
  modelQueue.begin();
  stream(false,dt,deferModels);
  const featuresStart=showTimings?performance.now():0;
@@ -3223,9 +3240,11 @@ function tick(now){
  updateSky(elapsed,weather);streetlights.update(weather.time,eye,entities.values());interiorLighting.update(entities.values(),eye,origin,weather,dt);
  tyreSpray(now*.001,camera.position,trafficEntities.values(),driving);
  updateVehicleLights(weather.time,camera.position,trafficEntities.values(),driving?.entity.group,weather.rain);
+ buildingBatches.update(origin);
  const renderStart=showTimings?performance.now():0;
  if(showTimings)costs.scene+=renderStart-sceneStart;
  worldView.render();
+ if(benchmark){lastBenchmarkDrawCalls=renderer.info.render.drawCalls;lastBenchmarkTriangles=renderer.info.render.triangles;}
  if(showTimings)costs.render+=performance.now()-renderStart;
  // After submitting the frame, so queued work does not delay it.
  const queuedStart=showTimings?performance.now():0;

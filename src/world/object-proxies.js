@@ -5,6 +5,7 @@ import {housePlanFor,houseColours,storey} from './house-plans.js';
 import {isCommercialPlan,buildCommercialPlan} from './commercial-plans.js';
 import {industrialSpec} from './industrial.js';
 import {treeForm,treeCrown} from './trees.js';
+import {shedFinishes} from './garden-shed.js';
 
 const roofGrey=0x5d676b;
 const commercialColours={
@@ -29,7 +30,9 @@ export function objectProxy(record,surface=height){
  const {kind,seed,x,z,yaw}=record;
  if(record.supportId!==undefined)return null;
  if(kind==='house'){
-  const plan=housePlanFor(seed,record.housePlan),{wall,tile}=houseColours(seed);
+  const plan=housePlanFor(seed,record.housePlan),colours=houseColours(seed);
+  const wall=record.objectColour?parseInt(record.objectColour.slice(1),16):(seed>>>0)%4===3?0xb67859:colours.wall;
+  const tile=record.accentColour?parseInt(record.accentColour.slice(1),16):colours.tile;
   return building(record,plan.w,plan.d,plan.floors.length*storey,wall,
    {rise:plan.roof==='hip'?1.65:1.95,colour:tile,cross:plan.roof==='cross'},surface);
  }
@@ -37,7 +40,9 @@ export function objectProxy(record,surface=height){
   const plan=buildCommercialPlan(kind,seed,record.commercialPlan,record.shed??record.greenhouse??record.hall);
   const eaves=plan.eaves??plan.rise*(plan.levels??1);
   const rise=plan.eaves===undefined?0:plan.rise-plan.eaves;
-  return building(record,plan.w,plan.d,eaves,commercialColours[kind],rise>0&&{rise,colour:roofGrey},surface);
+  const colour=kind==='garden-shed'?shedFinishes[plan.material][0]:
+   kind!=='greenhouse'&&kind!=='garage'&&record.objectColour?parseInt(record.objectColour.slice(1),16):commercialColours[kind];
+  return building(record,plan.w,plan.d,eaves,colour,rise>0&&{rise,colour:roofGrey},surface);
  }
  if(kind==='tree'){
   const form=treeForm(seed,record.treeSpecies,record.treeStyle!=='landscape'),crown=treeCrown(form);

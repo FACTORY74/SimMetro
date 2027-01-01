@@ -24,6 +24,7 @@ export function parts(group,materialFor=interiorMaterial,trimFinish=white){
    mesh.setMatrixAt(i,pose.matrix);
    mesh.setColorAt(i,colour.setHex(b.colour));
   });
+  mesh.userData.buildingParts=true;
   group.add(mesh);
   for(const [kind,boxes] of surfaces){
    const positions=[],normals=[],uv=[],colours=[],position=cube.getAttribute('position'),normal=cube.getAttribute('normal'),colour=new T.Color();

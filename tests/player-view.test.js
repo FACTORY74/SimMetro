@@ -59,3 +59,33 @@ test('player sits at furniture height with grounded feet and stands again',()=>{
  for(let i=0;i<60;i++)update(null);
  assert.ok(joint('hips').y>.85);
 });
+
+test('cyclist stays on the saddle and tracks both grips and pedals on a banked turn',()=>{
+ const view=createPlayerView(new T.Scene()),bike=generate('bicycle',17),dt=1/60;
+ bike.r={yaw:.7};bike.group.rotation.set(.12,.7,.18);bike.group.position.set(8,2,6);
+ const local=name=>bike.group.worldToLocal(view.group.getObjectByName(name).getWorldPosition(new T.Vector3()));
+ const {driver}=bike;
+ view.setThirdPerson(true);
+ driver.setOccupied(true);
+ const rest=driver.pedals[0].position.clone();
+ for(let i=0;i<48;i++){
+  const angle=.48*Math.cos(i*Math.PI/12);
+  driver.setSteering(angle);
+  driver.rollWheels({x:0,z:0,yaw:0},{x:5.1/48,z:0,yaw:0});
+  view.drive(dt,bike);
+  const hips=local('hips');
+  assert.ok(Math.abs(hips.x-driver.seat.x)<1e-6);
+  assert.ok(Math.abs(hips.y-driver.seat.y-.102)<1e-6);
+  const eye=local('head').add(new T.Vector3(0,.0525,0));
+  assert.ok(eye.distanceTo(driver.eye)<1e-6);
+  for(const [side,index,sign] of [['left',0,-1],['right',1,1]]){
+   const pedal=driver.pedals[index].position;
+   const sole=local(side+'Foot').add(new T.Vector3(.28*.36,-.06125-.0155,0));
+   assert.ok(sole.distanceTo(pedal)<1e-6);
+   const grip=driver.steering.localToWorld(new T.Vector3(sign*.223,0,0));
+   const palm=local(side+'Hand').add(new T.Vector3(.073*Math.cos(angle),-.045,-.073*Math.sin(angle)));
+   assert.ok(palm.distanceTo(bike.group.worldToLocal(grip))<1e-6);
+  }
+ }
+ assert.ok(rest.distanceTo(driver.pedals[0].position)<1e-6);
+});

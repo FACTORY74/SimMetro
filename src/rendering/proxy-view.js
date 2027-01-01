@@ -33,6 +33,7 @@ export function createProxyView(scene){
  scene.add(group);
  const cells=new Map(),position=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Quaternion(),up=new T.Vector3(0,1,0);
  let slots=[],dirty=false,built=-Infinity;
+ const ready=new Set();
  function entry(part){
   position.set(part.x,part.y,part.z);scale.set(part.w,part.h,part.d);rotation.setFromAxisAngle(up,part.yaw);
   return {shape:part.shape,colour:part.colour,matrix:new T.Matrix4().compose(position,rotation,scale)};
@@ -48,15 +49,20 @@ export function createProxyView(scene){
  }
  function rebuild(detailed){
   const used={box:0,gable:0,crown:0};
-  slots=[];
-  for(const items of cells.values())for(const {id,parts} of items){
+  const retained=new Set(slots.map(slot=>slot.id)),existing=[],fresh=[];
+  for(const items of cells.values())for(const item of items)(retained.has(item.id)?existing:fresh).push(item);
+  slots=[];ready.clear();
+  for(const {id,parts} of existing.concat(fresh)){
+   const needed={box:0,gable:0,crown:0};
+   for(const {shape} of parts)needed[shape]++;
+   if(Object.keys(used).some(shape=>used[shape]+needed[shape]>capacity))continue;
    const slot={id,hidden:detailed(id),instances:[]};
    for(const {shape,matrix,colour:value} of parts){
-    if(used[shape]===capacity)continue;
     const mesh=meshes[shape],index=used[shape]++;
     mesh.setColorAt(index,colour.set(value));
     slot.instances.push({mesh,index,matrix});
    }
+   ready.add(id);
    write(slot,false);slots.push(slot);
   }
   for(const [shape,mesh] of Object.entries(meshes)){
@@ -74,6 +80,7 @@ export function createProxyView(scene){
  }
  return {
   setCell(key,records,surface){
+   for(const item of cells.get(key)??[])ready.delete(item.id);
    const items=[];
    for(const record of records){
     const parts=objectProxy(record,surface);
@@ -81,8 +88,12 @@ export function createProxyView(scene){
    }
    cells.set(key,items);dirty=true;
   },
-  removeCell(key){if(cells.delete(key))dirty=true;},
-  clear(){cells.clear();dirty=true;},
+  removeCell(key){
+   for(const item of cells.get(key)??[])ready.delete(item.id);
+   if(cells.delete(key))dirty=true;
+  },
+  clear(){cells.clear();ready.clear();dirty=true;},
+  has(id){return ready.has(id);},
   // detailed(id) reports that the full model is mounted and replaces the proxy.
   update(detailed,origin,now){
    group.position.set(-origin.x,-origin.y,-origin.z);
